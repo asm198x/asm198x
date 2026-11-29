@@ -346,7 +346,7 @@ fn spec_opcodes_match_reference() {
                                 suite: Suite::Form,
                                 cpu: "Z80",
                                 tool: "pasmo",
-                                dialect: "pasmo",
+                                dialect: "pasmonext",
                                 case: format!("{} {}", insn.mnemonic, form.mode),
                                 source: &text,
                             },
@@ -1738,7 +1738,7 @@ fn differential_fuzz() {
         Cpu {
             name: "Z80",
             tool: "pasmo",
-            dialect: "pasmo",
+            dialect: "pasmonext",
             z80n: false,
         },
         Cpu {

@@ -124,7 +124,7 @@ asm198x --dialect acme formatted.a -o formatted.bin
 
 The rebuilt binary contains the same `A9 51 60` bytes as the original source.
 
-<!-- sample: pasmo, file: border.asm -->
+<!-- sample: pasmonext, file: border.asm -->
 ```asm
 ; Set the border colour.
 start:  ld a,1
@@ -132,7 +132,7 @@ start:  ld a,1
         ret
 ```
 
-`asm198x fmt -d pasmo border.asm` writes:
+`asm198x fmt -d pasmonext --cpu z80 border.asm` writes:
 
 <!-- output: border.asm, fmt -->
 ```asm
@@ -143,7 +143,7 @@ start:  ld a,1
 ```
 
 The operations line up at column 9 and the label stays on its line. The
-pasmo, pasmonext and ca65 formatters come from Lang198x's front ends: they
+PasmoNext and ca65 formatters come from Lang198x's front ends: they
 never add, remove or reorder lines, keep each label as written, and leave the
 comment untouched, including its wording and its position above the code. A
 trailing comment starts at column 33.
@@ -180,7 +180,7 @@ Added after v0.0.12. Earlier binaries answer none of the three spellings, so if
 | `-d`, `--dialect <name>` | all | Source syntax — see *Dialects* |
 | `--cpu`, `--target <name>` | all | CPU target where a dialect serves more than one (`z80`, `z80n`, or any CPU ca65 names); with no `--dialect`, names a chip directly — see *Targets* |
 | `-I <dir>` | asm | Add an include-search directory. Repeatable; **order is search order** |
-| `--equ NAME=VALUE` | asm (pasmo/pasmonext) | Define a command-line constant before conditional assembly. Repeatable; matches Pasmo's spelling |
+| `--equ NAME=VALUE` | asm (pasmonext) | Define a command-line constant before conditional assembly. Repeatable; matches Pasmo's spelling |
 | `--org <addr>` | disasm | Address of the first byte |
 | `--message-format <human\|json>` | asm | `human` (default) or a machine-readable result plus diagnostics on stdout |
 | `-h`, `--help` | — | This surface, in one screen |
@@ -229,7 +229,7 @@ symbol table. `--sym=path` overrides the filename for any format.
 ### `convert` — dialect conversion
 
 ```
-asm198x convert --from pasmo --to sjasmplus game.asm -o game.sjasm
+asm198x convert --from pasmonext --to sjasmplus --cpu z80 game.asm -o game.sjasm
 ```
 
 Reads source in one dialect of a CPU and re-emits it in another, through the
@@ -241,13 +241,14 @@ conversion is correct by construction or it is a reported error naming what
 diverged — never silent plausible output. Both ends are real reference
 dialects; nothing is invented.
 
-v1 converts one self-contained pasmo or pasmonext source file to sjasmplus,
-at instruction and directive level. It does not resolve `INCLUDE` or `INCBIN`
+The converter reads one self-contained PasmoNext source file and writes
+SjASMPlus source. It accepts the same CPU targets and defaults as assembly
+from PasmoNext. It does not resolve `INCLUDE` or `INCBIN`
 files, even when they exist beside the input. Inline included source and replace
 binary inclusions with data directives before converting. Ordinary assembly
 resolves these files. Comments ride along, and
 macros are preserved where both dialect verifiers accept the resulting source.
-The emblematic rewrite: pasmo closes `REPT` with
+PasmoNext closes `REPT` with
 `ENDM`, which sjasmplus refuses — the converter rewrites the repetition
 closer to `ENDR` and leaves a macro's `ENDM` alone.
 
@@ -362,10 +363,12 @@ binary, so it cannot fall behind what `--dialect` does.
 ### Targets
 
 `--cpu` picks a CPU where a dialect serves more than one. For the Z80 dialects
-that is `z80` (the pasmo default) and `z80n` (Spectrum Next, the pasmonext
-default). For ca65 it is the CPU a program starts on, below.
-**Z80N opcodes follow the target, not the dialect** — `sjasmplus --cpu z80n`
-gets them, `pasmonext --cpu z80` does not.
+that is `z80` for plain Z80 or `z80n` for Spectrum Next. PasmoNext defaults
+to `z80n` and SjASMPlus defaults to `z80`. For ca65, `--cpu` sets the CPU a
+program starts on.
+Use `--dialect pasmonext --cpu z80` for plain Z80. The deprecated `pasmo`
+alias still defaults to `z80` and prints a warning on stderr. An explicit
+`--cpu` overrides either default.
 
 `--cpu` also names a chip **directly** when no `--dialect` is given, so
 `asm198x --cpu 6809 prog.asm` is lwasm syntax and `--cpu 6502` is ACME's. Any
@@ -390,7 +393,6 @@ The table below lists **initial CLI targets**. Dialect aliases from the
 | `vasm` | `68000` | `68000` |
 | `lwasm` | `6809` | `6809` |
 | `rgbasm` | `sm83` | `sm83` |
-| `pasmo` | `z80` | `z80`, `z80n` |
 | `pasmonext` | `z80n` | `z80`, `z80n` |
 | `sjasmplus` | `z80` | `z80`, `z80n` |
 | `8080` | `8080` | `8080` |

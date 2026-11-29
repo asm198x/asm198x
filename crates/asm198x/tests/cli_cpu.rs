@@ -45,7 +45,7 @@ fn invalid_cpu_selections_fail_without_touching_artifacts() {
                     }
                     let mut args = vec![
                         "--dialect",
-                        "pasmo",
+                        "pasmonext",
                         flag,
                         cpu,
                         "input.asm",
@@ -77,7 +77,7 @@ fn invalid_cpu_selections_fail_without_touching_artifacts() {
                     };
                     assert!(message.contains(cpu), "{message}");
                     if cpu == "68000" {
-                        assert!(message.contains("pasmo"), "{message}");
+                        assert!(message.contains("pasmonext"), "{message}");
                     }
                     for name in artifacts {
                         let path = scratch.0.join(name);
@@ -164,6 +164,96 @@ fn z80n_opcodes_follow_the_requested_cpu() {
         ]);
         assert!(!out.status.success(), "base Z80 accepted MUL: {out:?}");
     }
+}
+
+#[test]
+fn pasmonext_defaults_to_z80n_and_warns_for_the_legacy_z80_alias() {
+    let scratch = Scratch::new(" mul\n");
+    let out = scratch.run(&["-d", "pasmonext", "input.asm", "-o", "out.bin"]);
+    assert!(out.status.success(), "{out:?}");
+    assert!(
+        !String::from_utf8_lossy(&out.stderr).contains("deprecated"),
+        "{out:?}"
+    );
+    assert_eq!(
+        std::fs::read(scratch.0.join("out.bin")).expect("Z80N bytes"),
+        [0xed, 0x30]
+    );
+
+    let out = scratch.run(&["-d", "PASMO", "input.asm", "--message-format=json"]);
+    assert!(
+        !out.status.success(),
+        "the alias should default to plain Z80"
+    );
+    let diagnostics: serde_json::Value =
+        serde_json::from_slice(&out.stdout).expect("JSON diagnostics on stdout");
+    assert_eq!(diagnostics[0]["severity"], "Error");
+    let warning = String::from_utf8_lossy(&out.stderr);
+    assert!(warning.contains("`pasmo` is deprecated"), "{warning}");
+    assert!(warning.contains("--dialect pasmonext"), "{warning}");
+
+    let scratch = Scratch::new(" ld a,1\n");
+    for (args, warns) in [
+        (&["--dialect", "pasmo"][..], true),
+        (&["--target", "pasmo"][..], true),
+        (&["--dialect", "pasmonext", "--cpu", "z80"][..], false),
+    ] {
+        let out = scratch.run(&[args, &["input.asm", "-o", "out.bin"]].concat());
+        assert!(out.status.success(), "{out:?}");
+        assert_eq!(
+            String::from_utf8_lossy(&out.stderr).contains("`pasmo` is deprecated"),
+            warns,
+            "{out:?}"
+        );
+        assert_eq!(
+            std::fs::read(scratch.0.join("out.bin")).expect("plain Z80 bytes"),
+            [0x3e, 0x01]
+        );
+    }
+}
+
+#[test]
+fn conversion_accepts_an_explicit_pasmonext_cpu_and_warns_for_the_alias() {
+    let scratch = Scratch::new(" ld a,1\n");
+    let canonical = scratch.run(&[
+        "convert",
+        "--from",
+        "pasmonext",
+        "--cpu",
+        "z80",
+        "--to",
+        "sjasmplus",
+        "input.asm",
+    ]);
+    assert!(canonical.status.success(), "{canonical:?}");
+    assert!(!String::from_utf8_lossy(&canonical.stderr).contains("deprecated"));
+
+    let legacy = scratch.run(&[
+        "convert",
+        "--from",
+        "pasmo",
+        "--to",
+        "sjasmplus",
+        "input.asm",
+    ]);
+    assert!(legacy.status.success(), "{legacy:?}");
+    assert_eq!(canonical.stdout, legacy.stdout);
+    let warning = String::from_utf8_lossy(&legacy.stderr);
+    assert!(warning.contains("`pasmo` is deprecated"), "{warning}");
+    assert!(warning.contains("--from pasmonext"), "{warning}");
+
+    let invalid = scratch.run(&[
+        "convert",
+        "--from",
+        "pasmonext",
+        "--cpu",
+        "68000",
+        "--to",
+        "sjasmplus",
+        "input.asm",
+    ]);
+    assert!(!invalid.status.success(), "{invalid:?}");
+    assert!(invalid.stdout.is_empty(), "{invalid:?}");
 }
 
 #[test]

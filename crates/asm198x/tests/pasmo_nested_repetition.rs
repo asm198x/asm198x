@@ -64,7 +64,7 @@ fn formatting_preserves_unexpanded_nested_macros_and_native_bytes() {
 fn cli_assembly_and_formatting_preserve_nested_macro_boundaries() {
     for case in fixtures().into_iter().filter(|case| case["exit"] == 0) {
         let source = case["source"].as_str().expect("source");
-        for dialect in ["pasmo", "pasmonext"] {
+        for cpu in ["z80", "z80n"] {
             for mode in ["human", "json"] {
                 let dir = scratch::dir("pasmo-nesting-cli");
                 std::fs::write(dir.join("input.asm"), source).expect("source");
@@ -72,7 +72,9 @@ fn cli_assembly_and_formatting_preserve_nested_macro_boundaries() {
                     .current_dir(&dir)
                     .args([
                         "--dialect",
-                        dialect,
+                        "pasmonext",
+                        "--cpu",
+                        cpu,
                         "--message-format",
                         mode,
                         "input.asm",
@@ -81,7 +83,7 @@ fn cli_assembly_and_formatting_preserve_nested_macro_boundaries() {
                     ])
                     .output()
                     .expect("assemble nested macro");
-                assert!(result.status.success(), "{dialect}/{mode}: {result:?}");
+                assert!(result.status.success(), "{cpu}/{mode}: {result:?}");
                 assert_eq!(
                     std::fs::read(dir.join("image.bin")).expect("image"),
                     bytes(&case)
@@ -96,7 +98,9 @@ fn cli_assembly_and_formatting_preserve_nested_macro_boundaries() {
                     .args([
                         "fmt",
                         "--dialect",
-                        dialect,
+                        "pasmonext",
+                        "--cpu",
+                        cpu,
                         "input.asm",
                         "-o",
                         "formatted.asm",
@@ -149,7 +153,7 @@ fn cli_nested_errors_keep_provenance_and_previous_images() {
         .find(|case| case["name"] == "body_error")
         .expect("error fixture");
     let source = case["source"].as_str().expect("source");
-    for dialect in ["pasmo", "pasmonext"] {
+    for cpu in ["z80", "z80n"] {
         for mode in ["human", "json"] {
             let dir = scratch::dir("pasmo-nesting-error");
             std::fs::write(dir.join("input.asm"), source).expect("source");
@@ -158,7 +162,9 @@ fn cli_nested_errors_keep_provenance_and_previous_images() {
                 .current_dir(&dir)
                 .args([
                     "--dialect",
-                    dialect,
+                    "pasmonext",
+                    "--cpu",
+                    cpu,
                     "--message-format",
                     mode,
                     "input.asm",

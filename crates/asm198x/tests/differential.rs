@@ -89,7 +89,7 @@ const fn gap(dialect: &'static str, note: &'static str, body: &'static str, issu
 fn tool(dialect: &str) -> &'static str {
     match dialect {
         "acme" => "acme",
-        "pasmo" => "pasmo",
+        "pasmonext" => "pasmo",
         "sjasmplus" => "sjasmplus",
         "z80n" => "sjasmplus",
         "lwasm" => "lwasm",
@@ -201,7 +201,7 @@ fn reference_bytes(
             let r = fs::read(&out).ok()?;
             (r.len() >= 2).then(|| r[2..].to_vec())
         }
-        "pasmo" => {
+        "pasmonext" => {
             let src = tmp.join("ref.z80");
             fs::write(&src, body).ok()?;
             let mut c = Command::new("pasmo");
@@ -333,7 +333,7 @@ fn ours(dialect: &str, body: &str) -> Option<Vec<u8>> {
 fn probe_cpu(dialect: &str) -> &'static str {
     match dialect {
         "acme" => "6502",
-        "pasmo" | "sjasmplus" => "Z80",
+        "pasmonext" | "sjasmplus" => "Z80",
         "z80n" => "Z80N",
         "lwasm" => "6809",
         "vasm" | "vasm-bin" | "vasm-exe" => "68000",
@@ -440,9 +440,9 @@ const PROBES: &[Probe] = &[
     ok ("sjasmplus", "byte truncates",   " db 256\n"),
     ok ("sjasmplus", "negative word",    " dw -1\n"),
     ok ("sjasmplus", "operand truncates", " ld a,256\n"),
-    ok ("pasmo", "byte truncates",       " defb 256\n"),
-    ok ("pasmo", "negative word",        " defw -1\n"),
-    ok ("pasmo", "operand truncates",    " ld a,256\n"),
+    ok ("pasmonext", "byte truncates",       " defb 256\n"),
+    ok ("pasmonext", "negative word",        " defw -1\n"),
+    ok ("pasmonext", "operand truncates",    " ld a,256\n"),
     // Fixed-point literals and the exactly-defined half of rgbasm's maths.
     // `1.0` is `$10000`, and the fraction truncates toward zero rather than
     // rounding, so `3.7` is `$3B333`.
@@ -592,43 +592,43 @@ const PROBES: &[Probe] = &[
         "FLAG = 0\n-       lda #1\n!if FLAG {\n-       lda #2\n}\n        bne -\n"),
 
     // ---- pasmo / z80 --------------------------------------------------------
-    ok ("pasmo", "hex $ / binary %",     " ld a,$10\n ld b,%1010\n"),
+    ok ("pasmonext", "hex $ / binary %",     " ld a,$10\n ld b,%1010\n"),
     // Pasmo constants use unsigned word arithmetic; native replay in
     // pasmo_arithmetic.rs includes oversized EQU values wrapping to 16 bits (#634).
-    ok ("pasmo", "a 16-bit constant",     "V equ $FFFF\n ld hl,V\n"),
-    ok ("pasmo", "a negative constant",   "V equ -5\n ld a,V\n"),
-    ok ("pasmo", "defw / dw",            " defw $1234\n dw $5678\n"),
-    ok ("pasmo", "defs / ds reserve",    " ld a,1\n defs 3\n ds 2\n ld b,2\n"),
-    ok ("pasmo", "defs explicit fill and live counter", " org $8000\n defs $8004-$,$a5\n ds 3,$\n defs 2,256\n defs 2,-1\n"),
-    ok ("pasmo", "defs negative count fills 65535 bytes", " defs -1,$a5\n"),
-    ok ("pasmo", "defs positive count fills 65535 bytes", " defs 65535,$a5\n"),
-    ok ("pasmo", "defs counts normalize before layout", " org $8000\n ds -65535,$a5\nafter: defs 65536\n defs -65536\n defs 131072\n ds 65537,$3c\n dw after,$\n"),
-    ok ("pasmo", "defs prior label and default fill", " org $8000\nstart: db 1\n defs $-start,7\n defs $8004-$\n"),
-    ok ("pasmo", "if taken",             " if 1\n nop\n endif\n ret\n"),
-    ok ("pasmo", "if not taken",         " if 0\n nop\n endif\n ret\n"),
-    ok ("pasmo", "if / else",            " if 0\n nop\n else\n ret\n endif\n"),
-    ok ("pasmo", "rept repeats a body",  " rept 3\n nop\n endm\n ret\n"),
-    ok ("pasmo", "ix/iy displacement",   " ld a,(ix+5)\n ld b,(iy-3)\n"),
-    ok ("pasmo", "ld (nn),hl",           " ld ($1234),hl\n"),
-    ok ("pasmo", "bit / set / im / rst", " bit 7,a\n set 0,(hl)\n im 1\n rst 38h\n"),
-    ok ("pasmo", "hex 0x prefix",        " ld a,0x10\n"),
-    ok ("pasmo", "hex h suffix",         " ld a,10h\n"),
-    ok ("pasmo", "binary b suffix",      " ld a,1010b\n"),
-    ok ("pasmo", "octal o/q suffix",     " ld a,17o\n ld b,17q\n"),
-    ok ("pasmo", "operator <<",          " ld a,1<<2\n"),
-    ok ("pasmo", "operator &",           " ld a,5 & 3\n"),
-    ok ("pasmo", "operator |",           " ld a,4 | 1\n"),
-    ok ("pasmo", "operator >>",          " ld a,16 >> 2\n"),
-    ok ("pasmo", "operator ~",           " db ~0\n dw ~~1\n"),
+    ok ("pasmonext", "a 16-bit constant",     "V equ $FFFF\n ld hl,V\n"),
+    ok ("pasmonext", "a negative constant",   "V equ -5\n ld a,V\n"),
+    ok ("pasmonext", "defw / dw",            " defw $1234\n dw $5678\n"),
+    ok ("pasmonext", "defs / ds reserve",    " ld a,1\n defs 3\n ds 2\n ld b,2\n"),
+    ok ("pasmonext", "defs explicit fill and live counter", " org $8000\n defs $8004-$,$a5\n ds 3,$\n defs 2,256\n defs 2,-1\n"),
+    ok ("pasmonext", "defs negative count fills 65535 bytes", " defs -1,$a5\n"),
+    ok ("pasmonext", "defs positive count fills 65535 bytes", " defs 65535,$a5\n"),
+    ok ("pasmonext", "defs counts normalize before layout", " org $8000\n ds -65535,$a5\nafter: defs 65536\n defs -65536\n defs 131072\n ds 65537,$3c\n dw after,$\n"),
+    ok ("pasmonext", "defs prior label and default fill", " org $8000\nstart: db 1\n defs $-start,7\n defs $8004-$\n"),
+    ok ("pasmonext", "if taken",             " if 1\n nop\n endif\n ret\n"),
+    ok ("pasmonext", "if not taken",         " if 0\n nop\n endif\n ret\n"),
+    ok ("pasmonext", "if / else",            " if 0\n nop\n else\n ret\n endif\n"),
+    ok ("pasmonext", "rept repeats a body",  " rept 3\n nop\n endm\n ret\n"),
+    ok ("pasmonext", "ix/iy displacement",   " ld a,(ix+5)\n ld b,(iy-3)\n"),
+    ok ("pasmonext", "ld (nn),hl",           " ld ($1234),hl\n"),
+    ok ("pasmonext", "bit / set / im / rst", " bit 7,a\n set 0,(hl)\n im 1\n rst 38h\n"),
+    ok ("pasmonext", "hex 0x prefix",        " ld a,0x10\n"),
+    ok ("pasmonext", "hex h suffix",         " ld a,10h\n"),
+    ok ("pasmonext", "binary b suffix",      " ld a,1010b\n"),
+    ok ("pasmonext", "octal o/q suffix",     " ld a,17o\n ld b,17q\n"),
+    ok ("pasmonext", "operator <<",          " ld a,1<<2\n"),
+    ok ("pasmonext", "operator &",           " ld a,5 & 3\n"),
+    ok ("pasmonext", "operator |",           " ld a,4 | 1\n"),
+    ok ("pasmonext", "operator >>",          " ld a,16 >> 2\n"),
+    ok ("pasmonext", "operator ~",           " db ~0\n dw ~~1\n"),
 
-    ok ("pasmo", "word bitwise DEFS fill", " org $8000\n defs 2,($ >> 8) XOR $a5\n"),
-    ok ("pasmo", "word bitwise precedence", " dw 1 OR 2 XOR 3,1 XOR 3 AND 2,1 XOR 1 = 1\n dw NOT 1+1,2*3 << 1+1,16 >> 1*2,1+2<<1\n"),
-    ok ("pasmo", "word bitwise mixed case", " dw 1 xOr 2,1 aNd 3,1 oR 2,nOt 1\n"),
-    ok ("pasmo", "word bitwise identifier boundaries", "XOR_mask equ 7\nORvalue equ 3\n dw XOR_mask XOR ORvalue\n"),
-    ok ("pasmo", "word binary bitwise unsigned intermediate", " dw (1 XOR -1) > 0,(0 OR -1) / 256,(65536 AND 65536) > 0\n"),
-    ok ("pasmo", "nested condition unsigned truth", " org 0\n if (1=1)>0\n db $a5\n else\n db $5a\n endif\n if (1!=2)>0\n db $a5\n else\n db $5a\n endif\n if (1<2)>0\n db $a5\n else\n db $5a\n endif\n if (2>1)>0\n db $a5\n else\n db $5a\n endif\n if (1<=1)>0\n db $a5\n else\n db $5a\n endif\n if (1>=1)>0\n db $a5\n else\n db $5a\n endif\n if (1&&1)>0\n db $a5\n else\n db $5a\n endif\n if (1||0)>0\n db $a5\n else\n db $5a\n endif\n if (!0)>0\n db $a5\n else\n db $5a\n endif\n if (1=2)=0\n db $a5\n else\n db $5a\n endif\n if (1&&0)=0\n db $a5\n else\n db $5a\n endif\n if (0||0)=0\n db $a5\n else\n db $5a\n endif\n if (!1)=0\n db $a5\n else\n db $5a\n endif\n if ((1=1) AND 255)=255\n db $a5\n else\n db $5a\n endif\n if (1&&1)=65535\n db $a5\n else\n db $5a\n endif\n if (1||0)=65535\n db $a5\n else\n db $5a\n endif\n if (!0)=65535\n db $a5\n else\n db $5a\n endif\n"),
-    ok ("pasmo", "word NOT unsigned intermediate", " dw (NOT 0) > 0,(NOT 0) / 256\n if (NOT 0) > 0\n db $a5\n else\n db $5a\n endif\n defs NOT 65534,$a5\n"),
-    ok ("pasmo", "word bitwise conditions", " if 1 OR 2 XOR 3\n db 0\n else\n db 1\n endif\n if 1 XOR 1 = 1\n db 2\n endif\n if NOT 1+1\n db 3\n endif\n"),
+    ok ("pasmonext", "word bitwise DEFS fill", " org $8000\n defs 2,($ >> 8) XOR $a5\n"),
+    ok ("pasmonext", "word bitwise precedence", " dw 1 OR 2 XOR 3,1 XOR 3 AND 2,1 XOR 1 = 1\n dw NOT 1+1,2*3 << 1+1,16 >> 1*2,1+2<<1\n"),
+    ok ("pasmonext", "word bitwise mixed case", " dw 1 xOr 2,1 aNd 3,1 oR 2,nOt 1\n"),
+    ok ("pasmonext", "word bitwise identifier boundaries", "XOR_mask equ 7\nORvalue equ 3\n dw XOR_mask XOR ORvalue\n"),
+    ok ("pasmonext", "word binary bitwise unsigned intermediate", " dw (1 XOR -1) > 0,(0 OR -1) / 256,(65536 AND 65536) > 0\n"),
+    ok ("pasmonext", "nested condition unsigned truth", " org 0\n if (1=1)>0\n db $a5\n else\n db $5a\n endif\n if (1!=2)>0\n db $a5\n else\n db $5a\n endif\n if (1<2)>0\n db $a5\n else\n db $5a\n endif\n if (2>1)>0\n db $a5\n else\n db $5a\n endif\n if (1<=1)>0\n db $a5\n else\n db $5a\n endif\n if (1>=1)>0\n db $a5\n else\n db $5a\n endif\n if (1&&1)>0\n db $a5\n else\n db $5a\n endif\n if (1||0)>0\n db $a5\n else\n db $5a\n endif\n if (!0)>0\n db $a5\n else\n db $5a\n endif\n if (1=2)=0\n db $a5\n else\n db $5a\n endif\n if (1&&0)=0\n db $a5\n else\n db $5a\n endif\n if (0||0)=0\n db $a5\n else\n db $5a\n endif\n if (!1)=0\n db $a5\n else\n db $5a\n endif\n if ((1=1) AND 255)=255\n db $a5\n else\n db $5a\n endif\n if (1&&1)=65535\n db $a5\n else\n db $5a\n endif\n if (1||0)=65535\n db $a5\n else\n db $5a\n endif\n if (!0)=65535\n db $a5\n else\n db $5a\n endif\n"),
+    ok ("pasmonext", "word NOT unsigned intermediate", " dw (NOT 0) > 0,(NOT 0) / 256\n if (NOT 0) > 0\n db $a5\n else\n db $5a\n endif\n defs NOT 65534,$a5\n"),
+    ok ("pasmonext", "word bitwise conditions", " if 1 OR 2 XOR 3\n db 0\n else\n db 1\n endif\n if 1 XOR 1 = 1\n db 2\n endif\n if NOT 1+1\n db 3\n endif\n"),
 
     // ---- sjasmplus / z80 ----------------------------------------------------
     ok ("sjasmplus", "hex $ / 0x / h",   " ld a,$10\n ld b,0x10\n ld c,10h\n"),
@@ -952,17 +952,17 @@ const PROBES: &[Probe] = &[
     ok ("acme", "a postfix the instruction lacks",    " jmp+1 $70\n"),
     ok ("acme", "a definition postfix sets the force", "s+2 = $70\n lda s\nlbl+2 nop\n lda lbl\n"),
     ok ("acme", "a postfix after a use is too late",  "s = 1\n lda s\ns+1 = 1\n"),
-    ok ("pasmo", "macro definition and invocation",
+    ok ("pasmonext", "macro definition and invocation",
         " MACRO nop2\n nop\n nop\n ENDM\n nop2\n"),
     // pasmo wants a comma after the name before parameters, where sjasmplus
     // takes a space — the same keyword, a different grammar.
-    ok ("pasmo", "macro with a parameter",
+    ok ("pasmonext", "macro with a parameter",
         " MACRO ldav, val\n ld a,val\n ENDM\n ldav 5\n"),
     // ...and it takes the definition the other way round too. So does
     // sjasmplus — the claim that it does not stood here unprobed until the
     // module work measured it, which is why nothing covered the form. Both are
     // arbitrated now (#205).
-    ok ("pasmo", "macro defined name-first",
+    ok ("pasmonext", "macro defined name-first",
         "ldav MACRO val\n ld a,val\n ENDM\n ldav 5\n"),
     ok ("sjasmplus", "macro defined name-first",
         "ldav MACRO val\n ld a,val\n ENDM\n ldav 5\n"),
@@ -975,17 +975,17 @@ const PROBES: &[Probe] = &[
     // The macro is called `delay`, not `m`: pasmo also knows the 8080 mnemonic
     // set, where `M` names `(HL)`, so a macro called `m` is never invoked — it
     // is `Unexpected 'M' used as instruction`.
-    ok ("pasmo", "LOCAL label, invoked twice",
+    ok ("pasmonext", "LOCAL label, invoked twice",
         "delay MACRO\n LOCAL spin\nspin djnz spin\n ENDM\n delay\n delay\n"),
-    ok ("pasmo", "LOCAL label with a parameter",
+    ok ("pasmonext", "LOCAL label with a parameter",
         "delay MACRO v\n LOCAL spin\nspin djnz spin\n ld a,v\n ENDM\n delay 5\n delay 6\n"),
     // Substitution is textual, word-bounded and string-safe: `v` must not
     // touch `val` or the letter inside the string.
-    ok ("pasmo", "substitution respects words and strings",
+    ok ("pasmonext", "substitution respects words and strings",
         "val equ 7\n MACRO m1, v\n ld a,v\n ld hl,val\n defb \"v\"\n ld a,v*2\n ENDM\n m1 9\n"),
-    ok ("pasmo", "nested macro passes a parameter through",
+    ok ("pasmonext", "nested macro passes a parameter through",
         " MACRO inner, v\n ld a,v\n ENDM\n MACRO outer, v\n inner v\n inner v+1\n ENDM\n outer 3\n"),
-    ok ("pasmo", "macro invokes one defined later",
+    ok ("pasmonext", "macro invokes one defined later",
         " MACRO outer\n inner\n ENDM\n MACRO inner\n nop\n ENDM\n outer\n"),
     // pasmo checks no arity: the extra argument is dropped rather than
     // rejected. Recorded because it is surprising, and because the quiet
@@ -993,11 +993,11 @@ const PROBES: &[Probe] = &[
     // A label in front of an invocation binds at the expansion's first address.
     // Missing this rejects the line outright — the label reads as the mnemonic
     // — so it is worth a probe in both dialects and in both spellings.
-    ok ("pasmo", "label in front of an invocation",
+    ok ("pasmonext", "label in front of an invocation",
         " MACRO m1, v\n ld a,v\n ENDM\nlbl: m1 9\n ld hl,lbl\n"),
-    ok ("pasmo", "label without a colon in front of an invocation",
+    ok ("pasmonext", "label without a colon in front of an invocation",
         " MACRO m1, v\n ld a,v\n ENDM\nlbl m1 9\n ld hl,lbl\n"),
-    ok ("pasmo", "extra arguments are dropped",
+    ok ("pasmonext", "extra arguments are dropped",
         " MACRO m1, v\n ld a,v\n ENDM\n m1 1,2\n"),
     ok ("sjasmplus", "macro definition and invocation",
         " MACRO nop2\n nop\n nop\n ENDM\n nop2\n"),
@@ -1052,7 +1052,7 @@ const PROBES: &[Probe] = &[
     // `ASSERT` passes silently and reaches forward to labels below it.
     ok ("sjasmplus", "comparisons answer $FF",
         " db 2=2,2==2,2!=3,2<3,2>3,2<=3,2>=3\n"),
-    ok ("pasmo", "comparisons answer $FF",
+    ok ("pasmonext", "comparisons answer $FF",
         " ld a,2=2\n ld b,2!=3\n ld c,2<3\n ld d,2>3\n ld e,2<=3\n ld h,2>=3\n"),
     ok ("sjasmplus", "DISPLAY emits nothing",
         " DISPLAY \"hi \", 5\n db 1,2\n"),
@@ -2290,8 +2290,8 @@ fn word_bitwise_spellings_stay_dialect_specific() {
     let tmp = support::scratch::dir("word-bitwise-rejections");
     let mut recorder = support::verdicts::Recorder::new();
     for (dialect, source) in [
-        ("pasmo", " dw 1 ^ 2\n"),
-        ("pasmo", " dw 1 EOR 2\n"),
+        ("pasmonext", " dw 1 ^ 2\n"),
+        ("pasmonext", " dw 1 EOR 2\n"),
         ("sjasmplus", " dw 1 xOr 2\n"),
         ("sjasmplus", " dw nOt 1\n"),
         ("sjasmplus", " dw 1 sHl 2\n"),
@@ -2299,8 +2299,9 @@ fn word_bitwise_spellings_stay_dialect_specific() {
         let src = tmp.join("ref.asm");
         let out = tmp.join("ref.bin");
         fs::write(&src, source).expect("write probe");
-        let mut command = Command::new(dialect);
-        if dialect == "pasmo" {
+        let reference_tool = tool(dialect);
+        let mut command = Command::new(reference_tool);
+        if dialect == "pasmonext" {
             command.arg("--bin").arg(&src).arg(&out);
         } else {
             command
@@ -2318,7 +2319,7 @@ fn word_bitwise_spellings_stay_dialect_specific() {
             support::verdicts::CaseRef {
                 suite: Suite::Probe,
                 cpu: "Z80",
-                tool: dialect,
+                tool: reference_tool,
                 dialect,
                 case: "bitwise operator dialect rejection".to_owned(),
                 source,
@@ -2597,7 +2598,7 @@ const MULTI_PROBES: &[MultiProbe] = &[
         ],
     },
     MultiProbe {
-        dialect: "pasmo",
+        dialect: "pasmonext",
         binaries: &[("data.bin", ASSET)],
         note: "pasmo's plain incbin inserts the whole asset (U3)",
         files: &[(
@@ -3605,7 +3606,7 @@ fn multi_file_source_matches_reference() {
                     .arg(root);
                 vec![c]
             }
-            "pasmo" => {
+            "pasmonext" => {
                 let mut c = Command::new("pasmo");
                 c.arg(root).arg(&out);
                 vec![c]
@@ -3743,7 +3744,7 @@ fn multi_file_source_matches_reference() {
         let loader = asm198x::source::FsLoader::new(&dir, Vec::new());
         let entry = match p.dialect {
             "sjasmplus" => asm198x::assemble_sjasmplus_files,
-            "pasmo" => asm198x::assemble_pasmo_files,
+            "pasmonext" => asm198x::assemble_pasmo_files,
             "acme" => asm198x::assemble_acme_files,
             "ca65-816" => asm198x::assemble_ca65_816_files,
             "ca65-huc6280" => asm198x::assemble_ca65_huc6280_files,

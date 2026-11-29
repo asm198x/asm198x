@@ -1,7 +1,7 @@
 # Decision: PasmoNext's passes run in Asm198x's walk, over Lang198x's front end
 
-**Status:** Active. Binding for the `pasmo` and `pasmonext` dialects, whose
-default path the walk has been since 2026-10-26. The old PasmoNext layer
+**Status:** Active. This walk has been the default path for the `pasmonext`
+dialect since 2026-10-26 and serves both its Z80 and Z80N targets. The old PasmoNext layer
 still formats source until the formatter moves onto Lang198x's tree, and is
 then deleted.
 

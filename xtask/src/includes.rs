@@ -45,10 +45,8 @@ fn spellings(directives: &[Directive], id: &str) -> String {
 
 /// The table, ordered as the dialect table orders `--dialect` itself.
 ///
-/// Variants that select a **target** rather than a syntax — `pasmonext`, the
-/// ROM-less MCS-48 parts, the segmented Z8000 — share their base dialect's
-/// vocabulary and are left out; listing them would repeat a row rather than
-/// add one.
+/// The ROM-less MCS-48 and the segmented Z8000 share their base dialect's
+/// vocabulary, so they have no separate row.
 pub fn markdown() -> String {
     let surfaces = directives::surfaces();
     let mut out = String::from("| Dialect | Source file | Binary file |\n|---|---|---|\n");

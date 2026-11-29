@@ -19,7 +19,7 @@
 //! stating rather than leaving as a hole. The verdict corpus records a
 //! `dialect` field, but it is a *suite* label and not a `--dialect` name:
 //! `asl` covers all twelve asl-syntax chips at once, `vasm-bin` and `vasm-exe`
-//! are output legs of one dialect, and `pasmonext` and `z80n` are targets. So
+//! are output legs of one dialect, and `z80n` selects a CPU. So
 //! "which tool arbitrates this dialect, and over how many verdicts" cannot be
 //! joined onto a dialect page without a `--dialect`→CPU mapping that no source
 //! owns today. Inventing one here would be the second source of truth these
@@ -40,7 +40,11 @@ pub struct Page {
 
 /// The slug a dialect's page lives at.
 fn slug(entry: &Entry) -> String {
-    entry.name.replace('/', "-")
+    // Preserve published links to the PasmoNext page.
+    match entry.name {
+        "pasmonext" => "pasmo".to_owned(),
+        name => name.replace('/', "-"),
+    }
 }
 
 /// Every spelling of an entry, as inline code.
@@ -197,7 +201,7 @@ fn page(entry: &Entry, surface: &DialectSurface) -> Page {
 /// Every dialect page, in the order the dialect table presents them.
 ///
 /// A dialect with no declared surface is skipped rather than given an empty
-/// page: a variant selecting a different **target** — `pasmonext`, the ROM-less
+/// page: a variant selecting a different **target** — the ROM-less
 /// MCS-48 parts, the segmented Z8000 — shares its base dialect's vocabulary and
 /// would repeat a page rather than add one.
 #[must_use]
@@ -271,16 +275,16 @@ mod tests {
         }
     }
 
-    /// Pasmo's page now describes its requester-relative project model.
+    /// PasmoNext's page describes its requester-relative project model.
     #[test]
-    fn pasmo_says_how_it_resolves_includes() {
+    fn pasmonext_says_how_it_resolves_includes() {
         let page = pages()
             .into_iter()
             .find(|p| p.path.ends_with("pasmo.md"))
-            .expect("pasmo has a page");
+            .expect("pasmonext has a page");
         assert!(
             page.body.contains("including file's own directory"),
-            "pasmo's page should describe its include resolution"
+            "pasmonext's page should describe its include resolution"
         );
     }
 

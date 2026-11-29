@@ -308,7 +308,7 @@ pub fn surfaces() -> Vec<DialectSurface> {
     use crate::dialects;
     vec![
         DialectSurface {
-            dialect: "pasmo",
+            dialect: "pasmonext",
             directives: compose(
                 dialects::z80::COMMON_DIRECTIVES,
                 dialects::pasmo::DIRECTIVES,
@@ -476,10 +476,10 @@ mod surface_invariants {
                 .find(|s| s.dialect == name)
                 .unwrap_or_else(|| panic!("`{name}` has a declared surface"))
         };
-        let pasmo = of("pasmo");
+        let pasmonext = of("pasmonext");
         let sjasmplus = of("sjasmplus");
 
-        for surface in [&pasmo, &sjasmplus] {
+        for surface in [&pasmonext, &sjasmplus] {
             assert_eq!(
                 super::lookup(&surface.directives, "include").map(|d| d.category),
                 Some(Category::Operation),

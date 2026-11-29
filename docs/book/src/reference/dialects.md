@@ -17,8 +17,7 @@ Where a dialect serves more than one CPU, `--cpu` picks the target — see
 | `vasm` | Amiga 68000, vasm Motorola syntax | `68000`, `m68k`, `mot` |
 | `lwasm` | 6809, lwasm syntax | `6809` |
 | `rgbasm` | Game Boy SM83, RGBDS syntax | `sm83`, `gb`, `gameboy`, `game-boy` |
-| `pasmo` | Z80, pasmo syntax |  |
-| `pasmonext` | Z80, pasmo syntax, Spectrum Next target by default |  |
+| `pasmonext` | Z80 and Z80N, PasmoNext 0.1.3 syntax | `pasmo` |
 | `sjasmplus` | Z80, sjasmplus syntax | `sjasm` |
 | `8080` | Intel 8080, Intel syntax | `i8080`, `intel8080` |
 | `6800` | Motorola 6800, Motorola syntax | `m6800` |
@@ -51,7 +50,7 @@ Where a machine has a conventional choice:
 |---|---|
 | C64 | `acme` |
 | NES | `ca65` |
-| ZX Spectrum | `pasmo`, or `sjasmplus` for the wider directive surface |
+| ZX Spectrum | `pasmonext --cpu z80`, or `sjasmplus` for the wider directive surface |
 | ZX Spectrum Next | `pasmonext` |
 | Amiga | `vasm` |
 | Game Boy | `rgbasm` |
@@ -60,3 +59,5 @@ Where a machine has a conventional choice:
 
 That is convention, not a constraint: any dialect assembles any source it can
 parse, and the CPU follows the dialect unless `--cpu` says otherwise.
+
+`pasmo` is a deprecated alias for PasmoNext with a plain Z80 default.

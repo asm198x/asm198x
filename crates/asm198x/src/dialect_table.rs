@@ -71,14 +71,9 @@ pub const DIALECTS: &[Entry] = &[
         blurb: "Game Boy SM83, RGBDS syntax",
     },
     Entry {
-        name: "pasmo",
-        aliases: &[],
-        blurb: "Z80, pasmo syntax",
-    },
-    Entry {
         name: "pasmonext",
-        aliases: &[],
-        blurb: "Z80, pasmo syntax, Spectrum Next target by default",
+        aliases: &["pasmo"],
+        blurb: "Z80 and Z80N, PasmoNext 0.1.3 syntax",
     },
     Entry {
         name: "sjasmplus",

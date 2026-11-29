@@ -120,7 +120,7 @@ impl Assembler {
 
     fn from_dialect(name: &str) -> Result<Self, String> {
         let key = asm198x::dialect_table::canonical(name).ok_or_else(|| {
-            format!("unknown dialect `{name}` (try acme, ca65, pasmo, pasmonext, or sjasmplus)")
+            format!("unknown dialect `{name}` (try acme, ca65, pasmonext, or sjasmplus)")
         })?;
         match key {
             // ACME is the default 6502 dialect (C64); ca65 targets the NES.
@@ -149,10 +149,11 @@ impl Assembler {
             "cp1610" => Ok(Self::Cp1610),
             "z8000" => Ok(Self::Z8000),
             "z8001" => Ok(Self::Z8001),
-            // pasmo defaults to plain Z80; pasmonext defaults to Z80N. An
-            // explicit --cpu/--target is applied by resolve.
-            "pasmo" => Ok(Self::Pasmo { z80n: false }),
-            "pasmonext" => Ok(Self::Pasmo { z80n: true }),
+            // The legacy spelling keeps its plain Z80 default. An explicit
+            // --cpu/--target is applied by resolve.
+            "pasmonext" => Ok(Self::Pasmo {
+                z80n: !name.eq_ignore_ascii_case("pasmo"),
+            }),
             "sjasmplus" => Ok(Self::Sjasmplus { z80n: false }),
             // Unreachable: `canonical` already refused anything with no row,
             // so this arm fires only if the table gains an entry that
@@ -186,8 +187,8 @@ impl Assembler {
             Self::Cp1610 => ("cp1610", "asl"),
             Self::Z8000 => ("z8000", "asl"),
             Self::Z8001 => ("z8001", "asl"),
-            Self::Pasmo { z80n: false } => ("z80", "pasmo"),
-            Self::Pasmo { z80n: true } => ("z80n", "pasmo"),
+            Self::Pasmo { z80n: false } => ("z80", "pasmonext"),
+            Self::Pasmo { z80n: true } => ("z80n", "pasmonext"),
             Self::Sjasmplus { z80n: false } => ("z80", "sjasmplus"),
             Self::Sjasmplus { z80n: true } => ("z80n", "sjasmplus"),
         }
@@ -877,6 +878,13 @@ fn run(args: &[String]) -> Result<String, String> {
             };
         }
     };
+    if [dialect, target]
+        .into_iter()
+        .flatten()
+        .any(|name| name.eq_ignore_ascii_case("pasmo"))
+    {
+        warn_legacy_pasmo("--dialect");
+    }
     if disassemble {
         let origin_text = origin.unwrap_or("0");
         let narrow_origin = parse_u16(origin_text);
@@ -988,7 +996,7 @@ fn run(args: &[String]) -> Result<String, String> {
         && (!matches!(mode, Mode::Assemble) || !matches!(assembler, Assembler::Pasmo { .. }))
     {
         return Err(format!(
-            "`{option}` is an assembly option for the pasmo/pasmonext dialects"
+            "`{option}` is an assembly option for the pasmonext dialect"
         ));
     }
     let definitions = &pasmo_options;
@@ -1012,9 +1020,7 @@ fn run(args: &[String]) -> Result<String, String> {
             Assembler::Pasmo { .. } | Assembler::Sjasmplus { .. }
         )
     {
-        return Err(
-            "`--sna` is only for the Spectrum Z80 dialects (pasmo/pasmonext/sjasmplus)".into(),
-        );
+        return Err("`--sna` is only for the Spectrum Z80 dialects (pasmonext/sjasmplus)".into());
     }
     if prg && !matches!(assembler, Assembler::Acme) {
         return Err("`--prg` is only for the C64 dialect (acme)".into());
@@ -1026,8 +1032,7 @@ fn run(args: &[String]) -> Result<String, String> {
         )
     {
         return Err(
-            "`--tap`/`--tzx` are only for the Spectrum Z80 dialects (pasmo/pasmonext/sjasmplus)"
-                .into(),
+            "`--tap`/`--tzx` are only for the Spectrum Z80 dialects (pasmonext/sjasmplus)".into(),
         );
     }
 
@@ -2048,13 +2053,20 @@ fn parse_u16(value: &str) -> Result<u16, String> {
     parsed.map_err(|_| format!("invalid address `{value}`"))
 }
 
-/// `asm198x convert --from <dialect> --to <dialect> <input> [-o <out>]`
+fn warn_legacy_pasmo(selector: &str) {
+    eprintln!(
+        "asm198x: warning: `pasmo` is deprecated. Use `{selector} pasmonext` with an explicit `--cpu` (`z80` for plain Z80)."
+    );
+}
+
+/// `asm198x convert --from <dialect> --to <dialect> [--cpu <target>] <input> [-o <out>]`
 /// (#502): parse-and-re-emit conversion between dialects of one CPU,
 /// self-verified — output is written only when both sides assemble to
 /// byte-identical images.
 fn run_convert(args: &[String]) -> Result<String, String> {
     let mut from = None;
     let mut to = None;
+    let mut target = None;
     let mut input = None;
     let mut output: Option<PathBuf> = None;
     let mut i = 0;
@@ -2067,6 +2079,11 @@ fn run_convert(args: &[String]) -> Result<String, String> {
             "--to" => {
                 i += 1;
                 to = Some(args.get(i).ok_or("`--to` needs a dialect")?.clone());
+            }
+            "--cpu" | "--target" => {
+                let flag = &args[i];
+                i += 1;
+                target = Some(args.get(i).ok_or_else(|| format!("`{flag}` needs a CPU"))?);
             }
             "-o" => {
                 i += 1;
@@ -2083,10 +2100,29 @@ fn run_convert(args: &[String]) -> Result<String, String> {
     let (Some(from), Some(to), Some(input)) = (from, to, input) else {
         return Err("convert needs `--from <dialect> --to <dialect> <input>`".into());
     };
+    let target = target.map(String::as_str);
+    let source_profile = if asm198x::dialect_table::canonical(&from) == Some("pasmonext") {
+        if from.eq_ignore_ascii_case("pasmo")
+            || target.is_some_and(|cpu| cpu.eq_ignore_ascii_case("pasmo"))
+        {
+            warn_legacy_pasmo("--from");
+        }
+        // The existing conversion library selects the PasmoNext profile by
+        // these two spellings. Keep that API while exposing the CPU separately.
+        match Assembler::resolve(Some(&from), target)? {
+            Assembler::Pasmo { z80n: true } => "pasmonext",
+            Assembler::Pasmo { z80n: false } => "pasmo",
+            _ => unreachable!("resolved the PasmoNext dialect"),
+        }
+    } else if target.is_some() {
+        return Err("`--cpu` is only supported for conversions from PasmoNext".into());
+    } else {
+        &from
+    };
     let source =
         std::fs::read_to_string(&input).map_err(|e| format!("cannot read {input}: {e}"))?;
-    let conversion =
-        asm198x::convert(&from, &to, &source).map_err(|e| render_error(&input, &[], &e))?;
+    let conversion = asm198x::convert(source_profile, &to, &source)
+        .map_err(|e| render_error(&input, &[], &e))?;
     match output {
         Some(path) => {
             std::fs::write(&path, &conversion.output)
@@ -2153,8 +2189,8 @@ fn usage() -> String {
      \x20            (add --message-format=json for a machine-readable result +\n\
      \x20             diagnostics on stdout; --message-format=human is the default;\n\
      \x20             -I adds an include-search directory, repeatable, in order)\n\
-     \x20            (--equ NAME=VALUE, or -E, defines a repeatable pasmo/pasmonext\n\
-     \x20             constant before conditional assembly, as PasmoNext does; its\n\
+     \x20            (--equ NAME=VALUE, or -E, defines a repeatable PasmoNext\n\
+     \x20             constant before conditional assembly; its\n\
      \x20             --nocase, --alocal, --bracket, --w8080 and --pass3 work too)\n\
      snapshot:    asm198x --dialect pasmonext --sna <input> [-o <out.sna>]\n\
      \x20            (Spectrum Z80 only; needs `end <addr>` for the entry point)\n\
@@ -2169,7 +2205,7 @@ fn usage() -> String {
      \x20             ROM0 is $0000-$3FFF and the ROM pads with $FF to a power\n\
      \x20             of two; --tiny links as rgblink -t instead: one 32 KiB\n\
      \x20             ROM0 at $0000-$7FFF that ROMX joins, its gaps left $00)\n\
-     convert:     asm198x convert --from pasmo --to sjasmplus <input> [-o <out>]\n\
+     convert:     asm198x convert --from pasmonext --to sjasmplus [--cpu <target>] <input> [-o <out>]\n\
      \x20            (parse-and-re-emit dialect conversion, same CPU; output is\n\
      \x20             written only when both sides assemble byte-identically)\n\
      NES project: asm198x --dialect ca65 -C <project.cfg> <input> [-o <out.nes>]\n\
@@ -2201,10 +2237,11 @@ fn usage() -> String {
      \x20            (canonical layout, comments + operand spelling preserved; see dialects below)\n\
      explain:     asm198x --explain <code>\n\
      version:     asm198x --version (also -V, or `asm198x version`)\n\n\
-     targets (--cpu):   z80 (default for pasmo), z80n (Spectrum Next; default\n\
+     targets (--cpu):   z80 (plain Z80), z80n (Spectrum Next; default\n\
      \x20                 for pasmonext) — Z80N opcodes follow the target, not\n\
      \x20                 the dialect. --cpu also names a chip directly when\n\
      \x20                 --dialect is absent (`--cpu 6809` is lwasm syntax).\n\
+     \x20                 `pasmo` is a deprecated alias with a plain Z80 default.\n\
      \x20                 Unknown CPUs and incompatible pairs are errors.\n\n"
         .to_string()
         + &dialect_help()

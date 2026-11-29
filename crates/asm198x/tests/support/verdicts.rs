@@ -161,8 +161,8 @@ pub fn assemble_form(cpu: &str, dialect: &str, source: &str) -> Option<Result<Ve
     let result = match (dialect, cpu) {
         ("acme", _) => asm198x::assemble_acme(source),
         ("ca65", "6502") => ca65_flat(source),
-        ("pasmo", _) => asm198x::assemble_pasmo(source),
-        ("pasmonext", _) => asm198x::assemble_pasmonext(source),
+        ("pasmonext", "Z80") => asm198x::assemble_pasmo(source),
+        ("pasmonext", "Z80N") => asm198x::assemble_pasmonext(source),
         ("sjasmplus", "Z80") => asm198x::assemble_sjasmplus(source),
         ("sjasmplus", "Z80N") => asm198x::assemble_sjasmplus_next(source),
         ("ca65", "65816") => asm198x::assemble_ca65_816(source),
@@ -221,7 +221,7 @@ pub fn assemble_probe(dialect: &str, body: &str) -> Option<Result<Vec<u8>, Strin
         // ACME requires `*=` before code or data, and the reference is given
         // the same $0000 origin.
         "acme" => asm198x::assemble_acme(&format!("* = $0000\n{body}")),
-        "pasmo" => asm198x::assemble_pasmo(body),
+        "pasmonext" => asm198x::assemble_pasmo(body),
         "sjasmplus" => asm198x::assemble_sjasmplus(body),
         "z80n" => asm198x::assemble_sjasmplus_next(body),
         "lwasm" => asm198x::assemble_lwasm(body),
@@ -252,7 +252,7 @@ pub fn assemble_probe(dialect: &str, body: &str) -> Option<Result<Vec<u8>, Strin
 pub fn format_probe(dialect: &str, body: &str) -> Option<Result<String, String>> {
     let result = match dialect {
         "acme" => asm198x::format_acme(&format!("* = $0000\n{body}")),
-        "pasmo" => asm198x::format_pasmo(body),
+        "pasmonext" => asm198x::format_pasmo(body),
         "sjasmplus" => asm198x::format_sjasmplus(body),
         "z80n" => asm198x::format_sjasmplus_next(body),
         "lwasm" => asm198x::format_lwasm(body),

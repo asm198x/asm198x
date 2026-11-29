@@ -28,7 +28,7 @@
   - [vasm](reference/dialects/vasm.md)
   - [lwasm](reference/dialects/lwasm.md)
   - [rgbasm](reference/dialects/rgbasm.md)
-  - [pasmo](reference/dialects/pasmo.md)
+  - [pasmonext](reference/dialects/pasmo.md)
   - [sjasmplus](reference/dialects/sjasmplus.md)
   - [8080](reference/dialects/8080.md)
   - [6800](reference/dialects/6800.md)
