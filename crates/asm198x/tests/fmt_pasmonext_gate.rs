@@ -41,15 +41,14 @@ fn formatted_verdict_sources_assemble_as_before() {
     let mut wrong = Vec::new();
     for line in text.lines() {
         let record: serde_json::Value = serde_json::from_str(line).expect("NDJSON");
-        let dialect = record["dialect"].as_str().unwrap_or_default();
         let (Some(source), true) = (
             record["source"].as_str(),
-            record["t"] == "verdict" && matches!(dialect, "pasmo" | "pasmonext"),
+            record["t"] == "verdict" && record["dialect"] == "pasmonext",
         ) else {
             continue;
         };
         checked += 1;
-        if let Err(why) = same(source, dialect == "pasmonext") {
+        if let Err(why) = same(source, record["cpu"] == "Z80N") {
             wrong.push(format!("{}: {why}", record["case"]));
         }
     }

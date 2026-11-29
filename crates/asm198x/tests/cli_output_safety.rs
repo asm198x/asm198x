@@ -26,12 +26,14 @@ impl Drop for Scratch {
 }
 
 fn assemble(dir: &Path, dialect: &str, mode: &str, extra: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_asm198x"))
+    let mut command = Command::new(env!("CARGO_BIN_EXE_asm198x"));
+    command
         .current_dir(dir)
-        .args(["--dialect", dialect, "--message-format", mode, "program.s"])
-        .args(extra)
-        .output()
-        .expect("run assembler")
+        .args(["--dialect", dialect, "--message-format", mode, "program.s"]);
+    if dialect == "pasmonext" {
+        command.args(["--cpu", "z80"]);
+    }
+    command.args(extra).output().expect("run assembler")
 }
 
 fn assert_preserved(path: &Path, previous: Option<&[u8]>) {
@@ -51,7 +53,7 @@ fn invalid_sidecar_destinations_preserve_primary_images_in_every_driver() {
         ("acme", "*=$1000\nstart: lda #$2a\n", &[][..]),
         ("acme", "*=$1000\nstart: lda #$2a\n", &["--prg"][..]),
         (
-            "pasmo",
+            "pasmonext",
             " org $8000\nstart: nop\n end start\n",
             &["--tapbas"][..],
         ),
@@ -179,7 +181,7 @@ fn directory_and_readonly_sidecars_do_not_truncate_an_existing_image() {
 fn memory_maps_match_between_reporting_modes_and_validate_before_writes() {
     for (dialect, source) in [
         ("acme", "*=$1000\nstart: lda #$2a\n rts\n"),
-        ("pasmo", " org $8000\nstart: nop\n"),
+        ("pasmonext", " org $8000\nstart: nop\n"),
         ("ca65", ".segment \"CODE\"\nstart: nop\n"),
         ("vasm", "start: moveq #42,d0\n rts\n"),
     ] {
@@ -225,7 +227,7 @@ fn sidecars_preserve_inputs_and_binary_images_through_aliases() {
             "start: lda #42\n",
         ),
         (
-            "pasmo",
+            "pasmonext",
             " org $8000\n include \"body.inc\"\n incbin \"data.bin\"\n",
             "start: nop\n",
         ),
@@ -598,7 +600,7 @@ fn formatter_rejects_container_options_without_changing_destinations() {
     for (dialect, source, flags) in [
         ("acme", "*=$1000\nstart: lda #42\n", &["--prg"][..]),
         (
-            "pasmo",
+            "pasmonext",
             " org $8000\nstart: nop\n end start\n",
             &["--tap", "--tapbas", "--tzx", "--tzxbas", "--sna"][..],
         ),
@@ -854,7 +856,14 @@ fn linker_save_and_origin_options_keep_their_intended_effects() {
     ] {
         let run = Command::new(env!("CARGO_BIN_EXE_asm198x"))
             .current_dir(&dir.0)
-            .args(["disasm", "--dialect", "pasmo", "branch.bin"])
+            .args([
+                "disasm",
+                "--dialect",
+                "pasmonext",
+                "--cpu",
+                "z80",
+                "branch.bin",
+            ])
             .args(options)
             .output()
             .expect("disassembly");
@@ -875,7 +884,7 @@ fn primary_images_preserve_consumed_inputs_through_aliases() {
             "start: lda #42\n",
         ),
         (
-            "pasmo",
+            "pasmonext",
             " org $8000\n include \"body.inc\"\n incbin \"data.bin\"\n",
             "start: nop\n",
         ),
@@ -978,7 +987,7 @@ fn wrapped_pasmo_images_cannot_silently_overflow_tape_blocks() {
         for flag in ["--tap", "--tapbas", "--tzx", "--tzxbas"] {
             let dir = Scratch::new();
             std::fs::write(dir.0.join("program.s"), " org $ffff\n db 1,2\n").expect("source");
-            let raw = assemble(&dir.0, "pasmo", mode, &["-o", "raw.bin"]);
+            let raw = assemble(&dir.0, "pasmonext", mode, &["-o", "raw.bin"]);
             assert!(raw.status.success(), "{raw:?}");
             let image = std::fs::read(dir.0.join("raw.bin")).expect("raw image");
             assert_eq!(image.len(), 65536);
@@ -988,7 +997,7 @@ fn wrapped_pasmo_images_cannot_silently_overflow_tape_blocks() {
                 if let Some(bytes) = previous {
                     std::fs::write(&path, bytes).expect("previous image");
                 }
-                let run = assemble(&dir.0, "pasmo", mode, &[flag, "-o", "image"]);
+                let run = assemble(&dir.0, "pasmonext", mode, &[flag, "-o", "image"]);
                 assert!(!run.status.success(), "{flag}/{mode}");
                 let message = format!(
                     "{}{}",

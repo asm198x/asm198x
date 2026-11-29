@@ -24,11 +24,11 @@ fn bytes(case: &Value) -> Vec<u8> {
         .collect()
 }
 
-fn assemble(dialect: &str, source: &str) -> Result<AssemblyResult, AsmError> {
-    match dialect {
-        "pasmo" => asm198x::assemble_pasmo(source),
-        "pasmonext" => asm198x::assemble_pasmonext(source),
-        _ => unreachable!("test dialect"),
+fn assemble(cpu: &str, source: &str) -> Result<AssemblyResult, AsmError> {
+    match cpu {
+        "z80" => asm198x::assemble_pasmo(source),
+        "z80n" => asm198x::assemble_pasmonext(source),
+        _ => unreachable!("test CPU"),
     }
 }
 
@@ -37,19 +37,16 @@ fn arithmetic_matches_native_word_results_and_refusals() {
     let cases = facts();
     assert_eq!(cases.len(), 194);
     for case in cases {
-        for dialect in ["pasmo", "pasmonext"] {
-            let result = assemble(dialect, case["source"].as_str().expect("source"));
+        for cpu in ["z80", "z80n"] {
+            let result = assemble(cpu, case["source"].as_str().expect("source"));
             if case["exit"] == 0 {
                 assert_eq!(
                     result.expect("native-valid arithmetic").bytes,
                     bytes(&case),
-                    "{dialect}: {case}"
+                    "{cpu}: {case}"
                 );
             } else {
-                assert!(
-                    result.is_err(),
-                    "native refusal accepted by {dialect}: {case}"
-                );
+                assert!(result.is_err(), "native refusal accepted by {cpu}: {case}");
             }
         }
     }
@@ -63,9 +60,9 @@ fn formatted_arithmetic_is_idempotent_and_matches_native_bytes() {
         let source = case["source"].as_str().expect("source");
         let text = asm198x::format_pasmo(source).expect("format native source");
         assert_eq!(asm198x::format_pasmo(&text).expect("format again"), text);
-        for dialect in ["pasmo", "pasmonext"] {
+        for cpu in ["z80", "z80n"] {
             assert_eq!(
-                assemble(dialect, &text).expect("formatted assembly").bytes,
+                assemble(cpu, &text).expect("formatted assembly").bytes,
                 bytes(&case),
                 "{case}"
             );
@@ -100,7 +97,7 @@ fn cli_arithmetic_matches_native_bytes_and_preserves_failed_outputs() {
         }
         let source = case["source"].as_str().expect("source");
         std::fs::write(dir.join("input.asm"), source).expect("source");
-        for dialect in ["pasmo", "pasmonext"] {
+        for cpu in ["z80", "z80n"] {
             for mode in ["human", "json"] {
                 std::fs::write(dir.join("image.bin"), b"previous image").expect("image");
                 checked += 1;
@@ -108,7 +105,9 @@ fn cli_arithmetic_matches_native_bytes_and_preserves_failed_outputs() {
                     .current_dir(&dir)
                     .args([
                         "--dialect",
-                        dialect,
+                        "pasmonext",
+                        "--cpu",
+                        cpu,
                         "--message-format",
                         mode,
                         "input.asm",
@@ -119,7 +118,7 @@ fn cli_arithmetic_matches_native_bytes_and_preserves_failed_outputs() {
                     .expect("CLI arithmetic");
                 let image = std::fs::read(dir.join("image.bin")).expect("image");
                 if case["exit"] == 0 {
-                    assert!(result.status.success(), "{dialect}: {result:?}; {case}");
+                    assert!(result.status.success(), "{cpu}: {result:?}; {case}");
                     assert_eq!(image, bytes(&case));
                     if mode == "json" {
                         assert!(result.stderr.is_empty());

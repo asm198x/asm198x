@@ -22,7 +22,7 @@ The same shape works for the other front doors:
 
 ```sh
 pasmo --bin main.asm theirs.bin
-asm198x --dialect pasmo main.asm -o ours.bin
+asm198x --dialect pasmonext --cpu z80 main.asm -o ours.bin
 cmp theirs.bin ours.bin
 ```
 
@@ -50,7 +50,7 @@ it:
 | `vasm` | `include` | `incbin` |
 | `lwasm` | `include`, `use`, `incl`, `lib` | `includebin` |
 | `rgbasm` | `include` | `incbin` |
-| `pasmo` | `include` | `incbin` |
+| `pasmonext` | `include` | `incbin` |
 | `sjasmplus` | `.include`, `include` | `.incbin`, `incbin` |
 | `8080` | `include` | `binclude` |
 | `6800` | `include` | `binclude` |
@@ -68,7 +68,7 @@ it:
 
 **Not implemented** means the dialect has the directive and asm198x does not
 read it — your source is valid and the gap is here. Today there is one: a
-multi-file **pasmo** project will not assemble, and it is the thing to check
+multi-file **PasmoNext** project will not assemble, and it is the thing to check
 first if that is your project. A dash would mean the dialect has no such
 directive at all, and nothing here does.
 

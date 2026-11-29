@@ -71,7 +71,7 @@
     },
     {
       "context": "--sna writes a 48K snapshot an emulator will load directly, which needs an",
-      "heading": "ZX Spectrum, pasmo syntax",
+      "heading": "ZX Spectrum, PasmoNext syntax",
       "page": "A first program",
       "slug": "guide/first-program"
     },
@@ -996,26 +996,26 @@
       "slug": "reference/dialects/lwasm"
     },
     {
-      "context": "Z80, pasmo syntax.",
-      "page": "pasmo",
+      "context": "Z80 and Z80N, PasmoNext 0.1.3 syntax.",
+      "page": "pasmonext",
       "slug": "reference/dialects/pasmo"
     },
     {
       "context": "11 directives, 17 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.",
       "heading": "Directives",
-      "page": "pasmo",
+      "page": "pasmonext",
       "slug": "reference/dialects/pasmo"
     },
     {
       "context": "A relative request is looked for in the including file's own directory, then in the -I search directories in the order they were given.",
       "heading": "Projects in more than one file",
-      "page": "pasmo",
+      "page": "pasmonext",
       "slug": "reference/dialects/pasmo"
     },
     {
       "context": "- Dialects — every dialect and what each is the syntax of",
       "heading": "Elsewhere",
-      "page": "pasmo",
+      "page": "pasmonext",
       "slug": "reference/dialects/pasmo"
     },
     {
@@ -7911,7 +7911,7 @@
       "slug": "why"
     },
     {
-      "context": "Every dialect asm198x reads is somebody else's assembler — ACME, ca65, pasmo,",
+      "context": "Every dialect asm198x reads is somebody else's assembler — ACME, ca65, PasmoNext,",
       "heading": "There is nothing to port",
       "page": "Why asm198x",
       "slug": "why"

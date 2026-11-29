@@ -55,7 +55,7 @@ Representative validated front doors:
 ```sh
 asm198x --dialect acme       examples/countdown.s -o countdown.bin   # C64 6502
 asm198x --dialect ca65       game.asm             -o game.nes        # NES (assemble + link)
-asm198x --dialect pasmo      main.asm             -o main.bin        # ZX Spectrum Z80
+asm198x --dialect pasmonext --cpu z80 main.asm             -o main.bin        # ZX Spectrum Z80
 asm198x --dialect vasm --exe game.s               -o game            # Amiga 68000 (hunk exe)
 asm198x --dialect lwasm      game.s               -o game.bin        # Dragon/CoCo 6809
 asm198x --disasm --dialect 6502 --org 0x0200      countdown.bin      # back to source

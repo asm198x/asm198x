@@ -17,11 +17,13 @@ impl Scratch {
         std::fs::write(path.join("program.s"), source).expect("source");
         Self(path)
     }
-    fn run(&self, dialect: &str, mode: &str, count: usize, extra: &[&str]) -> Output {
+    fn run(&self, cpu: &str, mode: &str, count: usize, extra: &[&str]) -> Output {
         let mut command = Command::new(env!("CARGO_BIN_EXE_asm198x"));
         command.current_dir(&self.0).args([
             "--dialect",
-            dialect,
+            "pasmonext",
+            "--cpu",
+            cpu,
             "--message-format",
             mode,
             "program.s",
@@ -40,12 +42,12 @@ impl Drop for Scratch {
 
 #[test]
 fn root_errors_name_original_lines_with_command_line_constants() {
-    for dialect in ["pasmo", "pasmonext"] {
+    for cpu in ["z80", "z80n"] {
         for mode in ["human", "json"] {
             for count in 0..=2 {
                 let dir = Scratch::new(" org $8000\n ld a,(\n");
                 std::fs::write(dir.0.join("image.bin"), b"previous image").expect("seed");
-                let run = dir.run(dialect, mode, count, &["-o", "image.bin"]);
+                let run = dir.run(cpu, mode, count, &["-o", "image.bin"]);
                 assert!(!run.status.success(), "{run:?}");
                 assert_eq!(
                     std::fs::read(dir.0.join("image.bin")).expect("image"),
@@ -55,10 +57,10 @@ fn root_errors_name_original_lines_with_command_line_constants() {
                     assert!(run.stderr.is_empty());
                     let errors: Value = serde_json::from_slice(&run.stdout).expect("JSON");
                     assert_eq!(errors[0]["span"]["path"], "program.s");
-                    assert_eq!(errors[0]["span"]["line"], 2, "{dialect}/{count}: {errors}");
+                    assert_eq!(errors[0]["span"]["line"], 2, "{cpu}/{count}: {errors}");
                 } else {
                     let text = String::from_utf8_lossy(&run.stderr);
-                    assert!(text.contains("program.s:2:"), "{dialect}/{count}: {text}");
+                    assert!(text.contains("program.s:2:"), "{cpu}/{count}: {text}");
                 }
             }
         }
@@ -67,13 +69,13 @@ fn root_errors_name_original_lines_with_command_line_constants() {
 
 #[test]
 fn debug_cycles_and_listings_agree_with_unmodified_source() {
-    for dialect in ["pasmo", "pasmonext"] {
+    for cpu in ["z80", "z80n"] {
         for mode in ["human", "json"] {
             for count in 0..=2 {
                 let source = " org $8000\nstart: ld a,1\n";
                 let dir = Scratch::new(source);
                 let run = dir.run(
-                    dialect,
+                    cpu,
                     mode,
                     count,
                     &[
@@ -118,7 +120,7 @@ fn macro_errors_keep_definition_and_invocation_locations() {
     for mode in ["human", "json"] {
         for count in 0..=2 {
             let dir = Scratch::new("boom MACRO\n ld a,(\n ENDM\n org $8000\n boom\n");
-            let run = dir.run("pasmo", mode, count, &[]);
+            let run = dir.run("z80", mode, count, &[]);
             assert!(!run.status.success());
             if mode == "json" {
                 assert!(run.stderr.is_empty());
@@ -146,7 +148,7 @@ fn macro_errors_keep_definition_and_invocation_locations() {
 fn invalid_command_line_expression_does_not_blame_root_source() {
     for mode in ["human", "json"] {
         let dir = Scratch::new(" org $8000\n ld a,1\n");
-        let run = dir.run("pasmo", mode, 0, &["--equ", "FEATURE=("]);
+        let run = dir.run("z80", mode, 0, &["--equ", "FEATURE=("]);
         assert!(!run.status.success());
         if mode == "json" {
             assert!(run.stderr.is_empty());
@@ -170,7 +172,7 @@ fn include_errors_and_include_chain_keep_original_lines() {
         for count in 0..=2 {
             let dir = Scratch::new(" org $8000\n include \"bad.inc\"\n");
             std::fs::write(dir.0.join("bad.inc"), "; comment\n ld a,(\n").expect("include");
-            let run = dir.run("pasmo", mode, count, &[]);
+            let run = dir.run("z80", mode, count, &[]);
             assert!(!run.status.success());
             if mode == "json" {
                 assert!(run.stderr.is_empty());
@@ -193,7 +195,7 @@ fn include_errors_and_include_chain_keep_original_lines() {
 
 #[test]
 fn definitions_select_conditional_builds_without_changing_source_provenance() {
-    for dialect in ["pasmo", "pasmonext"] {
+    for cpu in ["z80", "z80n"] {
         for mode in ["human", "json"] {
             for feature in [0, 1] {
                 let source = " org $8000\n IF FEATURE\n ld a,1\n ELSE\n ld a,2\n ENDIF\n include \"tail.inc\"\n";
@@ -201,7 +203,7 @@ fn definitions_select_conditional_builds_without_changing_source_provenance() {
                 std::fs::write(dir.0.join("tail.inc"), "; included code\n nop\n").expect("include");
                 let definition = format!("FEATURE={feature}");
                 let run = dir.run(
-                    dialect,
+                    cpu,
                     mode,
                     0,
                     &[
@@ -217,7 +219,7 @@ fn definitions_select_conditional_builds_without_changing_source_provenance() {
                 let baseline = Scratch::new(&format!("FEATURE equ {feature}\n{source}"));
                 std::fs::write(baseline.0.join("tail.inc"), "; included code\n nop\n")
                     .expect("include");
-                let control = baseline.run(dialect, mode, 0, &["-o", "image.bin"]);
+                let control = baseline.run(cpu, mode, 0, &["-o", "image.bin"]);
                 assert!(control.status.success(), "{control:?}");
                 assert_eq!(
                     bytes,

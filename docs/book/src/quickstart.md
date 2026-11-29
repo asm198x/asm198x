@@ -50,7 +50,7 @@ BASIC.
 
 ### ZX Spectrum
 
-<!-- sample: pasmo -->
+<!-- sample: pasmonext -->
 ```asm
         org $8000
 start:  ld a, 2                 ; red
@@ -60,7 +60,7 @@ loop:   jr loop
 ```
 
 ```sh
-asm198x --dialect pasmo --sna border.asm -o border.sna
+asm198x --dialect pasmonext --cpu z80 --sna border.asm -o border.sna
 ```
 
 Open the snapshot. The border turns red and the program loops — a snapshot owns

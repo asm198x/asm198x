@@ -113,7 +113,7 @@ pub fn resolution() -> Vec<DialectIncludes> {
         DialectIncludes::from("vasm", &vasm::VASM_SEMANTICS),
         DialectIncludes::from("lwasm", &lwasm::SEMANTICS),
         DialectIncludes::from("rgbasm", &rgbasm::SEMANTICS),
-        DialectIncludes::requester("pasmo"),
+        DialectIncludes::requester("pasmonext"),
         DialectIncludes::requester("sjasmplus"),
         DialectIncludes::from("8080", &asl::SEMANTICS),
         DialectIncludes::from("6800", &asl::SEMANTICS),
@@ -139,8 +139,7 @@ mod tests {
     /// it is a target variant of.
     #[test]
     fn every_selectable_dialect_is_accounted_for() {
-        const SHARES: &[(&str, &str)] =
-            &[("pasmonext", "pasmo"), ("8035", "8048"), ("z8001", "z8000")];
+        const SHARES: &[(&str, &str)] = &[("8035", "8048"), ("z8001", "z8000")];
         let rows = resolution();
         for entry in crate::dialect_table::DIALECTS {
             if let Some((_, shared)) = SHARES.iter().find(|(v, _)| *v == entry.name) {
@@ -184,7 +183,7 @@ mod tests {
         assert_eq!(anchor("rgbasm"), Anchor::Root);
         assert_eq!(anchor("lwasm"), Anchor::Requester);
         assert_eq!(anchor("acme"), Anchor::Requester);
-        assert_eq!(anchor("pasmo"), Anchor::Requester);
+        assert_eq!(anchor("pasmonext"), Anchor::Requester);
         assert_eq!(anchor("sjasmplus"), Anchor::Requester);
         assert_eq!(anchor("8080"), Anchor::Requester);
     }

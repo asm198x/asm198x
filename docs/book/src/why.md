@@ -4,7 +4,7 @@ Keep your source and your syntax. Gain tooling that did not exist for them.
 
 ## There is nothing to port
 
-Every dialect asm198x reads is somebody else's assembler — ACME, ca65, pasmo,
+Every dialect asm198x reads is somebody else's assembler — ACME, ca65, PasmoNext,
 sjasmplus, lwasm, vasm, RGBDS, and Macro Assembler AS for the rest. Point it at
 a file you already build and name the dialect it is written in:
 

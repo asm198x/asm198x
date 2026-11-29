@@ -81,7 +81,7 @@ fn pasmonext_options_are_refused_for_other_dialects() {
         assert!(!out.status.success(), "{option}: {out:?}");
         let message = String::from_utf8_lossy(&out.stderr);
         assert!(
-            message.contains(option) && message.contains("pasmo/pasmonext"),
+            message.contains(option) && message.contains("pasmonext"),
             "{option}: {message}"
         );
     }

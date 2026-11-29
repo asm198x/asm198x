@@ -99,9 +99,9 @@ The two `bit $2002` loops are not decoration. The PPU is not ready to be written
 to for the first couple of frames after power-on, and code that skips the wait
 works on some emulators and not on hardware.
 
-## ZX Spectrum, pasmo syntax
+## ZX Spectrum, PasmoNext syntax
 
-<!-- sample: pasmo -->
+<!-- sample: pasmonext -->
 ```asm
 ; Cycle the border through all eight colours.
         org 32768
@@ -120,7 +120,7 @@ wait:   dec hl
 ```
 
 ```sh
-asm198x --dialect pasmo border.asm -o border.bin
+asm198x --dialect pasmonext --cpu z80 border.asm -o border.bin
 ```
 
 `--sna` writes a 48K snapshot an emulator will load directly, which needs an

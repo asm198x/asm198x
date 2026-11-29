@@ -179,7 +179,7 @@ fn sidecar_reads_back_and_resolves_symbols() {
         std::fs::read_to_string(src_path.with_extension("debug198x")).expect("read sidecar");
     let info = asm198x::debug198x::DebugInfo::read(&ndjson).expect("sidecar parses");
     assert_eq!(info.header.cpu, "z80");
-    assert_eq!(info.header.dialect, "pasmo");
+    assert_eq!(info.header.dialect, "pasmonext");
     assert_eq!(info.addr_of("start", None), Some(0x8000), "label resolves");
     assert_eq!(
         info.line_at(0x8000, None).map(|l| l.line),
