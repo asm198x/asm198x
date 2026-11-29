@@ -211,9 +211,9 @@ async function audit(plan, target, dist, { corruptOutput = false, corruptArchive
       return fact;
     };
     const quoted = [
-      ['pasmo', [], nativeCase('pasmo-quoted-semicolon', 'mixed')],
+      ['pasmonext', ['--cpu', 'z80'], nativeCase('pasmo-quoted-semicolon', 'mixed')],
       ['pasmonext', [], nativeCase('pasmo-character-data-lists', 'quote', 'pasmo')],
-      ['pasmo', [], nativeCase('pasmo-character-data-lists', 'comma', 'pasmo')],
+      ['pasmonext', ['--cpu', 'z80'], nativeCase('pasmo-character-data-lists', 'comma', 'pasmo')],
       ['sjasmplus', [], nativeCase('sjasmplus-quoted-comments', 'mixed')],
       ['sjasmplus', ['--cpu', 'z80n'], nativeCase('sjasmplus-quoted-comments', 'comment_order')],
       ['sjasmplus', [], nativeCase('sjasmplus-quoted-comments', 'backslash_character')],
@@ -248,15 +248,15 @@ async function audit(plan, target, dist, { corruptOutput = false, corruptArchive
     test('pasmo_wrapped_image', () => {
       const fact = nativeCase('pasmo-output-wrap', 'subsequent_pc');
       write('wrap.s', fact.source);
-      for (const dialect of ['pasmo', 'pasmonext']) {
-        const p = run(['--dialect', dialect, '--message-format=json', 'wrap.s', '-o', 'wrap.bin']);
+      for (const cpu of ['z80', 'z80n']) {
+        const p = run(['--dialect', 'pasmonext', '--cpu', cpu, '--message-format=json', 'wrap.s', '-o', 'wrap.bin']);
         assert.equal(p.status, 0); assert.equal(p.stderr, '');
         assert.deepEqual(read('wrap.bin'), Buffer.from(fact.hex, 'hex'));
         const result = JSON.parse(p.stdout); assert.equal(result.origin, 0);
         assert.equal(result.symbols.first, 65535); assert.equal(result.symbols.after, 1);
         assert.equal(result.start, 1); assert(result.warnings.some(w => w.message.includes('64KB')));
         write('wrap.s', ' org $ffff\n jr target\ntarget: db 1\n');
-        write('wrap.bin', 'previous image'); reject(run(['--dialect', dialect, 'wrap.s', '-o', 'wrap.bin']));
+        write('wrap.bin', 'previous image'); reject(run(['--dialect', 'pasmonext', '--cpu', cpu, 'wrap.s', '-o', 'wrap.bin']));
         assert.equal(read('wrap.bin').toString(), 'previous image');
         write('wrap.s', fact.source);
       }
