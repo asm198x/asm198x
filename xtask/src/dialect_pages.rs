@@ -39,9 +39,9 @@ pub struct Page {
 }
 
 /// The slug a dialect's page lives at.
-fn slug(entry: &Entry) -> String {
+fn slug(name: &str) -> String {
     // Preserve published links to the PasmoNext page.
-    match entry.name {
+    match name {
         "pasmonext" => "pasmo".to_owned(),
         name => name.replace('/', "-"),
     }
@@ -193,7 +193,7 @@ fn page(entry: &Entry, surface: &DialectSurface) -> Page {
     );
 
     Page {
-        path: format!("reference/dialects/{}.md", slug(entry)),
+        path: format!("reference/dialects/{}.md", slug(entry.name)),
         body,
     }
 }
@@ -231,7 +231,7 @@ pub fn summary_lines() -> String {
             out,
             "  - [{}](reference/dialects/{}.md)",
             entry.name,
-            slug(entry)
+            slug(entry.name)
         );
     }
     out
@@ -239,7 +239,7 @@ pub fn summary_lines() -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{pages, summary_lines};
+    use super::{pages, slug, summary_lines};
 
     /// Every page the summary lists is a page that gets written, and the other
     /// way round. The nav gate would catch a mismatch, but catching it here
@@ -263,10 +263,7 @@ mod tests {
     fn every_declared_dialect_has_a_page() {
         let written: Vec<String> = pages().into_iter().map(|p| p.path).collect();
         for surface in asm198x::directives::surfaces() {
-            let expected = format!(
-                "reference/dialects/{}.md",
-                surface.dialect.replace('/', "-")
-            );
+            let expected = format!("reference/dialects/{}.md", slug(surface.dialect));
             assert!(
                 written.contains(&expected),
                 "`{}` declares a surface and has no page",

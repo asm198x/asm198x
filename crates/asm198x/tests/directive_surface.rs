@@ -27,7 +27,7 @@ const ASSEMBLERS: &[(&str, Assemble)] = &[
     ("vasm", asm198x::assemble_vasm),
     ("lwasm", asm198x::assemble_lwasm),
     ("rgbasm", asm198x::assemble_rgbasm),
-    ("pasmo", asm198x::assemble_pasmo),
+    ("pasmonext", asm198x::assemble_pasmonext),
     ("sjasmplus", asm198x::assemble_sjasmplus),
     ("8080", asm198x::assemble_i8080),
     ("6800", asm198x::assemble_m6800),
@@ -191,8 +191,7 @@ fn every_dialect_surface_has_an_assembler() {
 /// MCS-48 parts, the segmented Z8000 — which is not a syntax difference, so it
 /// has no vocabulary of its own. Naming them is what keeps their absence from
 /// `surfaces()` a fact rather than a hole.
-const SHARES_A_SURFACE: &[(&str, &str)] =
-    &[("pasmonext", "pasmo"), ("8035", "8048"), ("z8001", "z8000")];
+const SHARES_A_SURFACE: &[(&str, &str)] = &[("8035", "8048"), ("z8001", "z8000")];
 
 /// Every dialect `--dialect` offers either declares a surface or is named as
 /// sharing one.
