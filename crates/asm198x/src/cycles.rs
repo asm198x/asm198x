@@ -309,9 +309,16 @@ pub(crate) fn check_budgets(
                     format!("`cycles({label})` matches more than one instruction-bearing label"),
                 ));
             }
-            let max = cost.max.ok_or_else(|| AsmError::new(line, format!(
-                "cannot check `cycles({label})`: the routine contains an unbounded wait;                  its minimum of {} cycles cannot prove a ceiling", cost.min
-            )))?;
+            let max = cost.max.ok_or_else(|| {
+                AsmError::new(
+                    line,
+                    format!(
+                        "cannot check `cycles({label})`: the routine contains an unbounded wait; \
+                 its minimum of {} cycles cannot prove a ceiling",
+                        cost.min
+                    ),
+                )
+            })?;
             if max > limit {
                 return Err(AsmError::new(
                     line,

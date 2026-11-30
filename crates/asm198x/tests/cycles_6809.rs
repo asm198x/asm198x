@@ -73,6 +73,7 @@ fn budget_uses_the_runtime_maximum_and_refuses_unbounded_waits() {
             "{}",
             error.message
         );
+        assert!(!error.message.contains("  "), "{}", error.message);
         assert_eq!(error.line, 3);
     }
     // A separate wait label does not make a known finite routine unbounded.
