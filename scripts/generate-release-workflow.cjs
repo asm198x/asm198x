@@ -1,6 +1,7 @@
 'use strict';
-// cargo-dist 0.32 permits skipped custom jobs to reach hosting. Keep its full
-// generated workflow, then require qualification and guard the producer lock.
+// cargo-dist (still in 0.34) permits skipped custom jobs to reach hosting. Keep
+// its full generated workflow, then require qualification and guard the
+// producer lock.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');

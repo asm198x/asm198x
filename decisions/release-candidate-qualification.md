@@ -3,9 +3,9 @@
 **Status:** Active. Accepted 2026-10-15 for #668; the checked generation wrapper
 was explicitly approved in the task conversation.
 
-Keep cargo-dist 0.32.0 and its existing reusable package job. Qualification runs
-at the global-artifact stage after archives/installers exist, on all five native
-host targets. Required checks must succeed before GitHub hosting/publication.
+Keep cargo-dist, at the version Cargo.toml pins, and its existing reusable
+package job. Qualification runs at the global-artifact stage after
+archives/installers exist, on all five native host targets. Required checks must succeed before GitHub hosting/publication.
 Failed, missing, skipped or cancelled qualification cannot count as success.
 
 The pinned generator allows skipped custom global jobs to reach hosting and
