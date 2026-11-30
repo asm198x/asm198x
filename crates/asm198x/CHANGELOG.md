@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.80](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.79...asm198x-v0.0.80) - 2026-11-30
+
+### Added
+
+- *(tms9900)* count cycles from the shared TMS9900 timing
+
+### Dependencies
+
+- *(deps)* take isa198x 0.1.14 and isa198x-disasm 0.1.14
+
+### Fixed
+
+- *(cycles)* remove the stray spaces from the unbounded-budget error
+
 ## [0.0.79](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.78...asm198x-v0.0.79) - 2026-11-30
 
 ACME finds included files where ACME does, `--no-save` keeps a source from
