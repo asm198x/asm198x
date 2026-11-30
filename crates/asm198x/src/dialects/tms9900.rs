@@ -40,6 +40,14 @@ impl Dialect for Tms9900 {
         &isa::tms9900::SET
     }
 
+    fn cycle_coverage(&self) -> crate::engine::CycleCoverage {
+        crate::engine::CycleCoverage::Full
+    }
+
+    fn computed_timing(&self, bytes: &[u8]) -> Option<crate::engine::CycleBounds> {
+        cycles(bytes)
+    }
+
     fn parse(&self, source: &str) -> Result<Vec<Statement>, AsmError> {
         // Route assembly through the semantic AST (0b field-packed migration):
         // parse into a `Program`, then lower to the engine's statement stream —
@@ -447,7 +455,33 @@ fn encode(
             });
         }
     }
-    Ok(Operation::Encoded(pieces))
+    Ok(Operation::ComputedInstruction(pieces))
+}
+
+/// Clock cycles for one encoded instruction, from [`isa::tms9900::timing`].
+///
+/// These are the TMS9900's own clock cycles, with no wait states: what each
+/// memory access costs is a property of the machine (asm198x#1105). Where the
+/// cost depends on data the range spans every documented case. `X` has no
+/// finite maximum here, because its total includes the instruction it
+/// executes, which is chosen at run time; its own cost is a sound minimum.
+fn cycles(bytes: &[u8]) -> Option<crate::engine::CycleBounds> {
+    use isa::tms9900::timing::{Timing, timing};
+    let word = u16::from_be_bytes([*bytes.first()?, *bytes.get(1)?]);
+    let timing = timing(word)?;
+    Some(match timing.bounds() {
+        Some((lo, hi)) => crate::engine::CycleBounds {
+            min: lo.cycles,
+            max: Some(hi.cycles),
+        },
+        None => match timing {
+            Timing::Execute(own) => crate::engine::CycleBounds {
+                min: own.cycles,
+                max: None,
+            },
+            _ => return None,
+        },
+    })
 }
 
 fn add(a: Expr, b: Expr) -> Expr {

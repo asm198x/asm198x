@@ -421,13 +421,15 @@ pub struct SegmentUsage {
 }
 
 /// Nominal processor-cycle bounds, excluding external stalls and called code.
-/// `max: None` denotes a documented unbounded wait, not missing metadata.
+/// `max: None` denotes a documented unbounded wait, or a cost that includes an
+/// instruction chosen at run time (the TMS9900's `X`), not missing metadata.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct CycleBounds {
     /// Minimum nominal cost.
     pub min: u8,
-    /// Finite maximum, or `None` when the instruction may wait indefinitely.
+    /// Finite maximum, or `None` when the instruction may wait indefinitely or
+    /// its cost includes an instruction chosen at run time.
     pub max: Option<u8>,
 }
 
