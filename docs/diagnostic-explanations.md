@@ -1,11 +1,16 @@
 # Diagnostic explanations
 
-`Code` in `crates/asm198x-ir/src/diagnostic.rs` is the registry for diagnostic
-wire names, CLI lookup and documentation. It lives in `asm198x-ir` because front
-ends and the back end both raise these codes; `asm198x` re-exports it as
-`asm198x::Code`. Each entry names a Markdown file under
-`crates/asm198x-ir/diagnostics/`. Keeping that source inside the published
-crate lets `include_str!` work both in a checkout and in a registry build.
+`Code` in `asm198x-ir`'s `src/diagnostic.rs` is the registry for diagnostic
+wire names, CLI lookup and documentation. It lives in `asm198x-ir`
+([`asm198x/ir`](https://github.com/asm198x/ir)) because front ends and the back
+end both raise these codes; `asm198x` re-exports it as `asm198x::Code`. Each
+entry names a Markdown file under the crate's `diagnostics/`. Keeping that
+source inside the published crate lets `include_str!` work both in a checkout
+and in a registry build.
+
+So a new code, or a change to an explanation, is an `asm198x-ir` release
+first: change it in `asm198x/ir`, release it, then move this workspace and the
+Lang198x front ends to that release together.
 
 `cargo xtask docs` copies those embedded pages into the book and generates
 their navigation. `cargo xtask docs --check` detects stale pages and links;
