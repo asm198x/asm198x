@@ -313,8 +313,10 @@ pub(crate) fn check_budgets(
                 AsmError::new(
                     line,
                     format!(
-                        "cannot check `cycles({label})`: the routine contains an unbounded wait; \
-                 its minimum of {} cycles cannot prove a ceiling",
+                        "cannot check `cycles({label})`: the routine has no finite worst case \
+                 (an unbounded wait, or an instruction such as the TMS9900's `X` that \
+                 runs another chosen at run time); its minimum of {} cycles cannot \
+                 prove a ceiling",
                         cost.min
                     ),
                 )
