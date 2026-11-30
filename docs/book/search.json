@@ -470,7 +470,7 @@
       "slug": "ledger"
     },
     {
-      "context": "Form coverage: 796/796 (100.0%)",
+      "context": "Form coverage: 798/798 (100.0%)",
       "heading": "Z80",
       "page": "Conformance ledger",
       "slug": "ledger"
@@ -6878,7 +6878,7 @@
       "slug": "reference/instructions/tms9900"
     },
     {
-      "context": "140 mnemonics, 796 encoded forms, operands little-endian. Generated from `crates/isa/src/z80.rs`.",
+      "context": "142 mnemonics, 798 encoded forms, operands little-endian. Generated from `crates/isa/src/z80.rs`.",
       "page": "Zilog Z80",
       "slug": "reference/instructions/z80"
     },
@@ -7549,6 +7549,12 @@
       "slug": "reference/instructions/z80"
     },
     {
+      "context": "Shift left logical (IX+d) (undocumented)",
+      "heading": "SLL",
+      "page": "Zilog Z80",
+      "slug": "reference/instructions/z80"
+    },
+    {
       "context": "Shift right logical (IX+d)",
       "heading": "SRL",
       "page": "Zilog Z80",
@@ -7699,6 +7705,12 @@
       "slug": "reference/instructions/z80"
     },
     {
+      "context": "Shift left logical (IY+d) (undocumented)",
+      "heading": "SLL",
+      "page": "Zilog Z80",
+      "slug": "reference/instructions/z80"
+    },
+    {
       "context": "Shift right logical (IY+d)",
       "heading": "SRL",
       "page": "Zilog Z80",
@@ -7752,7 +7764,7 @@
       "slug": "reference/instructions/z8000"
     },
     {
-      "context": "22 mnemonics, 30 encoded forms, operands little-endian. Generated from `crates/isa/src/z80.rs`.",
+      "context": "23 mnemonics, 31 encoded forms, operands little-endian. Generated from `crates/isa/src/z80.rs`.",
       "page": "Zilog Z80N",
       "slug": "reference/instructions/z80n"
     },
@@ -7849,6 +7861,12 @@
     {
       "context": "Set A to the E pixel mask",
       "heading": "SETAE",
+      "page": "Zilog Z80N",
+      "slug": "reference/instructions/z80n"
+    },
+    {
+      "context": "Jump using port BC to replace the low 14 bits of PC",
+      "heading": "JP",
       "page": "Zilog Z80N",
       "slug": "reference/instructions/z80n"
     },
