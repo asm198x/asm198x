@@ -907,10 +907,8 @@
       ],
       "native_hex": "4544",
       "native_warning_count": 2,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -930,10 +928,8 @@
       ],
       "native_hex": "454443",
       "native_warning_count": 2,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -953,10 +949,8 @@
       ],
       "native_hex": "45444342",
       "native_warning_count": 1,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -1043,10 +1037,8 @@
       ],
       "native_hex": "45444342",
       "native_warning_count": 1,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -1087,10 +1079,8 @@
       ],
       "native_hex": "4847",
       "native_warning_count": 2,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -1110,10 +1100,8 @@
       ],
       "native_hex": "484746",
       "native_warning_count": 2,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -1133,10 +1121,8 @@
       ],
       "native_hex": "48474645",
       "native_warning_count": 1,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -1223,10 +1209,8 @@
       ],
       "native_hex": "48474645",
       "native_warning_count": 1,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -1903,7 +1887,7 @@
     },
     {
       "name": "data_db_11",
-      "source": " db '\u00e9'\n",
+      "source": " db 'é'\n",
       "native": [
         {
           "argv": [
@@ -1924,7 +1908,7 @@
     },
     {
       "name": "data_dw_11",
-      "source": " dw '\u00e9'\n",
+      "source": " dw 'é'\n",
       "native": [
         {
           "argv": [
@@ -1945,7 +1929,7 @@
     },
     {
       "name": "data_d24_11",
-      "source": " d24 '\u00e9'\n",
+      "source": " d24 'é'\n",
       "native": [
         {
           "argv": [
@@ -1966,7 +1950,7 @@
     },
     {
       "name": "data_dd_11",
-      "source": " dd '\u00e9'\n",
+      "source": " dd 'é'\n",
       "native": [
         {
           "argv": [
@@ -1987,7 +1971,7 @@
     },
     {
       "name": "data_dc_11",
-      "source": " dc '\u00e9'\n",
+      "source": " dc 'é'\n",
       "native": [
         {
           "argv": [
@@ -2008,7 +1992,7 @@
     },
     {
       "name": "scalar_11",
-      "source": "value equ '\u00e9'\n dd value\n",
+      "source": "value equ 'é'\n dd value\n",
       "native": [
         {
           "argv": [
@@ -2029,7 +2013,7 @@
     },
     {
       "name": "arithmetic_11",
-      "source": "value equ '\u00e9'+1\n dd value\n",
+      "source": "value equ 'é'+1\n dd value\n",
       "native": [
         {
           "argv": [
@@ -2050,7 +2034,7 @@
     },
     {
       "name": "parenthesized_11",
-      "source": " dd ('\u00e9')\n",
+      "source": " dd ('é')\n",
       "native": [
         {
           "argv": [
@@ -2071,7 +2055,7 @@
     },
     {
       "name": "data_db_12",
-      "source": " db '\u00e9\u00e9'\n",
+      "source": " db 'éé'\n",
       "native": [
         {
           "argv": [
@@ -2092,7 +2076,7 @@
     },
     {
       "name": "data_dw_12",
-      "source": " dw '\u00e9\u00e9'\n",
+      "source": " dw 'éé'\n",
       "native": [
         {
           "argv": [
@@ -2113,7 +2097,7 @@
     },
     {
       "name": "data_d24_12",
-      "source": " d24 '\u00e9\u00e9'\n",
+      "source": " d24 'éé'\n",
       "native": [
         {
           "argv": [
@@ -2134,7 +2118,7 @@
     },
     {
       "name": "data_dd_12",
-      "source": " dd '\u00e9\u00e9'\n",
+      "source": " dd 'éé'\n",
       "native": [
         {
           "argv": [
@@ -2155,7 +2139,7 @@
     },
     {
       "name": "data_dc_12",
-      "source": " dc '\u00e9\u00e9'\n",
+      "source": " dc 'éé'\n",
       "native": [
         {
           "argv": [
@@ -2176,7 +2160,7 @@
     },
     {
       "name": "scalar_12",
-      "source": "value equ '\u00e9\u00e9'\n dd value\n",
+      "source": "value equ 'éé'\n dd value\n",
       "native": [
         {
           "argv": [
@@ -2197,7 +2181,7 @@
     },
     {
       "name": "arithmetic_12",
-      "source": "value equ '\u00e9\u00e9'+1\n dd value\n",
+      "source": "value equ 'éé'+1\n dd value\n",
       "native": [
         {
           "argv": [
@@ -2218,7 +2202,7 @@
     },
     {
       "name": "parenthesized_12",
-      "source": " dd ('\u00e9\u00e9')\n",
+      "source": " dd ('éé')\n",
       "native": [
         {
           "argv": [
@@ -2239,7 +2223,7 @@
     },
     {
       "name": "data_db_13",
-      "source": " db '\ud83d\ude00'\n",
+      "source": " db '😀'\n",
       "native": [
         {
           "argv": [
@@ -2260,7 +2244,7 @@
     },
     {
       "name": "data_dw_13",
-      "source": " dw '\ud83d\ude00'\n",
+      "source": " dw '😀'\n",
       "native": [
         {
           "argv": [
@@ -2281,7 +2265,7 @@
     },
     {
       "name": "data_d24_13",
-      "source": " d24 '\ud83d\ude00'\n",
+      "source": " d24 '😀'\n",
       "native": [
         {
           "argv": [
@@ -2302,7 +2286,7 @@
     },
     {
       "name": "data_dd_13",
-      "source": " dd '\ud83d\ude00'\n",
+      "source": " dd '😀'\n",
       "native": [
         {
           "argv": [
@@ -2323,7 +2307,7 @@
     },
     {
       "name": "data_dc_13",
-      "source": " dc '\ud83d\ude00'\n",
+      "source": " dc '😀'\n",
       "native": [
         {
           "argv": [
@@ -2344,7 +2328,7 @@
     },
     {
       "name": "scalar_13",
-      "source": "value equ '\ud83d\ude00'\n dd value\n",
+      "source": "value equ '😀'\n dd value\n",
       "native": [
         {
           "argv": [
@@ -2365,7 +2349,7 @@
     },
     {
       "name": "arithmetic_13",
-      "source": "value equ '\ud83d\ude00'+1\n dd value\n",
+      "source": "value equ '😀'+1\n dd value\n",
       "native": [
         {
           "argv": [
@@ -2386,7 +2370,7 @@
     },
     {
       "name": "parenthesized_13",
-      "source": " dd ('\ud83d\ude00')\n",
+      "source": " dd ('😀')\n",
       "native": [
         {
           "argv": [
@@ -3624,8 +3608,8 @@
       "dialect": "sjasmplus"
     },
     {
-      "name": "tail_db_3_'\u00e9\u00e9'+1",
-      "source": " db '\u00e9\u00e9'+1\n",
+      "name": "tail_db_3_'éé'+1",
+      "source": " db 'éé'+1\n",
       "native": [
         {
           "argv": [
@@ -3645,8 +3629,8 @@
       "dialect": "sjasmplus"
     },
     {
-      "name": "tail_db_3_('\u00e9\u00e9'+1)",
-      "source": " db ('\u00e9\u00e9'+1)\n",
+      "name": "tail_db_3_('éé'+1)",
+      "source": " db ('éé'+1)\n",
       "native": [
         {
           "argv": [
@@ -3666,8 +3650,8 @@
       "dialect": "sjasmplus"
     },
     {
-      "name": "tail_dw_3_'\u00e9\u00e9'+1",
-      "source": " dw '\u00e9\u00e9'+1\n",
+      "name": "tail_dw_3_'éé'+1",
+      "source": " dw 'éé'+1\n",
       "native": [
         {
           "argv": [
@@ -3687,8 +3671,8 @@
       "dialect": "sjasmplus"
     },
     {
-      "name": "tail_dw_3_('\u00e9\u00e9'+1)",
-      "source": " dw ('\u00e9\u00e9'+1)\n",
+      "name": "tail_dw_3_('éé'+1)",
+      "source": " dw ('éé'+1)\n",
       "native": [
         {
           "argv": [
@@ -3708,8 +3692,8 @@
       "dialect": "sjasmplus"
     },
     {
-      "name": "tail_dd_3_'\u00e9\u00e9'+1",
-      "source": " dd '\u00e9\u00e9'+1\n",
+      "name": "tail_dd_3_'éé'+1",
+      "source": " dd 'éé'+1\n",
       "native": [
         {
           "argv": [
@@ -3729,8 +3713,8 @@
       "dialect": "sjasmplus"
     },
     {
-      "name": "tail_dd_3_('\u00e9\u00e9'+1)",
-      "source": " dd ('\u00e9\u00e9'+1)\n",
+      "name": "tail_dd_3_('éé'+1)",
+      "source": " dd ('éé'+1)\n",
       "native": [
         {
           "argv": [
@@ -5475,7 +5459,7 @@
     },
     {
       "name": "control_127_db",
-      "source": " db 'A\u007fB'\n",
+      "source": " db 'AB'\n",
       "native": [
         {
           "argv": [
@@ -5496,7 +5480,7 @@
     },
     {
       "name": "control_127_dd",
-      "source": " dd 'A\u007fB'\n",
+      "source": " dd 'AB'\n",
       "native": [
         {
           "argv": [
@@ -5624,10 +5608,8 @@
       ],
       "native_hex": "01",
       "native_warning_count": 1,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        857
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -5693,10 +5675,8 @@
       ],
       "native_hex": "01",
       "native_warning_count": 1,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        857
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -5898,7 +5878,7 @@
     },
     {
       "name": "shift_sign",
-      "source": " dd '\u00e9\u00e9'>>24\n dd ('\u00e9\u00e9'&$80000000)!=0\n",
+      "source": " dd 'éé'>>24\n dd ('éé'&$80000000)!=0\n",
       "native": [
         {
           "argv": [
@@ -6060,10 +6040,8 @@
       ],
       "native_hex": "2f2f3a2c42410000",
       "native_warning_count": 1,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {
@@ -6125,10 +6103,8 @@
       ],
       "native_hex": "44432742",
       "native_warning_count": 1,
-      "known_missing_warning_count": 1,
-      "warning_issues": [
-        715
-      ],
+      "known_missing_warning_count": 0,
+      "warning_issues": [],
       "dialect": "sjasmplus"
     },
     {

@@ -1249,6 +1249,8 @@ fn data_items(
     if rest.is_empty() {
         return Err(AsmError::new(line, "directive needs at least one value"));
     }
+    // Each piece keeps its byte offset in `rest`: the empty-string warnings
+    // quote the statement from the literal to its end, as SjASMPlus does.
     let mut pieces = Vec::new();
     let mut quote = None;
     let mut escaped = false;
@@ -1266,7 +1268,7 @@ fn data_items(
                 quote = Some(ch)
             }
             None if ch == ',' => {
-                pieces.push(rest[start..i].trim());
+                pieces.push(trimmed_piece(rest, start, i));
                 start = i + 1;
             }
             None => {}
@@ -1275,10 +1277,10 @@ fn data_items(
     if quote.is_some() {
         return Err(AsmError::new(line, "unterminated quoted data"));
     }
-    pieces.push(rest[start..].trim());
+    pieces.push(trimmed_piece(rest, start, rest.len()));
     let items = pieces
         .into_iter()
-        .map(|piece| {
+        .map(|(offset, piece)| {
             let quoted = match piece.as_bytes().first() {
                 Some(b'"') => Some(double_quoted(piece, line)?),
                 Some(b'\'') if byte_context => Some(single_quoted(piece, line)?),
@@ -1290,10 +1292,10 @@ fn data_items(
                 if bare && !apostrophe_scalar {
                     if byte_context {
                         if bytes.is_empty() {
-                            warnings.push(Warning::new(line, format!("Empty string: {piece}")));
+                            warnings.push(empty_string(&rest[offset..], line));
                         }
                     } else {
-                        warn_packed_literal(&bytes, piece, line, warnings);
+                        warn_packed_literal(&bytes, piece, &rest[offset..], line, warnings);
                     }
                     return Ok(DataItem::String(bytes));
                 }
@@ -1301,13 +1303,13 @@ fn data_items(
                     return Err(AsmError::new(line, "unexpected tokens after quoted data"));
                 }
             }
-            z80::parse_value_with_quotes(&SjasmplusSyntax, piece, line, |token| {
+            z80::parse_value_with_quotes(&SjasmplusSyntax, piece, line, |token, at| {
                 let bytes = if token.starts_with('\'') {
                     single_quoted(token, line)?.0
                 } else {
                     decoded_string(token, line)?
                 };
-                warn_packed_literal(&bytes, token, line, warnings);
+                warn_packed_literal(&bytes, token, &rest[offset + at..], line, warnings);
                 Ok(i64::from(pack_bytes(&bytes) as i32))
             })
             .map(DataItem::Value)
@@ -1321,6 +1323,19 @@ fn data_items(
         return Err(AsmError::new(line, "byte directive needs a nonempty value"));
     }
     Ok(items)
+}
+
+/// `rest[start..end]` trimmed, with the byte offset where it now begins.
+fn trimmed_piece(rest: &str, start: usize, end: usize) -> (usize, &str) {
+    let raw = &rest[start..end];
+    let piece = raw.trim_start();
+    (start + raw.len() - piece.len(), piece.trim_end())
+}
+
+/// SjASMPlus's `emptystr` warning. Its message quotes the statement from the
+/// empty literal to the end, so `db "",1` reads `empty string: "",1`.
+fn empty_string(tail: &str, line: usize) -> Warning {
+    Warning::new(line, format!("empty string: {tail}"))
 }
 
 fn parse_savenex(args: &str, line: usize) -> Result<Operation, AsmError> {
@@ -1645,12 +1660,19 @@ fn packed(items: Vec<DataItem>) -> Vec<Expr> {
 // SjASMPlus 1.24.0 tests the decoded byte count, even when leading NULs
 // leave the numeric value in range. An empty literal used as a value
 // carries both of its warnings: the `emptystr` one every empty quoted
-// data value gets, then the conversion to zero.
-fn warn_packed_literal(bytes: &[u8], literal: &str, line: usize, warnings: &mut Vec<Warning>) {
+// data value gets, then the conversion to zero. Both quote `tail`, the
+// statement from the literal to its end; truncation quotes the literal.
+fn warn_packed_literal(
+    bytes: &[u8],
+    literal: &str,
+    tail: &str,
+    line: usize,
+    warnings: &mut Vec<Warning>,
+) {
     let message = match bytes.len() {
         0 => {
-            warnings.push(Warning::new(line, format!("Empty string: {literal}")));
-            format!("Empty string literal converted to value 0!: {literal}")
+            warnings.push(empty_string(tail, line));
+            format!("Empty string literal converted to value 0!: {tail}")
         }
         5.. => format!(
             "String literal truncated to 0x{:X}: {literal}",
