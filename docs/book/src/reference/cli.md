@@ -300,16 +300,46 @@ interrupt handlers are outside the straight-line account.
 
 The TMS9900's figures are its own clock cycles, from TI's data manual. A
 TMS9900 machine adds wait states to each memory access, and `--machine`
-counts them. With `--machine ti-99-4a`, an instruction's own words cost the
-wait states of the address they are fetched from: none in console ROM or
-scratchpad RAM, at least 4 anywhere else, which goes through the console's
-8-bit interface. Its other accesses, to workspace registers and operands at
-addresses the assembler cannot know, cost anything from none to the machine's
-most. On the TI-99/4A that maximum is open, because sound, GROM and
-expansion-bus devices can stretch an access, so most figures read `>=`. `MOV
-R1,R2` is 14 cycles on its own and `>=18` from cartridge ROM. The listing's
-tail says `spec plus ti-99-4a wait states`, and a JSON listing carries
-`"machine": "ti-99-4a"`. The bytes do not change.
+counts them, pricing each access where it lands. On the TI-99/4A, console ROM
+and scratchpad RAM take no wait states; expansion RAM and the VDP take exactly
+4, through the console's 8-bit interface; sound, speech, GROM and cartridge
+space take at least 4, since those devices can stretch an access.
+
+- An instruction's own words are priced at the addresses they are fetched
+  from.
+- A symbolic operand, `@addr`, is priced at its address.
+- Workspace registers are priced where the workspace is, when the program
+  says: from an `LWPI` earlier in the same label's span, or from an assertion
+  on the label (below). A label starts unknown, since a routine can be
+  entered from anywhere, and so does code after `BLWP`, `XOP`, `RTWP` or `X`,
+  which switch to a workspace the assembler cannot see.
+- Anything else (an operand reached through a register, a context switch's
+  new workspace, or an unknown workspace) can take anything from the
+  machine's fewest wait states to its most.
+
+To say which workspace a routine is entered with, assert it beside the
+routine:
+
+```asm
+main:   mov  r1,r2
+; asm198x: workspace(main) = $8300
+```
+
+Then `MOV R1,R2` in expansion RAM is exactly 18: 14 cycles, 4 for its fetch,
+and none for its three register accesses in scratchpad RAM. Without the
+assertion, or an `LWPI`, it reads `>=18`. A budget holds only when every
+access in the routine is bounded. The listing's tail says `spec plus
+ti-99-4a wait states`, and a JSON listing carries `"machine"`. The bytes do
+not change.
+
+A workspace assertion is your word, not something the assembler proves. It
+can see one way into the routine: code that runs straight on into the label.
+When that code set the workspace with `LWPI` and the assertion disagrees,
+assembly fails. Every other way in (a jump, a call, an interrupt vector) is
+taken on trust. So every figure that rests on an assertion says so: the
+listing's tail reads `main ($A000)  2 bytes, 18 cycles, assuming workspace
+$8300`, and the label's JSON entry carries `"assumes": {"workspace": 33536}`.
+Asserting two different workspaces for one label is an error.
 
 ### The memory map
 
@@ -325,17 +355,21 @@ the reference work that records it.
 
 ### Budgets
 
-A comment of either form
+A comment of one of these forms
 
 ```asm
 ; asm198x: cycles(irq) <= 224
 ; asm198x: free(PRG) >= $1000
+; asm198x: workspace(irq) = $8300
 ```
 
-is an assertion the assembler enforces. `cycles` holds a routine's
+is an assertion the assembler acts on. `cycles` holds a routine's
 straight-line worst case under a ceiling, counting every conditional extra;
 `free` holds a memory area's headroom above a floor. Assembly **fails** when
-a budget is broken, naming what was required and what is actual. The line is
+a budget is broken, naming what was required and what is actual. `workspace`
+is different: it declares the TMS9900 workspace a routine is entered with, for
+`--machine` figures, and the assembler checks it only against code that runs
+straight into the routine (see *Cycles in the listing*). The line is
 an ordinary comment to every reference assembler, so the source still
 assembles byte-identically elsewhere; only asm198x acts on it. Because it is
 an assertion, a malformed spelling, an unknown label or area, or a cycles

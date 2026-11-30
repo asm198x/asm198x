@@ -185,6 +185,12 @@ pub struct DebugData {
     /// cycles. Additive: absent from older payloads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cycle_machine: Option<String>,
+    /// Labels whose `cycles` rest on a `; asm198x: workspace(<label>)`
+    /// assertion, with the workspace address asserted. The assembler checks an
+    /// assertion only against code that falls straight into the label; every
+    /// other way in is the author's word. Additive: absent from older payloads.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub cycle_workspaces: BTreeMap<String, u32>,
 }
 
 /// An address's actual placement in a paged device. The page size comes from
@@ -274,6 +280,7 @@ impl DebugData {
                     cycles: self.cycles[from.cycles..to.cycles].to_vec(),
                     cycle_coverage: self.cycle_coverage,
                     cycle_machine: self.cycle_machine.clone(),
+                    cycle_workspaces: self.cycle_workspaces.clone(),
                     ..DebugData::default()
                 },
             })
@@ -503,6 +510,7 @@ impl CycleRec {
 /// symbol-resolution failure.
 pub(crate) fn assemble(source: &str, dialect: &dyn Dialect) -> Result<Assembly, AsmError> {
     let (statements, warnings) = dialect.parse_warned(source)?;
+    dialect.cycle_assumptions(&crate::cycles::workspace_assertions(&[("input", source)]));
     let a = assemble_statements(statements, warnings, dialect)?;
     // Budget assertions (#497) hold wherever assembly happens, so they run
     // here rather than in any one front-end.
@@ -527,13 +535,14 @@ pub(crate) fn assemble_multi(
     dialect: &dyn Dialect,
 ) -> Result<Assembly, AsmError> {
     let (statements, warnings) = dialect.parse_multi_warned(map, loader)?;
-    let a = assemble_statements(statements, warnings, dialect)?;
     let sources: Vec<(&str, &str)> = (0..)
         .map_while(|i| {
             let id = crate::span::FileId(i);
             Some((map.path(id)?, map.contents(id)?))
         })
         .collect();
+    dialect.cycle_assumptions(&crate::cycles::workspace_assertions(&sources));
+    let a = assemble_statements(statements, warnings, dialect)?;
     if dialect.engine_checks_budgets() {
         crate::cycles::check_cycle_budgets(&sources, &a.debug, &a.areas)?;
     }
@@ -702,6 +711,7 @@ fn placed_sections(
                 cycles: record.debug.cycles.clone(),
                 cycle_coverage: record.debug.cycle_coverage,
                 cycle_machine: record.debug.cycle_machine.clone(),
+                cycle_workspaces: record.debug.cycle_workspaces.clone(),
                 ..DebugData::default()
             },
         });
@@ -1231,6 +1241,7 @@ fn assemble_once(
     let mut section_name = String::new();
     let mut section_bank = None;
     let mut section_at = Place::ByAddress;
+    dialect.cycle_reset();
     let mut debug = DebugData {
         cycle_coverage,
         cycle_machine: dialect.cycle_machine().map(str::to_owned),
@@ -2023,6 +2034,11 @@ fn assemble_once(
                     space: None,
                 }
             };
+            if matches!(kind, debug198x::SymbolKind::Label { .. })
+                && let Some(workspace) = dialect.cycle_label(label, pc).map_err(|e| s.err(e))?
+            {
+                debug.cycle_workspaces.insert(label.clone(), workspace);
+            }
             if !valueless {
                 debug.symbols.push(debug198x::Symbol {
                     name: label.clone(),

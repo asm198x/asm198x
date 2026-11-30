@@ -665,7 +665,7 @@
       "slug": "reference/cli"
     },
     {
-      "context": "A comment of either form",
+      "context": "A comment of one of these forms",
       "heading": "Budgets",
       "page": "The command line",
       "slug": "reference/cli"

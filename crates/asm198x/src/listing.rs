@@ -610,12 +610,17 @@ pub fn render_listing_json(input: &str, result: &AssemblyResult, addr_unit: u64)
     let labels: Vec<serde_json::Value> = crate::cycles::label_costs(result, addr_unit)
         .into_iter()
         .map(|c| {
-            json!({
+            let mut o = json!({
                 "name": c.name,
                 "address": base + c.start,
                 "bytes": c.bytes,
                 "cycles": { "min": c.min, "max": c.max },
-            })
+            });
+            // The workspace these figures take on the author's word.
+            if let Some(workspace) = result.debug.cycle_workspaces.get(&c.name) {
+                o["assumes"] = json!({ "workspace": workspace });
+            }
+            o
         })
         .collect();
     let coverage = match result.debug.cycle_coverage {
@@ -701,17 +706,23 @@ fn render_cycle_footer(result: &AssemblyResult, base: u64, addr_unit: u64, out: 
     use std::fmt::Write as _;
 
     if !result.debug.cycles.is_empty() {
-        let rows: Vec<(String, u64, (u64, Option<u64>))> =
-            crate::cycles::label_costs(result, addr_unit)
-                .into_iter()
-                .map(|c| {
-                    (
-                        format!("{} (${:04X})", c.name, base + c.start),
-                        c.bytes,
-                        (c.min, c.max),
-                    )
-                })
-                .collect();
+        let rows: Vec<_> = crate::cycles::label_costs(result, addr_unit)
+            .into_iter()
+            .map(|c| {
+                let assumes = result
+                    .debug
+                    .cycle_workspaces
+                    .get(&c.name)
+                    .map(|w| format!(", assuming workspace ${w:04X}"))
+                    .unwrap_or_default();
+                (
+                    format!("{} (${:04X})", c.name, base + c.start),
+                    c.bytes,
+                    (c.min, c.max),
+                    assumes,
+                )
+            })
+            .collect();
         if !rows.is_empty() {
             let basis = match &result.debug.cycle_machine {
                 Some(machine) => format!("spec plus {machine} wait states"),
@@ -723,10 +734,10 @@ fn render_cycle_footer(result: &AssemblyResult, base: u64, addr_unit: u64, out: 
 cycle totals ({basis}, straight-line to the next label):"
             );
             let name_w = rows.iter().map(|r| r.0.len()).max().unwrap_or(0);
-            for (name, bytes, cost) in rows {
+            for (name, bytes, cost, assumes) in rows {
                 let _ = writeln!(
                     out,
-                    "  {name:<name_w$}  {bytes} byte{}, {} cycle{}",
+                    "  {name:<name_w$}  {bytes} byte{}, {} cycle{}{assumes}",
                     if bytes == 1 { "" } else { "s" },
                     cycle_cell(cost),
                     if cost == (1, Some(1)) { "" } else { "s" },

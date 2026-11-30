@@ -9,6 +9,8 @@
 //! unknown label is an error, never silently skimmed as prose, because an
 //! assertion that checked nothing would fake the assurance it exists to give.
 
+use std::collections::BTreeMap;
+
 use crate::contract::AssemblyResult;
 use crate::engine::{AsmError, CycleCoverage};
 
@@ -213,7 +215,13 @@ pub(crate) fn check_cycle_budgets(
     areas: &[crate::engine::AreaUsage],
 ) -> Result<(), AsmError> {
     let costs = label_costs_debug(debug, 1);
-    check_budgets(sources, &costs, debug.cycle_coverage, areas)
+    check_budgets(
+        sources,
+        &costs,
+        debug.cycle_coverage,
+        areas,
+        debug.cycle_machine.is_some(),
+    )
 }
 
 /// Check an already section-aware account from a native driver. Keeping the
@@ -223,7 +231,9 @@ pub(crate) fn check_budgets(
     costs: &[LabelCost],
     coverage: CycleCoverage,
     areas: &[crate::engine::AreaUsage],
+    machine_priced: bool,
 ) -> Result<(), AsmError> {
+    let mut workspaces: BTreeMap<String, u64> = BTreeMap::new();
     for (file, text) in sources {
         for (i, raw) in text.lines().enumerate() {
             let line = i + 1;
@@ -238,12 +248,52 @@ pub(crate) fn check_budgets(
                     line,
                     format!(
                         "malformed asm198x assertion `{directive}` in {file} \
-                         (expected `cycles(<label>) <= <n>` or `free(<area>) >= <n>`)"
+                         (expected `cycles(<label>) <= <n>`, `free(<area>) >= <n>` or \
+                         `workspace(<label>) = <addr>`)"
                     ),
                 )
             })?;
             let (label, limit) = match budget {
                 Budget::Cycles(label, limit) => (label, limit),
+                Budget::Workspace(label, address) => {
+                    if !machine_priced {
+                        return Err(AsmError::new(
+                            line,
+                            format!(
+                                "`workspace({label})` says where a routine's registers sit \
+                                 for a machine's wait states, so it needs `--machine`"
+                            ),
+                        ));
+                    }
+                    if address > 0xFFFF {
+                        return Err(AsmError::new(
+                            line,
+                            format!("`workspace({label})` is outside the 64 KB address space"),
+                        ));
+                    }
+                    if let Some(&earlier) = workspaces.get(&label)
+                        && earlier != address
+                    {
+                        return Err(AsmError::new(
+                            line,
+                            format!(
+                                "`workspace({label})` is asserted as both ${earlier:04X} \
+                                 and ${address:04X}"
+                            ),
+                        ));
+                    }
+                    workspaces.insert(label.clone(), address);
+                    if !costs.iter().any(|c| c.name == label) {
+                        return Err(AsmError::new(
+                            line,
+                            format!(
+                                "`workspace({label})` names no label with instructions \
+                                 in this program"
+                            ),
+                        ));
+                    }
+                    continue;
+                }
                 Budget::Free(area, min) => {
                     let usage = areas.iter().find(|a| a.name == area).ok_or_else(|| {
                         AsmError::new(
@@ -337,11 +387,35 @@ pub(crate) fn check_budgets(
     Ok(())
 }
 
+/// Every well-formed `; asm198x: workspace(<label>) = <addr>` in `sources`,
+/// by label. Malformed ones are left for [`check_budgets`] to report.
+pub(crate) fn workspace_assertions(sources: &[(&str, &str)]) -> BTreeMap<String, u32> {
+    let mut found = BTreeMap::new();
+    for (_, text) in sources {
+        for raw in text.lines() {
+            let Some(comment) = raw.split_once(';').map(|(_, c)| c.trim()) else {
+                continue;
+            };
+            let Some(directive) = comment.strip_prefix("asm198x:").map(str::trim) else {
+                continue;
+            };
+            if let Some(Budget::Workspace(label, address)) = parse_budget(directive)
+                && let Ok(address) = u32::try_from(address)
+            {
+                found.insert(label, address);
+            }
+        }
+    }
+    found
+}
+
 /// One parsed assertion: a cycle ceiling on a routine, or a space floor on a
 /// memory area (#499).
 enum Budget {
     Cycles(String, u64),
     Free(String, u64),
+    /// The workspace a routine is entered with, for machine-priced cycles.
+    Workspace(String, u64),
 }
 
 /// Parse `cycles(<label>) <= <n>` or `free(<area>) >= <n>`; anything else is
@@ -351,6 +425,7 @@ fn parse_budget(directive: &str) -> Option<Budget> {
     let (kind, rest, op) = match directive.split_once('(') {
         Some(("cycles", rest)) => ("cycles", rest, "<="),
         Some(("free", rest)) => ("free", rest, ">="),
+        Some(("workspace", rest)) => ("workspace", rest, "="),
         _ => return None,
     };
     let (name, rest) = rest.split_once(')')?;
@@ -375,6 +450,7 @@ fn parse_budget(directive: &str) -> Option<Budget> {
     };
     Some(match kind {
         "cycles" => Budget::Cycles(name.to_string(), value),
+        "workspace" => Budget::Workspace(name.to_string(), value),
         _ => Budget::Free(name.to_string(), value),
     })
 }

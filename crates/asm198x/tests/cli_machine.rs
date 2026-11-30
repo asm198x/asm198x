@@ -69,3 +69,27 @@ fn a_machine_needs_its_cpus_dialect() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("needs `--dialect tms9900`"), "{stderr}");
 }
+
+#[test]
+fn an_asserted_workspace_makes_figures_exact() {
+    let src = scratch(
+        "ws.s",
+        " org 0a000h\nstart: mov r1,r2\n; asm198x: workspace(start) = $8300\n",
+    );
+    let listing = src.with_extension("ws.lst");
+    let out = bin()
+        .args(["--dialect", "tms9900", "--machine", "ti-99-4a"])
+        .arg(format!("--listing={}", listing.display()))
+        .arg(&src)
+        .arg("-o")
+        .arg(src.with_extension("ws.bin"))
+        .output()
+        .expect("run");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = std::fs::read_to_string(&listing).expect("listing");
+    assert!(text.contains("start ($A000)  2 bytes, 18 cycles"), "{text}");
+}
