@@ -733,7 +733,7 @@ fn check_linked_budgets(
     };
     let costs = capture.cycle_costs();
     for (i, source) in sources.iter().enumerate() {
-        cycles::check_budgets(&[*source], &costs, capture.cycle_coverage, areas)
+        cycles::check_budgets(&[*source], &costs, capture.cycle_coverage, areas, false)
             .map_err(|e| dialects::flat_walk::stamp_file(e, span::FileId(i as u32)))?;
     }
     Ok(())
@@ -1439,7 +1439,7 @@ pub fn assemble_cp1610_files(
 /// Returns an [`AsmError`] (with source line) on any parse, range, or
 /// symbol-resolution failure.
 pub fn assemble_tms9900(source: &str) -> Result<AssemblyResult, AsmError> {
-    engine::assemble(source, &dialects::Tms9900::PLAIN).map(AssemblyResult::from)
+    engine::assemble(source, &dialects::Tms9900::plain()).map(AssemblyResult::from)
 }
 
 /// [`assemble_tms9900`] for a program that runs on `machine`: its cycle
@@ -1484,7 +1484,7 @@ pub fn assemble_tms9900_files(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    assemble_files(&dialects::Tms9900::PLAIN, source, input_path, loader)
+    assemble_files(&dialects::Tms9900::plain(), source, input_path, loader)
 }
 
 /// [`assemble_tms9900_files`] for a program that runs on `machine`, as
@@ -1973,7 +1973,7 @@ pub fn format_pdp11(source: &str) -> Result<String, AsmError> {
 /// # Errors
 /// Returns an [`AsmError`] on any parse failure.
 pub fn format_tms9900(source: &str) -> Result<String, AsmError> {
-    format_ast(&dialects::Tms9900::PLAIN, source)
+    format_ast(&dialects::Tms9900::plain(), source)
 }
 
 /// Reformat asl-syntax CP1610 source to canonical layout (the `--fmt`

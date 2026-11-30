@@ -69,6 +69,29 @@ pub(crate) trait Dialect {
         None
     }
 
+    /// The `; asm198x: workspace(<label>) = <addr>` assertions in the
+    /// program's sources, by label, given before emission starts. Only a
+    /// dialect that prices a machine's wait states needs them.
+    fn cycle_assumptions(&self, _workspaces: &std::collections::BTreeMap<String, u32>) {}
+
+    /// Emission is starting over: forget any state carried from earlier
+    /// instructions.
+    fn cycle_reset(&self) {}
+
+    /// A code label is defined at `address`. The cycle analysis measures each
+    /// label's span on its own, and a routine can be entered from anywhere, so
+    /// nothing known before the label holds after it.
+    ///
+    /// Returns the workspace the label's figures assume because the source
+    /// asserts it, so the listing can say so.
+    ///
+    /// # Errors
+    /// The assertion contradicts what the code falling straight into the
+    /// label is known to run with.
+    fn cycle_label(&self, _name: &str, _address: i64) -> Result<Option<u32>, String> {
+        Ok(None)
+    }
+
     /// Parse source into the engine's statement stream, resolving each
     /// instruction's addressing mode (so form sizes are stable across passes).
     ///

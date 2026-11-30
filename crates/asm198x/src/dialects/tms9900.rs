@@ -18,6 +18,7 @@
 //!
 //! Validated byte-identical against `asl` (`cpu TMS9900`).
 
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
 use super::asl::{self, AslChip};
@@ -35,16 +36,53 @@ use isa::tms9900::{Class, Insn};
 /// The TI TMS9900 dialect, optionally pricing a machine's memory wait states.
 pub(crate) struct Tms9900 {
     machine: Option<&'static machine198x::MemoryTiming>,
+    /// `; asm198x: workspace(<label>) = <addr>`: the workspace each asserted
+    /// routine is entered with.
+    entered: RefCell<BTreeMap<String, u16>>,
+    /// The workspace the next instruction runs with, when the program says:
+    /// set at an asserted label or by `LWPI`, and forgotten at any other
+    /// label, after a context switch, or where the code is not straight-line.
+    workspace: Cell<Option<u16>>,
+    /// Where the next instruction follows on, if the last one was priced.
+    next: Cell<Option<i64>>,
+    /// Whether the last priced instruction can run on into the next: false
+    /// after `JMP`, `B` and `RTWP`.
+    falls: Cell<bool>,
 }
 
 impl Tms9900 {
     /// The CPU alone: cycle figures are its own clock cycles.
-    pub(crate) const PLAIN: Self = Self { machine: None };
+    pub(crate) const fn plain() -> Self {
+        Self::new(None)
+    }
 
     /// Cycle figures that include `machine`'s memory wait states.
     pub(crate) const fn on(machine: &'static machine198x::MemoryTiming) -> Self {
+        Self::new(Some(machine))
+    }
+
+    const fn new(machine: Option<&'static machine198x::MemoryTiming>) -> Self {
         Self {
-            machine: Some(machine),
+            machine,
+            entered: RefCell::new(BTreeMap::new()),
+            workspace: Cell::new(None),
+            next: Cell::new(None),
+            falls: Cell::new(false),
+        }
+    }
+
+    /// Follow the workspace past one instruction: `LWPI` sets it from its
+    /// immediate; `BLWP`, `XOP` and `RTWP` switch to one the assembler cannot
+    /// see, and `X` may run any of them.
+    fn follow(&self, bytes: &[u8]) {
+        let word = |at: usize| Some(u16::from_be_bytes([*bytes.get(at)?, *bytes.get(at + 1)?]));
+        let mnemonic = word(0).and_then(isa::tms9900::decode).map(|i| i.mnemonic);
+        self.falls
+            .set(!matches!(mnemonic, Some("JMP" | "B" | "RTWP")));
+        match mnemonic {
+            Some("LWPI") => self.workspace.set(word(2)),
+            Some("BLWP" | "XOP" | "RTWP" | "X") | None => self.workspace.set(None),
+            Some(_) => {}
         }
     }
 }
@@ -63,7 +101,45 @@ impl Dialect for Tms9900 {
     }
 
     fn computed_timing_at(&self, bytes: &[u8], address: i64) -> Option<crate::engine::CycleBounds> {
-        cycles(bytes, self.machine.map(|m| (m, address)))
+        // Code that does not follow on from the last priced instruction may
+        // be entered with any workspace.
+        if self.next.get().is_some_and(|next| next != address) {
+            self.workspace.set(None);
+        }
+        let workspace = self.workspace.get();
+        self.follow(bytes);
+        self.next.set(Some(address + bytes.len() as i64));
+        cycles(bytes, self.machine.map(|m| (m, address, workspace)))
+    }
+
+    fn cycle_assumptions(&self, workspaces: &BTreeMap<String, u32>) {
+        *self.entered.borrow_mut() = workspaces
+            .iter()
+            .filter_map(|(label, &address)| Some((label.clone(), u16::try_from(address).ok()?)))
+            .collect();
+    }
+
+    fn cycle_reset(&self) {
+        self.workspace.set(None);
+        self.next.set(None);
+    }
+
+    fn cycle_label(&self, name: &str, address: i64) -> Result<Option<u32>, String> {
+        let asserted = self.entered.borrow().get(name).copied();
+        // Code that runs straight on into the label is one way in the
+        // assembler can see; an assertion that contradicts it is wrong.
+        let falling = self.next.get() == Some(address) && self.falls.get();
+        if let (Some(asserted), Some(known), true) = (asserted, self.workspace.get(), falling)
+            && asserted != known
+        {
+            return Err(format!(
+                "`workspace({name})` asserts ${asserted:04X}, but the code before it runs on \
+                 into `{name}` with workspace ${known:04X}"
+            ));
+        }
+        self.workspace.set(asserted);
+        self.next.set(None);
+        Ok(asserted.map(u32::from))
     }
 
     fn cycle_machine(&self) -> Option<&'static str> {
@@ -483,20 +559,23 @@ fn encode(
 /// Clock cycles for one encoded instruction, from [`isa::tms9900::timing`].
 ///
 /// Without a machine these are the TMS9900's own clock cycles. With one, they
-/// add its memory wait states, TI's `C + W·M`: each of the instruction's own
-/// words is fetched from its address, so those accesses take that region's
-/// wait states, and the rest (workspace and operands, at addresses the
-/// assembler cannot know) take anything from the machine's fewest to its
-/// most. A region whose device can stretch an access leaves the maximum open.
+/// add its memory wait states, TI's `C + W·M`, pricing each access where it
+/// lands ([`isa::tms9900::timing::access_split`]):
 ///
-/// Where the cost depends on data the range spans every documented case. `X`
-/// has no finite maximum, because its total includes the instruction it
-/// executes, chosen at run time; its own cost is a sound minimum.
+/// - the instruction's own words, at their addresses;
+/// - workspace registers, across WP to WP + 31 when the workspace is known;
+/// - a symbolic operand, at the address in its extension word;
+/// - anything else (an operand reached through a register, a context switch's
+///   new workspace, or the workspace when it is not known), across the whole
+///   machine, from its fewest wait states to its most.
+///
+/// A region whose device can stretch an access leaves the maximum open, as
+/// does `X`, whose total includes an instruction chosen at run time.
 fn cycles(
     bytes: &[u8],
-    machine: Option<(&machine198x::MemoryTiming, i64)>,
+    machine: Option<(&machine198x::MemoryTiming, i64, Option<u16>)>,
 ) -> Option<crate::engine::CycleBounds> {
-    use isa::tms9900::timing::{Timing, timing};
+    use isa::tms9900::timing::{Accesses, Mode, Timing, access_split, timing};
     let word = u16::from_be_bytes([*bytes.first()?, *bytes.get(1)?]);
     let timing = timing(word)?;
     let (lo, hi) = match timing.bounds() {
@@ -506,36 +585,99 @@ fn cycles(
             _ => return None,
         },
     };
-    let Some((machine, address)) = machine else {
+    let Some((machine, address, workspace)) = machine else {
         return Some(crate::engine::CycleBounds {
             min: lo.cycles,
             max: hi.map(|h| h.cycles),
         });
     };
-    let words = bytes.len() / 2;
-    let fetch = (0..words).map(|i| {
-        let at = (address + 2 * i as i64) & 0xFFFF;
-        machine.wait_states(at as u32)
-    });
-    let fetch_min: u32 = fetch
-        .clone()
-        .map(|w| w.map_or(0, |w| u32::from(w.min())))
-        .sum();
-    let fetch_max: Option<u32> = fetch
-        .map(|w| w.and_then(machine198x::WaitStates::max).map(u32::from))
-        .sum();
-    let words = u32::try_from(words).ok()?;
-    let data = |accesses: u8| u32::from(accesses).saturating_sub(words);
-    let min = u32::from(lo.cycles) + fetch_min + u32::from(machine.fewest()) * data(lo.accesses);
-    let max = hi.and_then(|hi| {
-        let data_max = data(hi.accesses);
-        let most = if data_max == 0 {
-            Some(0)
-        } else {
-            machine.most().map(u32::from)
+    let (low, high) = access_split(word)?;
+    let blwp = isa::tms9900::decode(word).is_some_and(|i| i.mnemonic == "BLWP");
+    let words: Vec<u16> = bytes
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|&w| u16::from_be_bytes(w))
+        .collect();
+    let anywhere = Waits {
+        min: u32::from(machine.fewest()),
+        max: machine.most().map(u32::from),
+    };
+    let span = |start: u32, end: u32| {
+        let mut regions = machine
+            .regions
+            .iter()
+            .filter(|r| r.start <= end && r.end >= start)
+            .peekable();
+        regions.peek()?;
+        Some(regions.fold(
+            Waits {
+                min: u32::MAX,
+                max: Some(0),
+            },
+            |w, r| {
+                Waits {
+                    min: w.min.min(u32::from(r.wait_states.min())),
+                    max: w
+                        .max
+                        .zip(r.wait_states.max())
+                        .map(|(a, b)| a.max(u32::from(b))),
+                }
+            },
+        ))
+    };
+    let at = |address: u32| span(address, address).unwrap_or(anywhere);
+    let price = |split: &Accesses| {
+        let mut total = Waits {
+            min: 0,
+            max: Some(0),
         };
-        Some(u32::from(hi.cycles) + fetch_max? + most? * data_max)
-    });
+        let fetched = usize::from(split.fetch).min(words.len());
+        for i in 0..fetched {
+            let pc = ((address + 2 * i as i64) & 0xFFFF) as u32;
+            total = total.plus(at(pc), 1);
+        }
+        let ws = workspace
+            .and_then(|wp| span(u32::from(wp), (u32::from(wp) + 31).min(0xFFFF)))
+            .unwrap_or(anywhere);
+        total = total.plus(ws, split.workspace);
+        // Extension words follow the opcode, source first.
+        let mut extension = 1;
+        for operand in [split.source, split.destination].into_iter().flatten() {
+            let waits = match operand.mode {
+                Mode::Symbolic => {
+                    let Some(&base) = words.get(extension) else {
+                        extension += 1;
+                        total = total.plus(anywhere, operand.count);
+                        continue;
+                    };
+                    extension += 1;
+                    let base = u32::from(base & !1);
+                    // BLWP reads its vector's two words, at the address and
+                    // the next word (MAME's blwp_mp); every other repeated
+                    // access reads and then writes the same word.
+                    if blwp {
+                        for i in 0..u32::from(operand.count) {
+                            total = total.plus(at((base + 2 * i).min(0xFFFE)), 1);
+                        }
+                        continue;
+                    }
+                    at(base)
+                }
+                Mode::Indexed => {
+                    extension += 1;
+                    anywhere
+                }
+                _ => anywhere,
+            };
+            total = total.plus(waits, operand.count);
+        }
+        total.plus(anywhere, split.elsewhere)
+    };
+    let low = price(&low);
+    let high = price(&high);
+    let min = u32::from(lo.cycles) + low.min;
+    let max = hi.and_then(|hi| Some(u32::from(hi.cycles) + high.max?));
     Some(crate::engine::CycleBounds {
         min: u8::try_from(min).ok()?,
         max: match max {
@@ -543,6 +685,28 @@ fn cycles(
             None => None,
         },
     })
+}
+
+/// A range of wait states, open-ended when `max` is `None`.
+#[derive(Clone, Copy)]
+struct Waits {
+    min: u32,
+    max: Option<u32>,
+}
+
+impl Waits {
+    /// This total plus `count` accesses that each take `each`.
+    fn plus(self, each: Self, count: u8) -> Self {
+        let count = u32::from(count);
+        Self {
+            min: self.min + each.min * count,
+            max: if count == 0 {
+                self.max
+            } else {
+                self.max.zip(each.max).map(|(a, b)| a + b * count)
+            },
+        }
+    }
 }
 
 fn add(a: Expr, b: Expr) -> Expr {
