@@ -16,7 +16,7 @@
 F8	253/253	100.0%
 SC/MP	121/121	100.0%
 TMS7000	203/203	100.0%
-Z80	796/796	100.0%
+Z80	798/798	100.0%
 huc6280	234/234	100.0%
 sm83	504/504	100.0%
 6809	277/280	98.9%
@@ -56,9 +56,9 @@ Z8001	271/271	100.0%
 # TMS7000	form=203
 # TMS9900	form=69 sweep-chunk=56
 # W65C02	probe=215
-# Z80	curriculum=322 form=1592 fuzz=300 pattern=589 probe=262
+# Z80	curriculum=322 form=1596 fuzz=300 pattern=589 probe=262
 # Z8000	form=271 sweep-chunk=96
 # Z8001	form=271 sweep-chunk=96
-# Z80N	form=60 fuzz=100 probe=10
+# Z80N	form=62 fuzz=100 probe=10
 # huc6280	form=234 probe=3
 # sm83	form=504 pattern=11
