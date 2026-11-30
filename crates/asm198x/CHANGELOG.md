@@ -9,16 +9,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.79](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.78...asm198x-v0.0.79) - 2026-11-30
 
+ACME finds included files where ACME does, `--no-save` keeps a source from
+writing files of its own, and SjASMPlus reports two warnings it was missing.
+
 ### Added
 
-- *(cli)* suppress source-requested outputs with --no-save
+- **`--no-save`** skips the files a source asks to write: SjASMPlus
+  `SAVEBIN`-style artifacts, ACME's `!to` and `!symbollist`, and vasm's
+  `output`. Output you ask for on the command line is still written, and so
+  is the usual `program.bin` in human mode. With `--message-format=json` and
+  no output options, nothing is written, and the JSON still lists each
+  requested file and its bytes
+  ([#1094](https://github.com/asm198x/asm198x/pull/1094)).
+
+### Changed
+
+- **ACME: `!source` and `!binary` look in the working directory, then each
+  `-I` directory in order**, as ACME 0.97 does. They used to look beside the
+  file that included them first. If you assemble from outside your project's
+  folder, pass that folder with `-I`. Errors still name the including file
+  and line ([#1097](https://github.com/asm198x/asm198x/pull/1097)).
+- **`asm198x-ir` has its own repository**, [`asm198x/ir`](https://github.com/asm198x/ir),
+  and version, starting at 0.1.0, and is no longer published from here. If
+  you use it alongside the `asm198x` library, require `asm198x-ir = "0.1"`.
+  The CLI is unaffected ([#1107](https://github.com/asm198x/asm198x/pull/1107)).
 
 ### Fixed
 
-- *(acme)* resolve includes from the working directory
-- *(sjasmplus)* match the pinned 1.24.0 warnings for empty quoted values
-- *(sjasmplus)* report quoted data warnings
-- *(ca65)* accept scoped labels in cycle budgets
+- **SjASMPlus:** empty quoted values and packed strings longer than 32 bits
+  now warn as SjASMPlus 1.24.0 does, in both human and JSON output, with the
+  included file and line. An empty value used as a number gets both of
+  SjASMPlus's warnings. The bytes are unchanged
+  ([#1096](https://github.com/asm198x/asm198x/pull/1096)).
+- **ca65:** a cycle budget accepts a scoped label written as the listing
+  shows it, such as `cycles(outer::routine) <= 2`. Malformed and unknown
+  names still fail ([#1093](https://github.com/asm198x/asm198x/pull/1093)).
 
 ## [0.0.78](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.77...asm198x-v0.0.78) - 2026-11-30
 
