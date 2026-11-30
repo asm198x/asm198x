@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.79](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.78...asm198x-v0.0.79) - 2026-11-30
+
+### Added
+
+- *(cli)* suppress source-requested outputs with --no-save
+
+### Fixed
+
+- *(acme)* resolve includes from the working directory
+- *(sjasmplus)* match the pinned 1.24.0 warnings for empty quoted values
+- *(sjasmplus)* report quoted data warnings
+- *(ca65)* accept scoped labels in cycle budgets
+
 ## [0.0.78](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.77...asm198x-v0.0.78) - 2026-11-30
 
 PasmoNext becomes one dialect with a CPU choice, and lwasm and RGBASM each
