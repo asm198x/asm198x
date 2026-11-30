@@ -4609,15 +4609,18 @@ pub(crate) fn parse_value<S: Z80Syntax>(
     raw: &str,
     line: usize,
 ) -> Result<Expr, AsmError> {
-    parse_value_with_quotes(syntax, raw, line, |token| syntax.parse_number(token, line))
+    parse_value_with_quotes(syntax, raw, line, |token, _| {
+        syntax.parse_number(token, line)
+    })
 }
 
 /// Parse a value with a caller-provided parser for quoted numeric literals.
+/// The parser is given the literal and its byte offset in `raw`.
 pub(crate) fn parse_value_with_quotes<S: Z80Syntax>(
     syntax: &S,
     raw: &str,
     line: usize,
-    quoted_number: impl FnMut(&str) -> Result<i64, AsmError>,
+    quoted_number: impl FnMut(&str, usize) -> Result<i64, AsmError>,
 ) -> Result<Expr, AsmError> {
     let tokens = tokenize_impl(syntax, raw, line, false, quoted_number)?;
     if tokens.is_empty() {
@@ -4712,7 +4715,7 @@ pub(crate) fn numeric_separator(text: &str, at: usize) -> bool {
 
 /// Lex an operand expression (see [`tokenize_impl`]).
 fn tokenize<S: Z80Syntax>(syntax: &S, raw: &str, line: usize) -> Result<Vec<Tok>, AsmError> {
-    tokenize_impl(syntax, raw, line, false, |token| {
+    tokenize_impl(syntax, raw, line, false, |token, _| {
         syntax.parse_number(token, line)
     })
 }
@@ -4721,7 +4724,7 @@ fn tokenize<S: Z80Syntax>(syntax: &S, raw: &str, line: usize) -> Result<Vec<Tok>
 /// operators (`=`/`==`/`!=`/`<`/`>`/`<=`/`>=`/`&&`/`||`/`!`) the reference's
 /// conditions accept (probes p2/p45).
 fn tokenize_cond<S: Z80Syntax>(syntax: &S, raw: &str, line: usize) -> Result<Vec<Tok>, AsmError> {
-    tokenize_impl(syntax, raw, line, true, |token| {
+    tokenize_impl(syntax, raw, line, true, |token, _| {
         syntax.parse_number(token, line)
     })
 }
@@ -4735,7 +4738,7 @@ fn tokenize_impl<S: Z80Syntax>(
     raw: &str,
     line: usize,
     cond: bool,
-    mut quoted_number: impl FnMut(&str) -> Result<i64, AsmError>,
+    mut quoted_number: impl FnMut(&str, usize) -> Result<i64, AsmError>,
 ) -> Result<Vec<Tok>, AsmError> {
     let chars: Vec<char> = raw.chars().collect();
     // Inside a condition every comparison spelling is admitted, as it always
@@ -4913,7 +4916,8 @@ fn tokenize_impl<S: Z80Syntax>(
                     return Err(AsmError::new(line, "unterminated double-quoted literal"));
                 }
                 let token: String = chars[start..i].iter().collect();
-                tokens.push(Tok::Num(quoted_number(&token)?));
+                let offset = chars[..start].iter().map(|c| c.len_utf8()).sum();
+                tokens.push(Tok::Num(quoted_number(&token, offset)?));
             }
             '\'' if syntax.sjasmplus_expressions() => {
                 let start = i;
@@ -4935,7 +4939,8 @@ fn tokenize_impl<S: Z80Syntax>(
                     return Err(AsmError::new(line, "unterminated single-quoted literal"));
                 }
                 let token: String = chars[start..i].iter().collect();
-                tokens.push(Tok::Num(quoted_number(&token)?));
+                let offset = chars[..start].iter().map(|c| c.len_utf8()).sum();
+                tokens.push(Tok::Num(quoted_number(&token, offset)?));
             }
             '\'' => {
                 if i + 2 < chars.len() && chars[i + 1] != '\'' && chars[i + 2] == '\'' {

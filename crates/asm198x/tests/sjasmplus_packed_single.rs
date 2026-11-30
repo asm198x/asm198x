@@ -38,6 +38,26 @@ fn run(root: &Path, args: &[&str]) -> Output {
     }
 }
 
+/// The text of each warning SjASMPlus printed, without its
+/// `input.asm(1): warning[id]: ` prefix.
+fn native_warnings(case: &serde_json::Value) -> Vec<&str> {
+    let stderr = case["native"][0]["stderr"].as_str().expect("native stderr");
+    stderr
+        .lines()
+        .filter_map(|line| {
+            let (_, warning) = line.split_once("): warning")?;
+            Some(warning.split_once(": ").expect("warning text").1)
+        })
+        .collect()
+}
+
+/// A value-truncation warning, whoever wrote it. The two are worded
+/// differently (#1118); the cases still check that both warn.
+fn value_truncation_as_one(message: &str) -> &str {
+    let value = message.starts_with("value ") && message.contains(" truncated to ");
+    if value { "value truncated" } else { message }
+}
+
 #[test]
 fn native_single_quotes_and_empty_lists_follow_their_context() {
     let facts: serde_json::Value =
@@ -45,6 +65,7 @@ fn native_single_quotes_and_empty_lists_follow_their_context() {
             .expect("native facts");
     let cases = facts["cases"].as_array().expect("native cases");
     assert_eq!(cases.len(), 293);
+    let mut mismatched = Vec::new();
     for case in cases {
         let source = case["source"].as_str().expect("source");
         let name = case["name"].as_str().expect("name");
@@ -65,17 +86,33 @@ fn native_single_quotes_and_empty_lists_follow_their_context() {
                 case["native_hex"].as_str().expect("native bytes"),
                 "{name}"
             );
-            let warnings = case["native_warning_count"]
-                .as_u64()
-                .expect("native warnings") as usize;
-            let known_missing = case["known_missing_warning_count"]
+            let ours: Vec<&str> = result
+                .warnings
+                .iter()
+                .map(|w| value_truncation_as_one(&w.message))
+                .collect();
+            let native: Vec<&str> = native_warnings(case)
+                .into_iter()
+                .map(value_truncation_as_one)
+                .collect();
+            // A case recording a tracked gap lacks exactly that many of the
+            // reference's warnings, and says the rest word for word.
+            let missing = case["known_missing_warning_count"]
                 .as_u64()
                 .expect("tracked warning gaps") as usize;
-            assert!(
-                (warnings - known_missing..=warnings).contains(&result.warnings.len()),
-                "{name}: warnings {:?}, native {warnings}, tracked gap {known_missing}",
-                result.warnings
-            );
+            let matches = if missing == 0 {
+                ours == native
+            } else {
+                ours.len() + missing == native.len() && {
+                    let mut native = native.iter();
+                    ours.iter().all(|o| native.any(|n| n == o))
+                }
+            };
+            if !matches {
+                mismatched.push(format!(
+                    "{name} {source:?}: ours {ours:?}, native {native:?}, tracked gap {missing}"
+                ));
+            }
             let formatted = asm198x::format_sjasmplus(source).expect("format native source");
             if [
                 "data_db_2",
@@ -105,100 +142,142 @@ fn native_single_quotes_and_empty_lists_follow_their_context() {
             );
         }
     }
+    assert!(mismatched.is_empty(), "{}", mismatched.join("\n"));
 }
 
 #[test]
 fn quoted_data_advisories_follow_native_decoded_length_and_context() {
     let cases: &[(&str, &[u8], &[&str])] = &[
-        (r#" db "",1"#, &[1], &["Empty string:"]),
-        (" db '',2", &[2], &["Empty string:"]),
+        (r#" db "",1"#, &[1], &[r#"empty string: "",1"#]),
+        (r#" db '',2"#, &[2], &[r#"empty string: '',2"#]),
         (
             r#" dw 1+("")"#,
             &[1, 0],
-            &["Empty string:", "Empty string literal"],
+            &[
+                r#"empty string: "")"#,
+                r#"Empty string literal converted to value 0!: "")"#,
+            ],
         ),
         (
             r#" dd """#,
             &[0; 4],
-            &["Empty string:", "Empty string literal"],
+            &[
+                r#"empty string: """#,
+                r#"Empty string literal converted to value 0!: """#,
+            ],
         ),
         (
-            " dd ''",
+            r#" dd ''"#,
             &[0; 4],
-            &["Empty string:", "Empty string literal"],
+            &[
+                r#"empty string: ''"#,
+                r#"Empty string literal converted to value 0!: ''"#,
+            ],
         ),
         (
             r#" db 1+("")"#,
             &[1],
-            &["Empty string:", "Empty string literal"],
+            &[
+                r#"empty string: "")"#,
+                r#"Empty string literal converted to value 0!: "")"#,
+            ],
         ),
         (
             r#" db ("")"#,
             &[0],
-            &["Empty string:", "Empty string literal"],
+            &[
+                r#"empty string: "")"#,
+                r#"Empty string literal converted to value 0!: "")"#,
+            ],
         ),
         (
             r#" dw "",1"#,
             &[0, 0, 1, 0],
-            &["Empty string:", "Empty string literal"],
+            &[
+                r#"empty string: "",1"#,
+                r#"Empty string literal converted to value 0!: "",1"#,
+            ],
         ),
         (
             r#" dd "","""#,
             &[0; 8],
             &[
-                "Empty string:",
-                "Empty string literal",
-                "Empty string:",
-                "Empty string literal",
+                r#"empty string: "","""#,
+                r#"Empty string literal converted to value 0!: "","""#,
+                r#"empty string: """#,
+                r#"Empty string literal converted to value 0!: """#,
+            ],
+        ),
+        (
+            r#" db 1, "" , 2 ; note"#,
+            &[1, 2],
+            &[r#"empty string: "" , 2"#],
+        ),
+        (
+            r#" dw 3, "" ,4"#,
+            &[3, 0, 0, 0, 4, 0],
+            &[
+                r#"empty string: "" ,4"#,
+                r#"Empty string literal converted to value 0!: "" ,4"#,
+            ],
+        ),
+        (
+            r#" db 1+(""), 5"#,
+            &[1, 5],
+            &[
+                r#"empty string: ""), 5"#,
+                r#"Empty string literal converted to value 0!: ""), 5"#,
             ],
         ),
         (
             r#" dd "\0abcd""#,
             b"dcba",
-            &["String literal truncated to 0x61626364"],
+            &[r#"String literal truncated to 0x61626364: "\0abcd""#],
         ),
         (
             r#" dw "\0\0\0ab""#,
             b"ba",
-            &["String literal truncated to 0x6162"],
+            &[r#"String literal truncated to 0x6162: "\0\0\0ab""#],
         ),
         (r#" dd "a\ncd""#, b"dc\na", &[]),
         (
             r#" dd "a\ncdx""#,
             b"xdc\n",
-            &["String literal truncated to 0xA636478"],
+            &[r#"String literal truncated to 0xA636478: "a\ncdx""#],
         ),
         (
-            " dd 'abcde'",
+            r#" dd 'abcde'"#,
             b"edcb",
-            &["String literal truncated to 0x62636465"],
+            &[r#"String literal truncated to 0x62636465: 'abcde'"#],
         ),
         (
             r#" dd 1+("abcde")"#,
             b"fdcb",
-            &["String literal truncated to 0x62636465"],
+            &[r#"String literal truncated to 0x62636465: "abcde""#],
         ),
         (
             r#" dw "abcde""#,
             b"ed",
             &[
-                "String literal truncated to 0x62636465",
-                "truncated to a word",
+                r#"String literal truncated to 0x62636465: "abcde""#,
+                r#"value truncated"#,
             ],
         ),
         (
             r#" d24 "ABCDE""#,
             b"EDC",
             &[
-                "String literal truncated to 0x42434445",
-                "truncated to 3 byte(s)",
+                r#"String literal truncated to 0x42434445: "ABCDE""#,
+                r#"value truncated"#,
             ],
         ),
         (r#" db "abcde""#, b"abcde", &[]),
-        (" dd 0", &[0; 4], &[]),
+        (r#" dd 0"#, &[0; 4], &[]),
     ];
     // Captured with SjASMPlus 1.24.0, the arbiter pin, using --raw. Every empty
     // quoted data value warns; one used as a value also warns it became zero.
+    // Both quote the statement from the literal to its end, without the
+    // comment; a truncated literal is quoted alone.
     for &(directive, bytes, advisories) in cases {
         let source = format!(" org $8000\n{directive}\n");
         for assemble in [
@@ -215,7 +294,11 @@ fn quoted_data_advisories_follow_native_decoded_length_and_context() {
             );
             for (warning, advisory) in result.warnings.iter().zip(advisories) {
                 assert_eq!(warning.line, 2, "{directive}");
-                assert!(warning.message.contains(advisory), "{warning:?}");
+                assert_eq!(
+                    value_truncation_as_one(&warning.message),
+                    *advisory,
+                    "{directive}"
+                );
             }
         }
     }
