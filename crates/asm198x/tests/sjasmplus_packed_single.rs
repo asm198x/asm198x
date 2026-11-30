@@ -112,9 +112,46 @@ fn quoted_data_advisories_follow_native_decoded_length_and_context() {
     let cases: &[(&str, &[u8], &[&str])] = &[
         (r#" db "",1"#, &[1], &["Empty string:"]),
         (" db '',2", &[2], &["Empty string:"]),
-        (r#" dw 1+("")"#, &[1, 0], &["Empty string literal"]),
-        (r#" dd """#, &[0; 4], &["Empty string literal"]),
-        (" dd ''", &[0; 4], &["Empty string literal"]),
+        (
+            r#" dw 1+("")"#,
+            &[1, 0],
+            &["Empty string:", "Empty string literal"],
+        ),
+        (
+            r#" dd """#,
+            &[0; 4],
+            &["Empty string:", "Empty string literal"],
+        ),
+        (
+            " dd ''",
+            &[0; 4],
+            &["Empty string:", "Empty string literal"],
+        ),
+        (
+            r#" db 1+("")"#,
+            &[1],
+            &["Empty string:", "Empty string literal"],
+        ),
+        (
+            r#" db ("")"#,
+            &[0],
+            &["Empty string:", "Empty string literal"],
+        ),
+        (
+            r#" dw "",1"#,
+            &[0, 0, 1, 0],
+            &["Empty string:", "Empty string literal"],
+        ),
+        (
+            r#" dd "","""#,
+            &[0; 8],
+            &[
+                "Empty string:",
+                "Empty string literal",
+                "Empty string:",
+                "Empty string literal",
+            ],
+        ),
         (
             r#" dd "\0abcd""#,
             b"dcba",
@@ -160,7 +197,8 @@ fn quoted_data_advisories_follow_native_decoded_length_and_context() {
         (r#" db "abcde""#, b"abcde", &[]),
         (" dd 0", &[0; 4], &[]),
     ];
-    // Captured with SjASMPlus 1.21.0, revision 13da016b, using --raw.
+    // Captured with SjASMPlus 1.24.0, the arbiter pin, using --raw. Every empty
+    // quoted data value warns; one used as a value also warns it became zero.
     for &(directive, bytes, advisories) in cases {
         let source = format!(" org $8000\n{directive}\n");
         for assemble in [

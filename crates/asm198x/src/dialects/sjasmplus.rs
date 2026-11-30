@@ -1642,11 +1642,16 @@ fn packed(items: Vec<DataItem>) -> Vec<Expr> {
         .collect()
 }
 
-// SjASMPlus 1.21.0 GetCharConst tests the decoded byte count, even
-// when leading NULs leave the numeric value in range.
+// SjASMPlus 1.24.0 tests the decoded byte count, even when leading NULs
+// leave the numeric value in range. An empty literal used as a value
+// carries both of its warnings: the `emptystr` one every empty quoted
+// data value gets, then the conversion to zero.
 fn warn_packed_literal(bytes: &[u8], literal: &str, line: usize, warnings: &mut Vec<Warning>) {
     let message = match bytes.len() {
-        0 => format!("Empty string literal converted to value 0!: {literal}"),
+        0 => {
+            warnings.push(Warning::new(line, format!("Empty string: {literal}")));
+            format!("Empty string literal converted to value 0!: {literal}")
+        }
         5.. => format!(
             "String literal truncated to 0x{:X}: {literal}",
             pack_bytes(bytes)
