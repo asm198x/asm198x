@@ -281,6 +281,9 @@ jobs:
         run: |
           # Remove the granular manifests
           rm -f artifacts/*-dist-manifest.json
+          # The host step wrote this manifest; do not rely on listing the artifact
+          # it was uploaded as moments ago, which can miss it.
+          cp dist-manifest.json artifacts/dist-manifest.json
       - name: Create GitHub Release
         env:
           PRERELEASE_FLAG: "${{ fromJson(steps.host.outputs.manifest).announcement_is_prerelease && '--prerelease' || '' }}"
@@ -292,6 +295,19 @@ jobs:
           echo "$ANNOUNCEMENT_BODY" > $RUNNER_TEMP/notes.txt
 
           gh release create "${{ needs.plan.outputs.tag }}" --target "$RELEASE_COMMIT" $PRERELEASE_FLAG --title "$ANNOUNCEMENT_TITLE" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*
+      - name: Check the release holds every hosted file
+        env:
+          TAG: ${{ needs.plan.outputs.tag }}
+        run: |
+          expected=$( (jq -r '.artifacts | keys[]' dist-manifest.json; echo dist-manifest.json) | sort -u)
+          test "$(jq '.artifacts | length' dist-manifest.json)" -gt 0
+          actual=$(gh release view "$TAG" --json assets --jq '.assets[].name' | sort -u)
+          missing=$(comm -23 <(printf '%s\n' "$expected") <(printf '%s\n' "$actual"))
+          if [ -n "$missing" ]; then
+            echo "::error::$TAG is missing hosted files: $(printf '%s' "$missing" | tr '\n' ' ')"
+            exit 1
+          fi
+          echo "$TAG holds all $(printf '%s\n' "$expected" | wc -l) hosted files"
 
   publish-homebrew-formula:
     needs:
