@@ -16,6 +16,7 @@ dependencies = [
  "isa198x-disasm",
  "lang198x-ca65",
  "lang198x-z80-asm",
+ "machine198x",
  "mlua",
  "same-file",
  "serde",
@@ -253,6 +254,12 @@ dependencies = [
  "cc",
  "which",
 ]
+
+[[package]]
+name = "machine198x"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "461d7c55b2405365abff29f4f78ed813f2cc83372aecf3ef99f6246098b6f210"
 
 [[package]]
 name = "maybe-dangling"

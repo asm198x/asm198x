@@ -180,6 +180,11 @@ pub struct DebugData {
     /// omitted (as `none`) from payloads that predate the capture.
     #[serde(default, skip_serializing_if = "CycleCoverage::is_none")]
     pub cycle_coverage: CycleCoverage,
+    /// The machine whose memory wait states `cycles` includes, by its
+    /// `machine198x` slug, or `None` when the figures are the CPU's own clock
+    /// cycles. Additive: absent from older payloads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cycle_machine: Option<String>,
 }
 
 /// An address's actual placement in a paged device. The page size comes from
@@ -268,6 +273,7 @@ impl DebugData {
                     lines: self.lines[from.lines..to.lines].to_vec(),
                     cycles: self.cycles[from.cycles..to.cycles].to_vec(),
                     cycle_coverage: self.cycle_coverage,
+                    cycle_machine: self.cycle_machine.clone(),
                     ..DebugData::default()
                 },
             })
@@ -695,6 +701,7 @@ fn placed_sections(
                 lines: record.debug.lines.clone(),
                 cycles: record.debug.cycles.clone(),
                 cycle_coverage: record.debug.cycle_coverage,
+                cycle_machine: record.debug.cycle_machine.clone(),
                 ..DebugData::default()
             },
         });
@@ -1226,6 +1233,7 @@ fn assemble_once(
     let mut section_at = Place::ByAddress;
     let mut debug = DebugData {
         cycle_coverage,
+        cycle_machine: dialect.cycle_machine().map(str::to_owned),
         ..DebugData::default()
     };
     // Each section a section statement closed: its name, where its records
@@ -2107,7 +2115,7 @@ fn assemble_once(
                 at = 0;
             }
             let bounds = if matches!(s.op, Some(Operation::ComputedInstruction(_))) {
-                let timing = dialect.computed_timing(&bytes[len_before..]);
+                let timing = dialect.computed_timing_at(&bytes[len_before..], pc);
                 if timing.is_none() {
                     debug.cycle_coverage = CycleCoverage::Partial;
                 }

@@ -250,8 +250,13 @@ fn assemble_flat(
     loader: &dyn asm198x::source::SourceLoader,
     options: &asm198x::PasmoNextOptions,
     rgblink: &asm198x::RgblinkOptions,
+    machine: Option<&'static asm198x::machine198x::MemoryTiming>,
 ) -> Result<asm198x::AssemblyResult, asm198x::MultiFileError> {
     match assembler {
+        Assembler::Tms9900 if machine.is_some() => {
+            let machine = machine.expect("guarded by the arm");
+            asm198x::assemble_tms9900_files_on(source, input, loader, machine)
+        }
         Assembler::Pasmo { z80n } => {
             asm198x::assemble_pasmo_files_with(source, input, loader, *z80n, options)
         }
@@ -262,6 +267,30 @@ fn assemble_flat(
                 .expect("ca65/vasm handled before flat assembly");
             entry(source, input, loader)
         }
+    }
+}
+
+/// The machines `--machine` accepts, by their `machine198x` slug.
+const MACHINES: [&str; 1] = ["ti-99-4a"];
+
+/// One machine `--machine` accepts: its memory timing, its CPU, and the
+/// dialect that assembles for that CPU.
+struct KnownMachine {
+    timing: &'static asm198x::machine198x::MemoryTiming,
+    cpu: &'static str,
+    dialect: &'static str,
+    fits: fn(&Assembler) -> bool,
+}
+
+fn known_machine(name: &str) -> Option<KnownMachine> {
+    match name {
+        "ti-99-4a" => Some(KnownMachine {
+            timing: &asm198x::machine198x::ti99_4a::MEMORY_TIMING,
+            cpu: "TMS9900",
+            dialect: "tms9900",
+            fits: |a| matches!(a, Assembler::Tms9900),
+        }),
+        _ => None,
     }
 }
 
@@ -648,6 +677,8 @@ fn run(args: &[String]) -> Result<String, String> {
     let mut gb_rom = false;
     // `--tiny` links the `--gb-rom` cartridge as `rgblink -t` does.
     let mut tiny = false;
+    // `--machine` adds a machine's memory wait states to cycle figures.
+    let mut machine: Option<&str> = None;
     // `--tap`/`--tzx` frame the program for tape; the `bas` spellings put
     // pasmo's auto-run BASIC loader in front of it.
     let mut tape: Option<(asm198x::TapeFormat, bool)> = None;
@@ -798,6 +829,10 @@ fn run(args: &[String]) -> Result<String, String> {
             "--prg" => prg = true,
             "--gb-rom" => gb_rom = true,
             "--tiny" => tiny = true,
+            "--machine" => {
+                i += 1;
+                machine = Some(args.get(i).ok_or("`--machine` needs a machine")?);
+            }
             "--tap" => tape = Some((asm198x::TapeFormat::Tap, false)),
             "--tapbas" => tape = Some((asm198x::TapeFormat::Tap, true)),
             "--tzx" => tape = Some((asm198x::TapeFormat::Tzx, false)),
@@ -1018,6 +1053,26 @@ fn run(args: &[String]) -> Result<String, String> {
         ));
     }
     let definitions = &pasmo_options;
+    let machine = match machine {
+        None => None,
+        Some(name) => {
+            let known = known_machine(name).ok_or_else(|| {
+                format!(
+                    "unknown machine `{name}`; asm198x knows: {}",
+                    MACHINES.join(", ")
+                )
+            })?;
+            if !matches!(mode, Mode::Assemble) || !(known.fits)(&assembler) {
+                return Err(format!(
+                    "`--machine {name}` adds that machine's wait states to the \
+                     cycle figures of an assembly, and its CPU is a {}, so it \
+                     needs `--dialect {}`",
+                    known.cpu, known.dialect
+                ));
+            }
+            Some(known.timing)
+        }
+    };
     if tiny && !gb_rom {
         return Err(
             "`--tiny` links a Game Boy ROM as `rgblink -t` does, so it needs `--gb-rom`".into(),
@@ -1139,6 +1194,7 @@ fn run(args: &[String]) -> Result<String, String> {
             sym_format,
             linker_config.as_deref(),
             definitions,
+            machine,
         )
         .or_else(emit_json_failure);
     }
@@ -1319,8 +1375,16 @@ fn run(args: &[String]) -> Result<String, String> {
     // resolution behaviour is the wrapped filesystem loader's, unchanged.
     let recorder = RecordingLoader::new(&loader);
     let rgblink = asm198x::RgblinkOptions { tiny };
-    let assembly = assemble_flat(&assembler, &source, input, &recorder, definitions, &rgblink)
-        .map_err(|e| render_multi_error(input, &e))?;
+    let assembly = assemble_flat(
+        &assembler,
+        &source,
+        input,
+        &recorder,
+        definitions,
+        &rgblink,
+        machine,
+    )
+    .map_err(|e| render_multi_error(input, &e))?;
     for w in &assembly.warnings {
         // A warning inside an included file names that file (the multi-file
         // table); single-file results have an empty table and keep naming the
@@ -2250,6 +2314,10 @@ fn usage() -> String {
      \x20             ROM0 is $0000-$3FFF and the ROM pads with $FF to a power\n\
      \x20             of two; --tiny links as rgblink -t instead: one 32 KiB\n\
      \x20             ROM0 at $0000-$7FFF that ROMX joins, its gaps left $00)\n\
+     machine:     asm198x --dialect tms9900 --machine ti-99-4a --listing <input>\n\
+     \x20            (cycle figures and `cycles(label) <=` budgets include the\n\
+     \x20             machine's memory wait states: each instruction's own words\n\
+     \x20             at its address, its other accesses as a range)\n\
      convert:     asm198x convert --from pasmonext --to sjasmplus [--cpu <target>] <input> [-o <out>]\n\
      \x20            (parse-and-re-emit dialect conversion, same CPU; output is\n\
      \x20             written only when both sides assemble byte-identically)\n\
@@ -2405,6 +2473,7 @@ fn emit_json(
     sym_format: asm198x::SymbolFormat,
     linker_config: Option<&Path>,
     definitions: &asm198x::PasmoNextOptions,
+    machine: Option<&'static asm198x::machine198x::MemoryTiming>,
 ) -> Result<String, String> {
     let debug_requested =
         debug.is_some() || sym.is_some() || listing.is_some() || listing_json.is_some();
@@ -2471,6 +2540,7 @@ fn emit_json(
             definitions,
             // `--tiny` needs `--gb-rom`, which JSON output does not take yet.
             &asm198x::RgblinkOptions::default(),
+            machine,
         )
         .map_err(|e| capture_failure(&mut failure_files, e)),
     };

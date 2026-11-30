@@ -623,12 +623,17 @@ pub fn render_listing_json(input: &str, result: &AssemblyResult, addr_unit: u64)
         crate::engine::CycleCoverage::Partial => "partial",
         crate::engine::CycleCoverage::None => "none",
     };
-    let doc = json!({
+    let mut doc = json!({
         "coverage": coverage,
         "lines": lines,
         "labels": labels,
         "areas": result.areas,
     });
+    // Present only when the figures include a machine's wait states, so a
+    // reader never mistakes CPU-only cycles for priced ones or the reverse.
+    if let Some(machine) = &result.debug.cycle_machine {
+        doc["machine"] = json!(machine);
+    }
     format!("{doc}\n")
 }
 
@@ -708,10 +713,14 @@ fn render_cycle_footer(result: &AssemblyResult, base: u64, addr_unit: u64, out: 
                 })
                 .collect();
         if !rows.is_empty() {
+            let basis = match &result.debug.cycle_machine {
+                Some(machine) => format!("spec plus {machine} wait states"),
+                None => "spec".to_owned(),
+            };
             let _ = writeln!(
                 out,
                 "
-cycle totals (spec, straight-line to the next label):"
+cycle totals ({basis}, straight-line to the next label):"
             );
             let name_w = rows.iter().map(|r| r.0.len()).max().unwrap_or(0);
             for (name, bytes, cost) in rows {
