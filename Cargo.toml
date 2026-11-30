@@ -76,7 +76,7 @@ codegen-units = 1
 # GitHub Release. Regenerate with `node scripts/generate-release-workflow.cjs` after
 # editing this section. The ISA crates now release from Isa198x.
 [workspace.metadata.dist]
-cargo-dist-version = "0.32.0"
+cargo-dist-version = "0.34.0"
 ci = "github"
 # shell/powershell need no infrastructure beyond the GitHub Release the
 # archives already ship to. homebrew publishes a formula to `tap` below, which

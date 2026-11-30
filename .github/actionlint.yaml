@@ -14,3 +14,8 @@ paths:
       - 'SC2086:'
       - 'SC2129:'
       - 'SC2001:'
+      # dist 0.34 calls this repository's reusable workflows with GitHub's
+      # self-repository syntax, `uses: $/.github/workflows/...`, which pins the
+      # call to this repository. actionlint 1.7.12 knows only `./`, so it
+      # rejects these lines (rhysd/actionlint#711). GitHub accepts them.
+      - 'reusable workflow call "\$/\.github/workflows/'
