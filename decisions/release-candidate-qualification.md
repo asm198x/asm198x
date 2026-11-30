@@ -14,7 +14,10 @@ runs custom global jobs alongside its own global build. The checked wrapper
 and requires qualification to wait for global artifacts and hosting to require
 qualification success. The approved producer-lock extension wraps local packaging
 with `scripts/build-locked-package.cjs`, installs the same Node version used by
-qualification, and uploads the resulting per-target receipt. All transformations
+qualification, and uploads the resulting per-target receipt. The host job copies
+its own `dist-manifest.json` into the release rather than relisting the artifact
+it uploaded moments earlier, which missed it in v0.0.79, and then fails unless
+the published release holds that manifest and every artifact it names. All transformations
 match exact generator anchors and reject upstream template drift. Regenerate and check
 through that wrapper, not direct `dist generate`.
 

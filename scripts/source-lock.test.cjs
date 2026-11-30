@@ -6,7 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const { sourceIdentity, guardedCommand, verifyReceipt } = require('./build-locked-package.cjs');
-const { lockBuild, buildCommand, guardedBuild } = require('./generate-release-workflow.cjs');
+const { lockBuild, buildCommand, guardedBuild, hostManifest, cleanup, releaseCreate } = require('./generate-release-workflow.cjs');
 const { sha, packageIdentity, targets, archiveName } = require('./package-identity.cjs');
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'asm198x-lock-control-'));
@@ -81,6 +81,24 @@ test('generation requires the lock guard and receipt upload exactly once', () =>
   assert.throws(() => lockBuild(generated.replace(buildCommand, 'changed upstream build')));
   assert.throws(() => lockBuild(generated + '\n' + buildCommand));
   assert.throws(() => lockBuild(text));
+});
+test('generation copies the host manifest in and checks the release holds every hosted file', () => {
+  const text = fs.readFileSync(path.join(__dirname, '../.github/workflows/asm198x-release.yml'), 'utf8').replaceAll('\r\n', '\n');
+  const copy = 'cp dist-manifest.json artifacts/dist-manifest.json\n';
+  const check = '      - name: Check the release holds every hosted file\n';
+  assert.equal(text.split(copy).length, 2);
+  assert.equal(text.split(check).length, 2);
+  // The copy follows the cleanup that deletes granular manifests, and the
+  // check follows the release it inspects.
+  assert.ok(text.indexOf(cleanup) < text.indexOf(copy));
+  assert.ok(text.indexOf(releaseCreate) < text.indexOf(check));
+  const start = text.indexOf(cleanup) + cleanup.length;
+  const generated = (text.slice(0, start) + text.slice(text.indexOf(copy, start) + copy.length))
+    .replace(text.slice(text.indexOf(check), text.indexOf('\n  publish-homebrew-formula:')), '');
+  assert.equal(hostManifest(generated), text);
+  assert.throws(() => hostManifest(generated.replace(cleanup, 'changed upstream cleanup\n')), /host template changed/);
+  assert.throws(() => hostManifest(generated.replace(releaseCreate, 'changed upstream release\n')), /host template changed/);
+  assert.throws(() => hostManifest(generated + releaseCreate), /host template changed/);
 });
 test('native PR and reusable candidates cannot silently use artifact-only evidence', () => {
   const text = fs.readFileSync(path.join(__dirname, '../.github/workflows/test-linux-packages.yml'), 'utf8').replaceAll('\r\n', '\n');

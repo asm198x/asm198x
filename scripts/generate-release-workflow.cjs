@@ -1,7 +1,7 @@
 'use strict';
 // cargo-dist (still in 0.34) permits skipped custom jobs to reach hosting. Keep
-// its full generated workflow, then require qualification and guard the
-// producer lock.
+// its full generated workflow, then require qualification, guard the producer
+// lock, and make hosting attach and verify the release manifest.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -25,6 +25,35 @@ function lockBuild(text) {
   return text.replace(buildCommand, guardedBuild)
     .replace(rustStep, "      - uses: actions/setup-node@v7\n        with:\n          node-version: '24'\n" + rustStep)
     .replace(upload, upload + '\n            target/distrib/asm198x-${{ join(matrix.targets, \',\') }}-source-lock.json');
+}
+// cargo-dist's host job uploads its manifest as a workflow artifact, then
+// downloads every artifact again to build the release. The second download
+// lists artifacts, and that listing can miss one uploaded seconds before: it
+// found 13 of 14 in the v0.0.79 run, and the release shipped without
+// dist-manifest.json while every job passed. Copy the manifest in directly,
+// then refuse to finish while the release lacks any file the manifest names.
+const cleanup = '          # Remove the granular manifests\n          rm -f artifacts/*-dist-manifest.json\n';
+const copyManifest = '          # The host step wrote this manifest; do not rely on listing the artifact\n          # it was uploaded as moments ago, which can miss it.\n          cp dist-manifest.json artifacts/dist-manifest.json\n';
+const releaseCreate = '          gh release create "${{ needs.plan.outputs.tag }}" --target "$RELEASE_COMMIT" $PRERELEASE_FLAG --title "$ANNOUNCEMENT_TITLE" --notes-file "$RUNNER_TEMP/notes.txt" artifacts/*\n';
+const checkHosted = [
+  '      - name: Check the release holds every hosted file',
+  '        env:',
+  '          TAG: ${{ needs.plan.outputs.tag }}',
+  '        run: |',
+  "          expected=$( (jq -r '.artifacts | keys[]' dist-manifest.json; echo dist-manifest.json) | sort -u)",
+  "          test \"$(jq '.artifacts | length' dist-manifest.json)\" -gt 0",
+  "          actual=$(gh release view \"$TAG\" --json assets --jq '.assets[].name' | sort -u)",
+  '          missing=$(comm -23 <(printf \'%s\\n\' "$expected") <(printf \'%s\\n\' "$actual"))',
+  '          if [ -n "$missing" ]; then',
+  '            echo "::error::$TAG is missing hosted files: $(printf \'%s\' "$missing" | tr \'\\n\' \' \')"',
+  '            exit 1',
+  '          fi',
+  '          echo "$TAG holds all $(printf \'%s\\n\' "$expected" | wc -l) hosted files"',
+  '',
+].join('\n');
+function hostManifest(text) {
+  for (const anchor of [cleanup, releaseCreate]) assert.equal(text.split(anchor).length, 2, 'cargo-dist host template changed; review the manifest guard');
+  return text.replace(cleanup, cleanup + copyManifest).replace(releaseCreate, releaseCreate + checkHosted);
 }
 function run(command, args, cwd) {
   const p = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
@@ -50,10 +79,10 @@ function generate(root, check) {
     assert.equal(config.split('allow-dirty = ["ci"]').length, 2);
     fs.writeFileSync(cargo, config.replace('allow-dirty = ["ci"]', 'allow-dirty = []'));
     run('dist', ['generate', '--mode', 'ci'], temporary);
-    const result = lockBuild(tighten(fs.readFileSync(path.join(temporary, workflow), 'utf8').replaceAll('\r\n', '\n')));
+    const result = hostManifest(lockBuild(tighten(fs.readFileSync(path.join(temporary, workflow), 'utf8').replaceAll('\r\n', '\n'))));
     if (check) assert.equal(fs.readFileSync(path.join(root, workflow), 'utf8').replaceAll('\r\n', '\n'), result, 'Release workflow is stale; run node scripts/generate-release-workflow.cjs');
     else fs.writeFileSync(path.join(root, workflow), result);
   } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 }
-module.exports = { tighten, generate, permissive, required, lockBuild, buildCommand, guardedBuild };
+module.exports = { tighten, generate, permissive, required, lockBuild, buildCommand, guardedBuild, hostManifest, cleanup, releaseCreate };
 if (require.main === module) generate(path.resolve(__dirname, '..'), process.argv.includes('--check'));
