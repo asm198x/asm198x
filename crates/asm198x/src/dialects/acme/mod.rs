@@ -227,8 +227,11 @@ fn split_comment(line: &str) -> (&str, Option<&str>) {
 /// profile this front-end implements. This parse runs before lexical `!cpu`
 /// directives are evaluated; the active-profile check still happens later.
 fn is_known_acme_mnemonic(base: &'static isa::InstructionSet, word: &str) -> bool {
-    let mnemonic = word.to_ascii_uppercase();
-    base.has_mnemonic(&mnemonic)
+    let uppercase = word.to_ascii_uppercase();
+    let Some(mnemonic) = acme_isa_mnemonic(&uppercase) else {
+        return false;
+    };
+    base.has_mnemonic(mnemonic)
         || [
             &isa::nmos6502_undocumented::SET,
             &isa::mos65c02::SET,
@@ -236,11 +239,19 @@ fn is_known_acme_mnemonic(base: &'static isa::InstructionSet, word: &str) -> boo
             &isa::mos65c02::WDC_SET,
             &isa::c64dtv2::SET,
             &isa::csg65ce02::SET,
-            &isa::csg65ce02::CSG4502_SET,
+            &isa::mega45gs02::SET,
             &isa::mos65816::SET,
         ]
         .iter()
-        .any(|set| set.has_mnemonic(&mnemonic))
+        .any(|set| set.has_mnemonic(mnemonic))
+}
+
+fn acme_isa_mnemonic(uppercase: &str) -> Option<&str> {
+    match uppercase {
+        "CPQ" => Some("CMPQ"),
+        "CMPQ" => None,
+        _ => Some(uppercase),
+    }
 }
 
 /// Split ACME's `:`-separated statements without mistaking a column-zero
@@ -1693,12 +1704,7 @@ fn split_label<'a>(
         }
         return Ok((Some(name.to_string()), remainder));
     }
-    let mnemonic = |w: &str| {
-        target.set.instruction(&w.to_ascii_uppercase()).is_some()
-            || target
-                .ext
-                .is_some_and(|set| set.instruction(&w.to_ascii_uppercase()).is_some())
-    };
+    let mnemonic = |w: &str| acme_instruction_mnemonic(target, &w.to_ascii_uppercase()).is_some();
     // A mnemonic with a postfix, or with something after a `+` that
     // `parse_op` will refuse as one.
     if word.starts_with('!')
@@ -1712,6 +1718,48 @@ fn split_label<'a>(
         return Ok((Some(word.to_string()), remainder));
     }
     Err(AsmError::new(line, format!("cannot parse `{trimmed}`")))
+}
+
+fn acme_instruction_mnemonic(target: AcmeTarget, uppercase: &str) -> Option<&str> {
+    let mnemonic = acme_isa_mnemonic(uppercase)?;
+    (target.set.has_mnemonic(mnemonic) || target.ext.is_some_and(|set| set.has_mnemonic(mnemonic)))
+        .then_some(mnemonic)
+}
+
+fn parse_instruction_operand(
+    target: AcmeTarget,
+    raw: &str,
+    line: usize,
+    value: &dyn Fn(&str, usize) -> Result<Expr, AsmError>,
+) -> Result<mos6502::OperandSyntax, AsmError> {
+    use mos6502::OperandSyntax;
+
+    let text = raw.trim();
+    if target.is_m65() {
+        // On m65, ACME uses a bare mnemonic for accumulator forms. An
+        // explicit `a` names a symbol, just as `q` does.
+        if text.eq_ignore_ascii_case("a") {
+            return Ok(OperandSyntax::Direct(value(text, line)?));
+        }
+        if let Some(inner) = text.strip_prefix('[') {
+            let malformed = || AsmError::new(line, format!("malformed indirect operand `{raw}`"));
+            let (address, suffix) = inner.rsplit_once(']').ok_or_else(malformed)?;
+            if suffix.trim().is_empty() {
+                return Ok(OperandSyntax::BracketIndirect(value(address, line)?));
+            }
+            if suffix
+                .trim()
+                .strip_prefix(',')
+                .is_some_and(|index| index.trim().eq_ignore_ascii_case("z"))
+            {
+                return Ok(OperandSyntax::BracketIndirectIndexedZ(value(
+                    address, line,
+                )?));
+            }
+            return Err(malformed());
+        }
+    }
+    mos6502::parse_operand(raw, line, value)
 }
 
 /// Parse the operation part (after any label): a `!` directive or an
@@ -1750,25 +1798,22 @@ fn parse_op(
             format!("illegal postfix `+{digits}`: ACME's are `+1`, `+2` and `+3`"),
         ));
     }
-    let mnemonic = mnemonic.to_ascii_uppercase();
-    if target.set.instruction(&mnemonic).is_none()
-        && target
-            .ext
-            .and_then(|set| set.instruction(&mnemonic))
-            .is_none()
-    {
+    let uppercase = mnemonic.to_ascii_uppercase();
+    let mnemonic = acme_instruction_mnemonic(target, &uppercase)
+        .ok_or_else(|| AsmError::new(line, format!("unknown instruction `{uppercase}`")))?;
+    if target.is_m65() && mnemonic == "NOP" {
         return Err(AsmError::new(
             line,
-            format!("unknown instruction `{mnemonic}`"),
+            "the chosen CPU uses opcode 0xea as a prefix code, do not use this mnemonic",
         ));
     }
     if target
         .set
-        .find_form(&mnemonic, "zeropage,relative")
+        .find_form(mnemonic, "zeropage,relative")
         .is_some()
         || target
             .ext
-            .is_some_and(|set| set.find_form(&mnemonic, "zeropage,relative").is_some())
+            .is_some_and(|set| set.find_form(mnemonic, "zeropage,relative").is_some())
     {
         if postfix.is_some() {
             return Err(AsmError::new(
@@ -1785,7 +1830,7 @@ fn parse_op(
         }
         return Ok((
             Some(Operation::Instruction {
-                mnemonic,
+                mnemonic: mnemonic.to_string(),
                 mode: "zeropage,relative",
                 operands: vec![
                     parse_value(anons, zone, parts[0], line)?,
@@ -1798,7 +1843,7 @@ fn parse_op(
     // The operand's own text, as the expression reader was handed it, is what
     // its Force Bits are read from.
     let text = std::cell::RefCell::new(String::new());
-    let operand = mos6502::parse_operand(remainder, line, &|s, l| {
+    let operand = parse_instruction_operand(target, remainder, line, &|s, l| {
         text.replace(s.to_string());
         parse_value(anons, zone, s, l)
     })?;
@@ -1807,7 +1852,7 @@ fn parse_op(
     let tainted = terms.symbols.iter().any(|s| context.tainted.contains(s));
     let sizing = force::choose_mode(
         target,
-        &mnemonic,
+        mnemonic,
         operand,
         context.symbols,
         tainted,
@@ -1816,7 +1861,7 @@ fn parse_op(
         line,
     )?;
     let (mode, mut operand) = (sizing.mode, sizing.operand);
-    let mnemonic = sizing.renamed.map_or(mnemonic, str::to_string);
+    let mnemonic = sizing.renamed.unwrap_or(mnemonic).to_string();
     // Unlike the 65816's 16-bit relative forms, 65CE02 long branches measure
     // from opcode+2 rather than from the end of the three-byte instruction.
     // The shared encoder measures from the end, so carry that one-byte bias in
@@ -1931,9 +1976,7 @@ pub const DIRECTIVES: &[Directive] = &[
     // `!cpu <name>` selects the processor, and ACME's processors are not
     // spellings of one another: `!cpu 6510` enables the undocumented opcodes
     // (`lax $10` is `a7 10`) that `!cpu 6502` refuses, and `!cpu 65816` adds
-    // `rtl` and `xba`. The walk binds those real sets lexically; processor
-    // families whose executable specs have not landed remain named gaps, and
-    // a name ACME does not know remains the reference's own refusal.
+    // `rtl` and `xba`. The walk binds those real sets lexically.
     Directive {
         id: "cpu",
         pattern: Pattern::Sigilled {
@@ -2270,9 +2313,6 @@ pub const DIRECTIVES: &[Directive] = &[
              use \"!pseudopc {}\" instead`",
         ),
     },
-    // Nothing is left here. Every word ACME 0.97 has is now declared above:
-    // taken, refused as ACME refuses it, or — for `!cpu` — taken for the one
-    // processor this dialect assembles and refused by name for the rest.
 ];
 
 /// The processor named by a live `!cpu` statement, including the labelled
@@ -2354,20 +2394,8 @@ fn parse_directive(
         "cpu" => {
             let name = rest.trim().to_ascii_lowercase();
             match name.as_str() {
-                // The processor this dialect already assembles.
                 "6502" | "6510" | "nmos6502" | "65c02" | "r65c02" | "w65c02" | "c64dtv2"
-                | "65ce02" | "4502" | "65816" => Ok(Operation::Bytes(Vec::new())),
-                // ACME's other processors. Each is a different opcode set —
-                // not a spelling of 6502 — so accepting one silently would
-                // assemble the wrong instructions or refuse the right ones.
-                "m65" => Err(AsmError::unsupported(
-                    line,
-                    format!(
-                        "`!cpu {name}` selects a different processor, and asm198x does \
-                             not switch processors mid-assembly yet — the source is valid \
-                             and the gap is ours (asm198x#302)"
-                    ),
-                )),
+                | "65ce02" | "4502" | "m65" | "65816" => Ok(Operation::Bytes(Vec::new())),
                 "" => Err(AsmError::new(line, "no string given")),
                 other => Err(AsmError::new(line, format!("unknown processor `{other}`"))),
             }
@@ -3327,14 +3355,60 @@ mod tests {
         assert!(err.contains("no `LDA` form"), "{err}");
     }
 
-    /// The processor families whose executable sets do not exist yet remain
-    /// named gaps rather than aliases for the nearest implemented CPU.
     #[test]
-    fn another_processor_is_refused_as_our_gap() {
-        let cpu = "m65";
-        let err = asm(&format!("!cpu {cpu}\nnop")).expect_err(cpu).to_string();
-        assert!(err.contains("the gap is ours"), "{cpu}: {err}");
-        assert!(!err.contains("unknown processor"), "{cpu}: {err}");
+    fn m65_uses_acme_spellings_and_shared_prefixes() {
+        let source = "!cpu M65\n*=$1000\n\
+            ptr = $12\n\
+            ldq [ptr],z\nldq (ptr),z\norq (ptr)\norq [ptr]\n\
+            lda [ptr],z\ncpq [ptr]\ninq\nmap\n!cpu 6502\nnop\n";
+        let expected = [
+            0x42, 0x42, 0xea, 0xb2, 0x12, 0x42, 0x42, 0xb2, 0x12, 0x42, 0x42, 0x12, 0x12, 0x42,
+            0x42, 0xea, 0x12, 0x12, 0xea, 0xb2, 0x12, 0x42, 0x42, 0xea, 0xd2, 0x12, 0x42, 0x42,
+            0x1a, 0x5c, 0xea,
+        ];
+        assert_eq!(assemble_acme(source).expect("m65 source").bytes, expected);
+        let formatted = crate::format_acme(source).expect("format m65 source");
+        assert_eq!(
+            assemble_acme(&formatted).expect("formatted m65").bytes,
+            expected
+        );
+        assert_eq!(
+            asm("!cpu m65\norq+1 [$0070]\ninq+2\na=$12\ninq a")
+                .expect("m65 force bits and accumulator syntax")
+                .bytes,
+            [
+                0x42, 0x42, 0xea, 0x12, 0x70, 0x42, 0x42, 0x1a, 0x42, 0x42, 0xe6, 0x12
+            ]
+        );
+    }
+
+    #[test]
+    fn m65_refuses_non_acme_forms() {
+        for instruction in [
+            "cmpq $12",
+            "ldq [$12]",
+            "ldq ($12)",
+            "orq [$12],z",
+            "orq ($12),z",
+            "lda [$12]",
+            "lda [$12],y",
+            "ldq+2 [$12],z",
+            "orq [$0070]",
+            "orq -1",
+            "ldq [$100],z",
+            "inq a",
+            "inq q",
+            "nop",
+        ] {
+            let source = format!("!cpu m65\n*=$1000\n {instruction}\n");
+            let error = assemble_acme(&source).expect_err(instruction);
+            assert_eq!(error.line, 3, "{instruction}: {error}");
+        }
+        for cpu in ["6502", "4502", "65816"] {
+            let source = format!("!cpu m65\n*=$1000\n inq\n!cpu {cpu}\nafter inq\n");
+            let error = assemble_acme(&source).expect_err(cpu);
+            assert_eq!(error.line, 5, "{cpu}: {error}");
+        }
     }
 
     /// A name ACME does not know is ACME's own refusal, not ours.

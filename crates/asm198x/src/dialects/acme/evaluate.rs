@@ -149,6 +149,13 @@ pub(super) struct AcmeTarget {
     pub(super) ext: Option<&'static isa::InstructionSet>,
 }
 
+impl AcmeTarget {
+    pub(super) fn is_m65(self) -> bool {
+        self.ext
+            .is_some_and(|set| set.cpu == isa::mega45gs02::SET.cpu)
+    }
+}
+
 pub(super) struct AcmeEval<'a> {
     target: AcmeTarget,
     anons: Anons,
@@ -919,6 +926,7 @@ impl AcmeEval<'_> {
                 "c64dtv2" => Some(&isa::c64dtv2::SET),
                 "65ce02" => Some(&isa::csg65ce02::SET),
                 "4502" => Some(&isa::csg65ce02::CSG4502_SET),
+                "m65" => Some(&isa::mega45gs02::SET),
                 "65816" => Some(&isa::mos65816::SET),
                 _ => self.target.ext,
             };

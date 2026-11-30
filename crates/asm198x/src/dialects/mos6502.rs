@@ -36,6 +36,8 @@ pub(crate) enum OperandSyntax {
     IndexedIndirect(Expr),
     IndirectIndexed(Expr),
     IndirectIndexedZ(Expr),
+    BracketIndirect(Expr),
+    BracketIndirectIndexedZ(Expr),
     StackIndirectIndexedY(Expr),
     Indexed(Expr, Index),
     Direct(Expr),
@@ -98,6 +100,8 @@ pub(crate) fn resolve_mode_in_sets(
         }
         OperandSyntax::IndirectIndexed(e) => ("(indirect),y", Some(e)),
         OperandSyntax::IndirectIndexedZ(e) => ("(indirect),z", Some(e)),
+        OperandSyntax::BracketIndirect(e) => ("[indirect]", Some(e)),
+        OperandSyntax::BracketIndirectIndexedZ(e) => ("[indirect],z", Some(e)),
         OperandSyntax::StackIndirectIndexedY(e) => ("(stack-indirect),y", Some(e)),
         OperandSyntax::Indexed(e, Index::X) => (
             pick_zp_abs_in_sets(&has, &e, env, force_abs, "zeropage,x", "absolute,x"),
