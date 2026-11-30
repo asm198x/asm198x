@@ -14,9 +14,6 @@
 resolver = "2"
 members = [
     "crates/asm198x",
-    # The front-end/back-end boundary, extracted so a front end can be built
-    # against it alone (stage 1 of moving dialect front ends to Lang198x).
-    "crates/asm198x-ir",
     # Test infrastructure: the recorded reference-assembler verdicts CI replays
     # with no tools installed. Never a dependency of the shipped binary.
     "crates/verdict-corpus",
@@ -45,14 +42,6 @@ format198x-sinclair-zx-spectrum-sna = "0.1"
 format198x-sinclair-zx-spectrum-tap = "0.2"
 format198x-tzx = "0.1"
 mlua = { version = "0.12", features = ["lua54", "vendored"] }
-
-# lang198x-z80-asm and lang198x-ca65 lower to `asm198x-ir` and ask for it from
-# crates.io.
-# Patching it to the workspace crate makes that the same copy the engine uses,
-# so its statements are the engine's type and a release here needs nothing
-# from Lang198x first.
-[patch.crates-io]
-asm198x-ir = { path = "crates/asm198x-ir" }
 
 [workspace.package]
 edition = "2024"

@@ -23,7 +23,9 @@ dependencies = [
 
 [[package]]
 name = "asm198x-ir"
-version = "0.0.78"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cdce1ccf805157ddd67fbbaabbefbe763b98bd63bbc467c2713f503489c10ff4"
 dependencies = [
  "isa198x",
  "serde",
@@ -183,9 +185,9 @@ dependencies = [
 
 [[package]]
 name = "lang198x-ca65"
-version = "0.0.35"
+version = "0.0.36"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f944ea6c39386e01f9038046aa4fb2a29632774608408e645946a34f5b4377c9"
+checksum = "6a5da7bacf7716d0d2d521a98b15e24cc73f90389dfefc4154322513349c3481"
 dependencies = [
  "asm198x-ir",
  "isa198x",
@@ -200,9 +202,9 @@ checksum = "5780994ca02456eaf367db1ad2b150715f2cfbf8f33bd43c627daf0ebe8f3be4"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.2.6"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4a779df3427b43ce16bf04a8529e875453d5c252352e411d533908e8f24525e5"
+checksum = "6e42b02eebfebf5d0ca6caa3b3e0e60480cf37444199d27ec1698db749f4fa7e"
 dependencies = [
  "asm198x-ir",
  "isa198x",
