@@ -9,11 +9,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.78](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.77...asm198x-v0.0.78) - 2026-11-30
 
+PasmoNext becomes one dialect with a CPU choice, and lwasm and RGBASM each
+match their reference assembler in one more place.
+
+### Changed
+
+- **PasmoNext is one dialect, `pasmonext`, and the CPU is chosen with
+  `--cpu`** ([#1100](https://github.com/asm198x/asm198x/pull/1100)). Before,
+  `pasmo` and `pasmonext` were listed as two dialects that differed only in
+  their default target. `pasmonext` still defaults to the Z80N; pass
+  `--cpu z80` for plain Z80, including when converting to SjASMPlus. `pasmo`
+  still works and still defaults to plain Z80, but now prints a deprecation
+  warning on stderr, so machine-readable stdout is unaffected. `.debug198x`
+  sidecars name the dialect `pasmonext` where they said `pasmo`. CLI help and
+  the book use the new name.
+
 ### Fixed
 
-- *(cli)* identify PasmoNext separately from its CPU target
-- *(lwasm)* preserve punctuation inside quoted data
-- *(rgbasm)* reject register and condition words as labels
+- **lwasm:** a quoted `';'` no longer starts a comment, and a quoted `','` no
+  longer splits a data list, including inside parentheses. A real comment
+  after an `FCC`, `FCN` or `FCS` string still ends the line. The public Rachel
+  Dragon 32 client, which stopped at `src/input.asm:90`, now builds to
+  lwasm 4.25's exact bytes
+  ([#1092](https://github.com/asm198x/asm198x/pull/1092)).
+- **RGBASM:** the 17 SM83 register and condition names (`A B C D E H L AF BC
+  DE HL SP HLD HLI NZ Z NC`, in any case) are rejected as labels, as
+  RGBDS 1.0.4 rejects them. The error points at the original line in an
+  included file. Local labels, and names that only contain one of these
+  words, are unaffected
+  ([#1090](https://github.com/asm198x/asm198x/pull/1090)).
 
 ## [0.0.77](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.76...asm198x-v0.0.77) - 2026-11-07
 
