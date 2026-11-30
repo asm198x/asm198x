@@ -9,17 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.80](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.79...asm198x-v0.0.80) - 2026-11-30
 
+TMS9900 code gets cycle counts, and three more Z80-family instructions
+assemble.
+
 ### Added
 
-- *(tms9900)* count cycles from the shared TMS9900 timing
-
-### Dependencies
-
-- *(deps)* take isa198x 0.1.14 and isa198x-disasm 0.1.14
+- **TMS9900 cycle counts.** Listings and `cycles(label) <=` budgets now
+  cover TMS9900 code, using TI's own timing table and its address-modification
+  tables. Costs that depend on data keep their range: jumps are 8–10 cycles,
+  `ABS` 12–14, `DIV` 16–124 and a shift by `R0` 22–52. `X` runs an instruction
+  chosen at run time, so a budget over code that uses it cannot be proven and
+  says so. The figures are the CPU's own clock cycles; the TI-99/4A's wait
+  states are not added yet. The bytes are unchanged
+  ([#1106](https://github.com/asm198x/asm198x/pull/1106)).
+- **Z80:** `SLL (IX+d)` and `SLL (IY+d)` assemble, and the Spectrum Next's
+  `JP (C)` assembles for the Z80N. PasmoNext 0.1.3 and SjASMPlus 1.24.0 give
+  the same bytes (isa198x 0.1.14,
+  [#1106](https://github.com/asm198x/asm198x/pull/1106)).
 
 ### Fixed
 
-- *(cycles)* remove the stray spaces from the unbounded-budget error
+- The error for a cycle budget that has no finite worst case no longer
+  contains a run of stray spaces
+  ([#1106](https://github.com/asm198x/asm198x/pull/1106)).
 
 ## [0.0.79](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.78...asm198x-v0.0.79) - 2026-11-30
 
