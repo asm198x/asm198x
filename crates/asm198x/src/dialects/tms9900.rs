@@ -32,8 +32,22 @@ use crate::engine::{AsmError, BinOp, Expr, Operation, Piece, Statement};
 use crate::source::{SourceLoader, SourceMap};
 use isa::tms9900::{Class, Insn};
 
-/// The TI TMS9900 dialect.
-pub(crate) struct Tms9900;
+/// The TI TMS9900 dialect, optionally pricing a machine's memory wait states.
+pub(crate) struct Tms9900 {
+    machine: Option<&'static machine198x::MemoryTiming>,
+}
+
+impl Tms9900 {
+    /// The CPU alone: cycle figures are its own clock cycles.
+    pub(crate) const PLAIN: Self = Self { machine: None };
+
+    /// Cycle figures that include `machine`'s memory wait states.
+    pub(crate) const fn on(machine: &'static machine198x::MemoryTiming) -> Self {
+        Self {
+            machine: Some(machine),
+        }
+    }
+}
 
 impl Dialect for Tms9900 {
     fn instruction_set(&self) -> &'static isa::InstructionSet {
@@ -45,7 +59,15 @@ impl Dialect for Tms9900 {
     }
 
     fn computed_timing(&self, bytes: &[u8]) -> Option<crate::engine::CycleBounds> {
-        cycles(bytes)
+        cycles(bytes, None)
+    }
+
+    fn computed_timing_at(&self, bytes: &[u8], address: i64) -> Option<crate::engine::CycleBounds> {
+        cycles(bytes, self.machine.map(|m| (m, address)))
+    }
+
+    fn cycle_machine(&self) -> Option<&'static str> {
+        self.machine.map(|m| m.machine)
     }
 
     fn parse(&self, source: &str) -> Result<Vec<Statement>, AsmError> {
@@ -460,26 +482,65 @@ fn encode(
 
 /// Clock cycles for one encoded instruction, from [`isa::tms9900::timing`].
 ///
-/// These are the TMS9900's own clock cycles, with no wait states: what each
-/// memory access costs is a property of the machine (asm198x#1105). Where the
-/// cost depends on data the range spans every documented case. `X` has no
-/// finite maximum here, because its total includes the instruction it
-/// executes, which is chosen at run time; its own cost is a sound minimum.
-fn cycles(bytes: &[u8]) -> Option<crate::engine::CycleBounds> {
+/// Without a machine these are the TMS9900's own clock cycles. With one, they
+/// add its memory wait states, TI's `C + W·M`: each of the instruction's own
+/// words is fetched from its address, so those accesses take that region's
+/// wait states, and the rest (workspace and operands, at addresses the
+/// assembler cannot know) take anything from the machine's fewest to its
+/// most. A region whose device can stretch an access leaves the maximum open.
+///
+/// Where the cost depends on data the range spans every documented case. `X`
+/// has no finite maximum, because its total includes the instruction it
+/// executes, chosen at run time; its own cost is a sound minimum.
+fn cycles(
+    bytes: &[u8],
+    machine: Option<(&machine198x::MemoryTiming, i64)>,
+) -> Option<crate::engine::CycleBounds> {
     use isa::tms9900::timing::{Timing, timing};
     let word = u16::from_be_bytes([*bytes.first()?, *bytes.get(1)?]);
     let timing = timing(word)?;
-    Some(match timing.bounds() {
-        Some((lo, hi)) => crate::engine::CycleBounds {
-            min: lo.cycles,
-            max: Some(hi.cycles),
-        },
+    let (lo, hi) = match timing.bounds() {
+        Some((lo, hi)) => (lo, Some(hi)),
         None => match timing {
-            Timing::Execute(own) => crate::engine::CycleBounds {
-                min: own.cycles,
-                max: None,
-            },
+            Timing::Execute(own) => (own, None),
             _ => return None,
+        },
+    };
+    let Some((machine, address)) = machine else {
+        return Some(crate::engine::CycleBounds {
+            min: lo.cycles,
+            max: hi.map(|h| h.cycles),
+        });
+    };
+    let words = bytes.len() / 2;
+    let fetch = (0..words).map(|i| {
+        let at = (address + 2 * i as i64) & 0xFFFF;
+        machine.wait_states(at as u32)
+    });
+    let fetch_min: u32 = fetch
+        .clone()
+        .map(|w| w.map_or(0, |w| u32::from(w.min())))
+        .sum();
+    let fetch_max: Option<u32> = fetch
+        .map(|w| w.and_then(machine198x::WaitStates::max).map(u32::from))
+        .sum();
+    let words = u32::try_from(words).ok()?;
+    let data = |accesses: u8| u32::from(accesses).saturating_sub(words);
+    let min = u32::from(lo.cycles) + fetch_min + u32::from(machine.fewest()) * data(lo.accesses);
+    let max = hi.and_then(|hi| {
+        let data_max = data(hi.accesses);
+        let most = if data_max == 0 {
+            Some(0)
+        } else {
+            machine.most().map(u32::from)
+        };
+        Some(u32::from(hi.cycles) + fetch_max? + most? * data_max)
+    });
+    Some(crate::engine::CycleBounds {
+        min: u8::try_from(min).ok()?,
+        max: match max {
+            Some(max) => Some(u8::try_from(max).ok()?),
+            None => None,
         },
     })
 }

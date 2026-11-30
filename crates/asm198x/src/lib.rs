@@ -96,6 +96,9 @@ pub use symbol_export::{SymbolExportError, SymbolFormat, render_symbol_export};
 // directly for the symbol types the engine captures.
 pub use convert::{Conversion, convert};
 pub use debug198x;
+/// Machine facts the `*_on` entry points take: [`machine198x::ti99_4a`] and
+/// the rest.
+pub use machine198x;
 pub use recover::{RecoveryOptions, recover_6502};
 
 pub use isa_disasm::{
@@ -1436,7 +1439,33 @@ pub fn assemble_cp1610_files(
 /// Returns an [`AsmError`] (with source line) on any parse, range, or
 /// symbol-resolution failure.
 pub fn assemble_tms9900(source: &str) -> Result<AssemblyResult, AsmError> {
-    engine::assemble(source, &dialects::Tms9900).map(AssemblyResult::from)
+    engine::assemble(source, &dialects::Tms9900::PLAIN).map(AssemblyResult::from)
+}
+
+/// [`assemble_tms9900`] for a program that runs on `machine`: its cycle
+/// figures, and any `cycles(label) <=` budget, include the machine's memory
+/// wait states. The bytes are the same.
+///
+/// ```
+/// use asm198x::machine198x::ti99_4a;
+/// // MOV R1,R2 is 14 clock cycles. From cartridge ROM its fetch takes at
+/// // least 4 wait states, and its three workspace accesses up to the
+/// // machine's most, which a slow device leaves open.
+/// let plain = asm198x::assemble_tms9900(" org 6000h\n mov r1,r2\n").unwrap();
+/// let on = asm198x::assemble_tms9900_on(" org 6000h\n mov r1,r2\n", &ti99_4a::MEMORY_TIMING).unwrap();
+/// assert_eq!(plain.bytes, on.bytes);
+/// assert_eq!(plain.debug.cycles[0].range(), (14, Some(14)));
+/// assert_eq!(on.debug.cycles[0].range(), (18, None));
+/// assert_eq!(on.debug.cycle_machine.as_deref(), Some("ti-99-4a"));
+/// ```
+///
+/// # Errors
+/// As [`assemble_tms9900`].
+pub fn assemble_tms9900_on(
+    source: &str,
+    machine: &'static machine198x::MemoryTiming,
+) -> Result<AssemblyResult, AsmError> {
+    engine::assemble(source, &dialects::Tms9900::on(machine)).map(AssemblyResult::from)
 }
 
 /// Assemble a **multi-file** TMS9900 program (language-surface U4): as
@@ -1455,7 +1484,21 @@ pub fn assemble_tms9900_files(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    assemble_files(&dialects::Tms9900, source, input_path, loader)
+    assemble_files(&dialects::Tms9900::PLAIN, source, input_path, loader)
+}
+
+/// [`assemble_tms9900_files`] for a program that runs on `machine`, as
+/// [`assemble_tms9900_on`].
+///
+/// # Errors
+/// As [`assemble_tms9900_files`].
+pub fn assemble_tms9900_files_on(
+    source: &str,
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+    machine: &'static machine198x::MemoryTiming,
+) -> Result<AssemblyResult, MultiFileError> {
+    assemble_files(&dialects::Tms9900::on(machine), source, input_path, loader)
 }
 
 /// Assemble asl-syntax Zilog Z8000 (non-segmented Z8002) source into a flat
@@ -1930,7 +1973,7 @@ pub fn format_pdp11(source: &str) -> Result<String, AsmError> {
 /// # Errors
 /// Returns an [`AsmError`] on any parse failure.
 pub fn format_tms9900(source: &str) -> Result<String, AsmError> {
-    format_ast(&dialects::Tms9900, source)
+    format_ast(&dialects::Tms9900::PLAIN, source)
 }
 
 /// Reformat asl-syntax CP1610 source to canonical layout (the `--fmt`

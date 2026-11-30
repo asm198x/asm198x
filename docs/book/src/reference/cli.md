@@ -182,6 +182,7 @@ Added after v0.0.12. Earlier binaries answer none of the three spellings, so if
 | `-I <dir>` | asm | Add an include-search directory. Repeatable; **order is search order** |
 | `--equ NAME=VALUE` | asm (pasmonext) | Define a command-line constant before conditional assembly. Repeatable; matches Pasmo's spelling |
 | `--org <addr>` | disasm | Address of the first byte |
+| `--machine <name>` | asm (tms9900) | Add the machine's memory wait states to cycle figures and budgets. `ti-99-4a` is the one machine so far — see *Cycles in the listing* |
 | `--message-format <human\|json>` | asm | `human` (default) or a machine-readable result plus diagnostics on stdout |
 | `-h`, `--help` | — | This surface, in one screen |
 
@@ -270,7 +271,7 @@ applies exactly as before.
 
 ### Cycles in the listing
 
-Where the instruction spec carries validated cycle data (6502, Z80, SM83,
+Where the instruction spec carries validated cycle data (6502, Z80, SM83, TMS9900,
 6809, and their relatives), the listing annotates each
 instruction with its cost from that spec: one number when the cost is fixed,
 `min/max` when a page-cross or branch-taken extra makes it a range. A tail
@@ -296,6 +297,19 @@ instead of adding the legacy `base`, `page_cross`, and `branch_taken` fields.
 Rust consumers can call `CycleRec::range()` for either record shape.
 These are nominal processor cycles; external stalls and called routines or
 interrupt handlers are outside the straight-line account.
+
+The TMS9900's figures are its own clock cycles, from TI's data manual. A
+TMS9900 machine adds wait states to each memory access, and `--machine`
+counts them. With `--machine ti-99-4a`, an instruction's own words cost the
+wait states of the address they are fetched from: none in console ROM or
+scratchpad RAM, at least 4 anywhere else, which goes through the console's
+8-bit interface. Its other accesses, to workspace registers and operands at
+addresses the assembler cannot know, cost anything from none to the machine's
+most. On the TI-99/4A that maximum is open, because sound, GROM and
+expansion-bus devices can stretch an access, so most figures read `>=`. `MOV
+R1,R2` is 14 cycles on its own and `>=18` from cartridge ROM. The listing's
+tail says `spec plus ti-99-4a wait states`, and a JSON listing carries
+`"machine": "ti-99-4a"`. The bytes do not change.
 
 ### The memory map
 

@@ -51,6 +51,24 @@ pub(crate) trait Dialect {
         None
     }
 
+    /// [`Dialect::computed_timing`] for an instruction at CPU address
+    /// `address`. A dialect pricing a machine's memory wait states needs the
+    /// address its words are fetched from; the default ignores it.
+    fn computed_timing_at(
+        &self,
+        bytes: &[u8],
+        _address: i64,
+    ) -> Option<crate::engine::CycleBounds> {
+        self.computed_timing(bytes)
+    }
+
+    /// The machine whose memory wait states this dialect's cycle figures
+    /// include, by its `machine198x` slug. `None`, the default, means the
+    /// figures are the CPU's own clock cycles.
+    fn cycle_machine(&self) -> Option<&'static str> {
+        None
+    }
+
     /// Parse source into the engine's statement stream, resolving each
     /// instruction's addressing mode (so form sizes are stable across passes).
     ///
