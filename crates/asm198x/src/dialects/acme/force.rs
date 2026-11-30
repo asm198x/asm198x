@@ -442,7 +442,11 @@ pub(super) fn choose_mode(
         OperandSyntax::Indexed(_, Index::X) => named(["zeropage,x", "absolute,x", "long,x"]),
         OperandSyntax::Indexed(_, Index::Y) => named(["zeropage,y", "absolute,y", ""]),
         OperandSyntax::None | OperandSyntax::Accumulator => {
-            if let Some(p) = postfix {
+            if let Some(p) = postfix
+                && !(target.is_m65()
+                    && matches!(operand, OperandSyntax::None)
+                    && has("accumulator"))
+            {
                 return Err(illegal_postfix(mnemonic, p, line));
             }
             return by_value(operand, [None; 3]);
@@ -523,6 +527,19 @@ pub(super) fn choose_mode(
         // `lda p` after `sta p` and `p = $70` is `AD 70 00`, with ACME's
         // oversized-mode warning.
         (None, None) if tainted => return by_value_in(operand, offers, &BTreeMap::new()),
+        (None, None) if target.is_m65() && offers.iter().flatten().count() > 1 => {
+            // ACME requires a width when a known negative address has both
+            // a base-page and an absolute form.
+            if let OperandSyntax::Direct(expr) | OperandSyntax::Indexed(expr, _) = &operand
+                && mos6502::fold_const(expr, env, line).is_ok_and(|value| value < 0)
+            {
+                return Err(AsmError::new(
+                    line,
+                    "negative value - cannot choose addressing mode",
+                ));
+            }
+            return by_value(operand, offers);
+        }
         (None, None) => return by_value(operand, offers),
     };
     let Some(mode) = offers[width.index()] else {
@@ -536,6 +553,8 @@ pub(super) fn choose_mode(
         | OperandSyntax::IndexedIndirect(e)
         | OperandSyntax::IndirectIndexed(e)
         | OperandSyntax::IndirectIndexedZ(e)
+        | OperandSyntax::BracketIndirect(e)
+        | OperandSyntax::BracketIndirectIndexedZ(e)
         | OperandSyntax::StackIndirectIndexedY(e) => e,
         OperandSyntax::None | OperandSyntax::Accumulator => {
             unreachable!("an operand-less instruction returned above")
