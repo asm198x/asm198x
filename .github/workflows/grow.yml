@@ -32,6 +32,12 @@ jobs:
   # from the previous run and invalidate a review in progress. While one is
   # open, the run stands down; the next run after the merge re-records
   # everything anyway.
+  #
+  # Standing down is not success when the PR has stalled. One that conflicts
+  # with main, or that the previous weekly run opened, blocks every later run,
+  # so this job fails instead: a corpus that has stopped growing shows red.
+  # A PR opened in the last six days (a manual run mid-week) still stands
+  # down quietly.
   preflight:
     name: Stand down while a growth PR is open
     runs-on: ubuntu-latest
@@ -43,15 +49,29 @@ jobs:
         id: check
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if gh pr view growth/scheduled --repo "${{ github.repository }}" \
-               --json state --jq .state 2>/dev/null | grep -q OPEN; then
-            echo "a growth pull request is open for review; not arbitrating over it"
-            echo "proceed=false" >> "$GITHUB_OUTPUT"
-          else
+          pr=$(gh pr list --repo "$REPO" --head growth/scheduled --state open \
+                 --json number,createdAt,mergeable --jq '.[0] // empty')
+          if [[ -z "$pr" ]]; then
             echo "proceed=true" >> "$GITHUB_OUTPUT"
+            exit 0
           fi
+          echo "proceed=false" >> "$GITHUB_OUTPUT"
+          number=$(jq -r .number <<<"$pr")
+          mergeable=$(jq -r .mergeable <<<"$pr")
+          created=$(date -d "$(jq -r .createdAt <<<"$pr")" +%s)
+          age_days=$(( ($(date +%s) - created) / 86400 ))
+          if [[ "$mergeable" == CONFLICTING ]]; then
+            echo "::error::growth PR #$number conflicts with main, so no growth run can proceed; close it to re-arbitrate from main"
+            exit 1
+          fi
+          if (( age_days >= 6 )); then
+            echo "::error::growth PR #$number has been open $age_days days, so this week's growth run cannot proceed; review and merge or close it"
+            exit 1
+          fi
+          echo "growth PR #$number is open for review ($age_days days); not arbitrating over it"
 
   grow:
     name: Arbitrate and open a pull request
