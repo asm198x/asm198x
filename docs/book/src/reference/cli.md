@@ -272,7 +272,7 @@ applies exactly as before.
 ### Cycles in the listing
 
 Where the instruction spec carries validated cycle data (6502, Z80, SM83, TMS9900,
-6809, CP1610, and their relatives), the listing annotates each
+6809, CP1610, Z8000, and their relatives), the listing annotates each
 instruction with its cost from that spec: one number when the cost is fixed,
 `min/max` when a page-cross or branch-taken extra makes it a range. A tail
 sums each label's straight-line span — the instructions from the label to the
@@ -356,6 +356,17 @@ bus to fetch display rows, 13 or 14 times a frame. The CPU hands the bus over
 between instructions, so that time falls between instructions, outside any
 one routine's count. A routine that must fit in a frame needs that time
 budgeted on top.
+
+The Z8000's figures are clock cycles from Zilog's *Z8000 CPU Technical
+Manual*: nonsegmented for `--dialect z8000`, and segmented for `--dialect
+z8001`, with the long address offsets asl emits. Costs that depend on data keep their
+range: `DIVL` is `30/744` (a zero divisor stops early), `JP cc` and `RET cc`
+are taken or not, and `MULTL` depends on the multiplier's 1 bits. A block
+repeat such as `LDIR` is `11 + 9n` for its run-time count of 1 to 65,536
+elements, so it shows `20/589835`. `HALT` waits for an interrupt, so it has
+no maximum. A shift by a count the source states gives one figure. The figures leave out WAIT-line cycles, which a slow memory or device
+adds, and the transactions of the CPU's own refresh controller; no machine in
+the family prices those yet.
 
 ### The memory map
 

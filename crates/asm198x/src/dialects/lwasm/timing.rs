@@ -5,8 +5,15 @@ use isa::mos6809::{self, Kind};
 
 fn fixed(cycles: u8) -> CycleBounds {
     CycleBounds {
-        min: cycles,
-        max: Some(cycles),
+        min: u32::from(cycles),
+        max: Some(u32::from(cycles)),
+    }
+}
+
+fn range((min, max): (u8, Option<u8>)) -> CycleBounds {
+    CycleBounds {
+        min: u32::from(min),
+        max: max.map(u32::from),
     }
 }
 
@@ -18,18 +25,16 @@ pub(super) fn resolve(bytes: &[u8]) -> Option<CycleBounds> {
                     .fixed_inherent_effects()
                     .map(|e| fixed(e.cycles))
                     .or_else(|| {
-                        insn.interrupt_effects(None).map(|e| {
-                            let (min, max) = e.timing.bounds();
-                            CycleBounds { min, max }
-                        })
+                        insn.interrupt_effects(None)
+                            .map(|e| range(e.timing.bounds()))
                     });
             }
             Kind::Branch { short, long } => {
                 for (op, mode, width) in [(*short, "relative", 1), (*long, "relative long", 2)] {
                     if !op.is_empty() && bytes.starts_with(op) && bytes.len() == op.len() + width {
                         return insn.branch_effects(mode).map(|e| CycleBounds {
-                            min: e.cycles.base,
-                            max: Some(e.cycles.base + e.cycles.branch_taken),
+                            min: u32::from(e.cycles.base),
+                            max: Some(u32::from(e.cycles.base) + u32::from(e.cycles.branch_taken)),
                         });
                     }
                 }
@@ -68,10 +73,8 @@ pub(super) fn resolve(bytes: &[u8]) -> Option<CycleBounds> {
                                 insn.immediate_cc_effects(operand)
                                     .map(|e| fixed(e.cycles))
                                     .or_else(|| {
-                                        insn.interrupt_effects(Some(operand)).map(|e| {
-                                            let (min, max) = e.timing.bounds();
-                                            CycleBounds { min, max }
-                                        })
+                                        insn.interrupt_effects(Some(operand))
+                                            .map(|e| range(e.timing.bounds()))
                                     })
                             } else {
                                 None

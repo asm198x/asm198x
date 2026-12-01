@@ -174,15 +174,15 @@ dependencies = [
 
 [[package]]
 name = "isa198x"
-version = "0.1.16"
+version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce9189bbbdb4aa8eb47ca8cb6d440c217601e0127eab54082fdd0d1ac16e4198"
+checksum = "670f5e533a090e9b31f68b9854389d61c8a2c8bfaba888878e752733ed65b406"
 
 [[package]]
 name = "isa198x-disasm"
-version = "0.1.16"
+version = "0.1.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da397327e2fd4899b98f4d2db42b529635af3a6c2492ae42396f977b9a6e0c7c"
+checksum = "9cb863f3ffe53fdbb41b7d1aef8439983518e1b7d9082a318d2b9c5db4090e6f"
 dependencies = [
  "isa198x",
 ]

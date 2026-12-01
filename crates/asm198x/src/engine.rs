@@ -440,10 +440,10 @@ pub struct SegmentUsage {
 #[non_exhaustive]
 pub struct CycleBounds {
     /// Minimum nominal cost.
-    pub min: u8,
+    pub min: u32,
     /// Finite maximum, or `None` when the instruction may wait indefinitely or
     /// its cost includes an instruction chosen at run time.
-    pub max: Option<u8>,
+    pub max: Option<u32>,
 }
 
 /// Spec-sourced timing for one emitted instruction (#497): the `isa::Cycles`
@@ -461,11 +461,11 @@ pub struct CycleRec {
     /// Section-relative offset in address units, exactly as [`LineRec::offset`].
     pub offset: u64,
     /// The spec's base cost.
-    pub base: u8,
+    pub base: u32,
     /// Extra when an indexed access crosses a page boundary (0 when fixed).
-    pub page_cross: u8,
+    pub page_cross: u32,
     /// Extra when a branch is taken (0 for non-branches).
-    pub branch_taken: u8,
+    pub branch_taken: u32,
     /// Authoritative bounds for computed instructions. When present, use
     /// these instead of deriving a range from the legacy form triple.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -2158,9 +2158,9 @@ fn assemble_once(
                 debug.cycles.push(CycleRec {
                     line: s.line as u32,
                     offset,
-                    base: bounds.map_or(cy.base, |b| b.min),
-                    page_cross: cy.page_cross,
-                    branch_taken: cy.branch_taken,
+                    base: bounds.map_or(u32::from(cy.base), |b| b.min),
+                    page_cross: u32::from(cy.page_cross),
+                    branch_taken: u32::from(cy.branch_taken),
                     bounds,
                     file: s.file,
                 });

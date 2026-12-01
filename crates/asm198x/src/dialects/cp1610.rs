@@ -189,11 +189,8 @@ fn cycles(
     let mut bounds: Option<crate::engine::CycleBounds> = None;
     for &sdbd in after {
         let (lo, hi) = isa::cp1610::timing::timing(word, sdbd)?.bounds();
-        let min = u8::try_from(lo.total(fewest)).ok()?;
-        let max = match most {
-            Some(most) => Some(u8::try_from(hi.total(most)).ok()?),
-            None => None,
-        };
+        let min = lo.total(fewest);
+        let max = most.map(|most| hi.total(most));
         bounds = Some(match bounds {
             None => crate::engine::CycleBounds { min, max },
             Some(b) => crate::engine::CycleBounds {
