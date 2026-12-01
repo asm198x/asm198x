@@ -1402,7 +1402,28 @@ pub fn assemble_pdp11_files(
 /// Returns an [`AsmError`] (with source line) on any parse, range, or
 /// symbol-resolution failure.
 pub fn assemble_cp1610(source: &str) -> Result<AssemblyResult, AsmError> {
-    engine::assemble(source, &dialects::Cp1610).map(AssemblyResult::from)
+    engine::assemble(source, &dialects::Cp1610::plain()).map(AssemblyResult::from)
+}
+
+/// [`assemble_cp1610`] for a program that runs on `machine`: its cycle
+/// figures, and any `cycles(label) <=` budget, include the machine's memory
+/// wait cycles. The bytes are the same.
+///
+/// ```
+/// use asm198x::machine198x::intellivision;
+/// // The Intellivision never makes the CP1610 wait, so MVI is GI's 10.
+/// let on = asm198x::assemble_cp1610_on(" org 5000h\n mvi 0100h,r1\n", &intellivision::MEMORY_TIMING).unwrap();
+/// assert_eq!(on.debug.cycles[0].range(), (10, Some(10)));
+/// assert_eq!(on.debug.cycle_machine.as_deref(), Some("intellivision"));
+/// ```
+///
+/// # Errors
+/// As [`assemble_cp1610`].
+pub fn assemble_cp1610_on(
+    source: &str,
+    machine: &'static machine198x::MemoryTiming,
+) -> Result<AssemblyResult, AsmError> {
+    engine::assemble(source, &dialects::Cp1610::on(machine)).map(AssemblyResult::from)
 }
 
 /// Assemble a **multi-file** CP1610 program (language-surface U4): as
@@ -1426,7 +1447,21 @@ pub fn assemble_cp1610_files(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    assemble_files(&dialects::Cp1610, source, input_path, loader)
+    assemble_files(&dialects::Cp1610::plain(), source, input_path, loader)
+}
+
+/// [`assemble_cp1610_files`] for a program that runs on `machine`, as
+/// [`assemble_cp1610_on`].
+///
+/// # Errors
+/// As [`assemble_cp1610_files`].
+pub fn assemble_cp1610_files_on(
+    source: &str,
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+    machine: &'static machine198x::MemoryTiming,
+) -> Result<AssemblyResult, MultiFileError> {
+    assemble_files(&dialects::Cp1610::on(machine), source, input_path, loader)
 }
 
 /// Assemble asl-syntax TI TMS9900 source into a flat **big-endian** binary at
@@ -1983,7 +2018,7 @@ pub fn format_tms9900(source: &str) -> Result<String, AsmError> {
 /// # Errors
 /// Returns an [`AsmError`] on any parse failure.
 pub fn format_cp1610(source: &str) -> Result<String, AsmError> {
-    format_ast(&dialects::Cp1610, source)
+    format_ast(&dialects::Cp1610::plain(), source)
 }
 
 /// Reformat asl-syntax Zilog Z8000 (non-segmented Z8002) source to canonical

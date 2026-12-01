@@ -93,3 +93,43 @@ fn an_asserted_workspace_makes_figures_exact() {
     let text = std::fs::read_to_string(&listing).expect("listing");
     assert!(text.contains("start ($A000)  2 bytes, 18 cycles"), "{text}");
 }
+
+#[test]
+fn the_intellivision_prices_cp1610_code() {
+    let src = scratch(
+        "intv.s",
+        " org 5000h\nstart: mvi 0100h, r1\n sdbd\n mvii 1234h, r0\n",
+    );
+    let listing = src.with_extension("intv.lst");
+    let out = bin()
+        .args(["--dialect", "cp1610", "--machine", "intellivision"])
+        .arg(format!("--listing={}", listing.display()))
+        .arg(&src)
+        .arg("-o")
+        .arg(src.with_extension("intv.bin"))
+        .output()
+        .expect("run");
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = std::fs::read_to_string(&listing).expect("listing");
+    assert!(
+        text.contains("cycle totals (spec plus intellivision wait states"),
+        "{text}"
+    );
+    // MVI 10, SDBD 4, MVII after SDBD 10: no access waits.
+    assert!(
+        text.contains("start ($5000)  12 bytes, 24 cycles"),
+        "{text}"
+    );
+    let out = bin()
+        .args(["--dialect", "tms9900", "--machine", "intellivision"])
+        .arg(&src)
+        .output()
+        .expect("run");
+    assert!(!out.status.success());
+    let stderr = String::from_utf8_lossy(&out.stderr);
+    assert!(stderr.contains("needs `--dialect cp1610`"), "{stderr}");
+}
