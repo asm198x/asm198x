@@ -587,8 +587,8 @@ fn cycles(
     };
     let Some((machine, address, workspace)) = machine else {
         return Some(crate::engine::CycleBounds {
-            min: lo.cycles,
-            max: hi.map(|h| h.cycles),
+            min: u32::from(lo.cycles),
+            max: hi.map(|h| u32::from(h.cycles)),
         });
     };
     let (low, high) = access_split(word)?;
@@ -678,13 +678,7 @@ fn cycles(
     let high = price(&high);
     let min = u32::from(lo.cycles) + low.min;
     let max = hi.and_then(|hi| Some(u32::from(hi.cycles) + high.max?));
-    Some(crate::engine::CycleBounds {
-        min: u8::try_from(min).ok()?,
-        max: match max {
-            Some(max) => Some(u8::try_from(max).ok()?),
-            None => None,
-        },
-    })
+    Some(crate::engine::CycleBounds { min, max })
 }
 
 /// A range of wait states, open-ended when `max` is `None`.

@@ -29,7 +29,7 @@
 //! [`addr_ext`] emits one or two words uniformly.
 //!
 //! A dyadic instruction packs its operands as fields in the opcode word, emitted
-//! through the engine's computed-operand seam ([`Operation::Encoded`]): a
+//! through the engine's computed-operand seam ([`Operation::ComputedInstruction`]): a
 //! literal first word (`MM base6 | ssss dddd`) followed, for the immediate /
 //! direct / indexed modes, by an extension word (a byte immediate replicated
 //! into both halves, or a 32-bit long immediate). The instruction's
@@ -59,6 +59,17 @@ pub(crate) struct Z8000 {
 impl Dialect for Z8000 {
     fn instruction_set(&self) -> &'static isa::InstructionSet {
         &isa::z8000::SET
+    }
+
+    fn cycle_coverage(&self) -> crate::engine::CycleCoverage {
+        crate::engine::CycleCoverage::Full
+    }
+
+    /// Zilog's clock cycles for the instruction, nonsegmented or, for the
+    /// Z8001, segmented with the long address offsets asl emits.
+    fn computed_timing(&self, bytes: &[u8]) -> Option<crate::engine::CycleBounds> {
+        let (min, max) = isa_disasm::z8000_cycles(bytes, self.seg)?;
+        Some(crate::engine::CycleBounds { min, max })
     }
 
     fn parse(&self, source: &str) -> Result<Vec<Statement>, AsmError> {
@@ -533,7 +544,7 @@ fn dyadic(insn: &Insn, variable: &Operand, reg: u16, line: usize) -> Result<Oper
     // short one, on the CPU manual's own instruction — two bytes rather than
     // four. See `isa::z8000::LDB_SHORT_TOP`.
     if let (Some(short), Operand::Imm(e)) = (insn.short_immediate_top(), variable) {
-        return Ok(Operation::Encoded(vec![Piece::Packed {
+        return Ok(Operation::ComputedInstruction(vec![Piece::Packed {
             expr: e.clone(),
             bytes: 2,
             scale: 1,
@@ -547,7 +558,7 @@ fn dyadic(insn: &Insn, variable: &Operand, reg: u16, line: usize) -> Result<Oper
     let top = (mm(mode) << 6) | u16::from(insn.base6);
     let mut pieces = Vec::from(word_lit((top << 8) | (field << 4) | reg));
     pieces.extend(ext);
-    Ok(Operation::Encoded(pieces))
+    Ok(Operation::ComputedInstruction(pieces))
 }
 
 fn add(a: Expr, b: Expr) -> Expr {
@@ -615,7 +626,7 @@ fn encode_mono(
     let top = (mm(mode) << 6) | u16::from(m.base6);
     let mut pieces = Vec::from(word_lit((top << 8) | (field << 4) | low));
     pieces.extend(ext);
-    Ok(Operation::Encoded(pieces))
+    Ok(Operation::ComputedInstruction(pieces))
 }
 
 /// Encode a stack instruction (`PUSH`/`POP`/`PUSHL`/`POPL`). Syntax is
@@ -666,7 +677,7 @@ fn encode_stack(
         let top = u16::from(isa::z8000::PUSH_IMM_BASE6); // MM = 0
         let mut pieces = Vec::from(word_lit((top << 8) | (sp << 4) | 9));
         pieces.push(ext_word(e.clone()));
-        return Ok(Operation::Encoded(pieces));
+        return Ok(Operation::ComputedInstruction(pieces));
     }
 
     let (mode, field, ext): (u8, u16, Vec<Piece>) = match val {
@@ -679,7 +690,7 @@ fn encode_stack(
     let top = (mm(mode) << 6) | u16::from(s.base6);
     let mut pieces = Vec::from(word_lit((top << 8) | (sp << 4) | field));
     pieces.extend(ext);
-    Ok(Operation::Encoded(pieces))
+    Ok(Operation::ComputedInstruction(pieces))
 }
 
 /// Encode a shift or rotate (`SLA`/`SRA`/`SLL`/`SRL` + byte/long, `RL`/`RR`/
@@ -735,7 +746,7 @@ fn encode_shift(sh: &isa::z8000::Shift, args: &str, line: usize) -> Result<Opera
             };
             let mut pieces = Vec::from(word_lit((top << 8) | (reg << 4) | u16::from(sh.sel)));
             pieces.push(ext_word(Expr::Num(count_word)));
-            Ok(Operation::Encoded(pieces))
+            Ok(Operation::ComputedInstruction(pieces))
         }
         ShiftKind::Rotate => {
             if count != 1 && count != 2 {
@@ -745,7 +756,7 @@ fn encode_shift(sh: &isa::z8000::Shift, args: &str, line: usize) -> Result<Opera
                 ));
             }
             let low = u16::from(sh.sel) * 4 + ((count as u16) - 1) * 2;
-            Ok(Operation::Encoded(Vec::from(word_lit(
+            Ok(Operation::ComputedInstruction(Vec::from(word_lit(
                 (top << 8) | (reg << 4) | low,
             ))))
         }
@@ -759,7 +770,7 @@ fn encode_extend(e: &isa::z8000::Extend, args: &str, line: usize) -> Result<Oper
     let reg = size_reg(args.trim(), e.size)
         .ok_or_else(|| AsmError::new(line, format!("`{}` needs a register", e.mnemonic)))?;
     let word = (u16::from(isa::z8000::EXTEND_TOP) << 8) | (reg << 4) | u16::from(e.subop);
-    Ok(Operation::Encoded(Vec::from(word_lit(word))))
+    Ok(Operation::ComputedInstruction(Vec::from(word_lit(word))))
 }
 
 /// Encode a bit instruction (`BIT`/`SET`/`RES` + byte). The bit source is either
@@ -807,7 +818,7 @@ fn encode_bit(
         };
         let mut pieces = Vec::from(word_lit((u16::from(b.base6) << 8) | bitreg)); // MM = 00
         pieces.extend(word_lit(target << 8));
-        return Ok(Operation::Encoded(pieces));
+        return Ok(Operation::ComputedInstruction(pieces));
     }
 
     // Static form: a literal bit number in the low nibble.
@@ -834,7 +845,7 @@ fn encode_bit(
     let top = (mm(mode) << 6) | u16::from(b.base6);
     let mut pieces = Vec::from(word_lit((top << 8) | (field << 4) | (bitnum as u16)));
     pieces.extend(ext);
-    Ok(Operation::Encoded(pieces))
+    Ok(Operation::ComputedInstruction(pieces))
 }
 
 /// Encode a multiply / divide (`MULT`/`MULTL`/`DIV`/`DIVL`). Dyadic-shaped, but
@@ -877,7 +888,7 @@ fn encode_muldiv(
     let top = (mm(mode) << 6) | u16::from(md.base6);
     let mut pieces = Vec::from(word_lit((top << 8) | (field << 4) | dest));
     pieces.extend(ext);
-    Ok(Operation::Encoded(pieces))
+    Ok(Operation::ComputedInstruction(pieces))
 }
 
 /// Encode a miscellaneous instruction (`TCC`/`TCCB`, `LDK`, `RLDB`/`RRDB`,
@@ -904,7 +915,7 @@ fn encode_misc(m: &isa::z8000::Misc, args: &str, line: usize) -> Result<Operatio
                 _ => return Err(err("takes [cc,] a register")),
             };
             let reg = size_reg(reg_s, m.size).ok_or_else(|| err("needs a register"))?;
-            Ok(Operation::Encoded(Vec::from(word_lit(
+            Ok(Operation::ComputedInstruction(Vec::from(word_lit(
                 (top << 8) | (reg << 4) | cc,
             ))))
         }
@@ -921,7 +932,7 @@ fn encode_misc(m: &isa::z8000::Misc, args: &str, line: usize) -> Result<Operatio
             if !(0..=15).contains(&n) {
                 return Err(err("constant must be 0..=15"));
             }
-            Ok(Operation::Encoded(Vec::from(word_lit(
+            Ok(Operation::ComputedInstruction(Vec::from(word_lit(
                 (top << 8) | (reg << 4) | n as u16,
             ))))
         }
@@ -931,7 +942,7 @@ fn encode_misc(m: &isa::z8000::Misc, args: &str, line: usize) -> Result<Operatio
             };
             let dst = byte_reg(d).ok_or_else(|| err("needs a byte register"))?;
             let src = byte_reg(s).ok_or_else(|| err("needs a byte register"))?;
-            Ok(Operation::Encoded(Vec::from(word_lit(
+            Ok(Operation::ComputedInstruction(Vec::from(word_lit(
                 (top << 8) | (src << 4) | dst,
             ))))
         }
@@ -951,7 +962,7 @@ fn encode_misc(m: &isa::z8000::Misc, args: &str, line: usize) -> Result<Operatio
             let word_top = if store { top | 2 } else { top };
             let mut pieces = Vec::from(word_lit((word_top << 8) | reg));
             pieces.push(rel_word(value(addr_s, line)?));
-            Ok(Operation::Encoded(pieces))
+            Ok(Operation::ComputedInstruction(pieces))
         }
     }
 }
@@ -1047,18 +1058,18 @@ fn encode_control(
                 return Err(err("takes one source operand"));
             };
             return match operand(s, Size::Word, line, seg)? {
-                Operand::Ir(p) if p != 0 => {
-                    Ok(Operation::Encoded(Vec::from(word_lit(0x3900 | (p << 4)))))
-                }
+                Operand::Ir(p) if p != 0 => Ok(Operation::ComputedInstruction(Vec::from(
+                    word_lit(0x3900 | (p << 4)),
+                ))),
                 Operand::Da(e, sg) => {
                     let mut pieces = Vec::from(word_lit(0x7900));
                     pieces.extend(addr_ext(e, sg));
-                    Ok(Operation::Encoded(pieces))
+                    Ok(Operation::ComputedInstruction(pieces))
                 }
                 Operand::Indexed(e, i, sg) => {
                     let mut pieces = Vec::from(word_lit(0x7900 | (i << 4)));
                     pieces.extend(addr_ext(e, sg));
-                    Ok(Operation::Encoded(pieces))
+                    Ok(Operation::ComputedInstruction(pieces))
                 }
                 _ => Err(err("needs an @Rn / address / indexed source")),
             };
@@ -1078,7 +1089,7 @@ fn encode_control(
             0x7F00 | n as u16
         }
     };
-    Ok(Operation::Encoded(Vec::from(word_lit(word))))
+    Ok(Operation::ComputedInstruction(Vec::from(word_lit(word))))
 }
 
 /// Encode a simple I/O instruction (`IN`/`OUT`/`SIN`/`SOUT` + byte). The port is
@@ -1116,7 +1127,7 @@ fn encode_simple_io(
         let top = sio.indirect_top.ok_or_else(|| {
             AsmError::new(line, format!("`{}` has no @Rn port form", sio.mnemonic))
         })?;
-        Ok(Operation::Encoded(Vec::from(word_lit(
+        Ok(Operation::ComputedInstruction(Vec::from(word_lit(
             (u16::from(top) << 8) | (port << 4) | reg,
         ))))
     } else {
@@ -1124,7 +1135,7 @@ fn encode_simple_io(
         let word1 = (u16::from(top) << 8) | (reg << 4) | u16::from(sio.direct_sub);
         let mut pieces = Vec::from(word_lit(word1));
         pieces.push(ext_word(value(port_s, line)?));
-        Ok(Operation::Encoded(pieces))
+        Ok(Operation::ComputedInstruction(pieces))
     }
 }
 
@@ -1171,7 +1182,7 @@ fn encode_block_io(
     let word2 = (count << 8) | (dst << 4) | u16::from(bio.ctrl);
     let mut pieces = Vec::from(word_lit(word1));
     pieces.extend(word_lit(word2));
-    Ok(Operation::Encoded(pieces))
+    Ok(Operation::ComputedInstruction(pieces))
 }
 
 /// Parse an `@Rn` memory pointer — a nonzero word register (`R0` is not a legal
@@ -1251,7 +1262,7 @@ fn encode_block(
     let word2 = (count << 8) | (w2_field << 4) | ctrl;
     let mut pieces = Vec::from(word_lit(word1));
     pieces.extend(word_lit(word2));
-    Ok(Operation::Encoded(pieces))
+    Ok(Operation::ComputedInstruction(pieces))
 }
 
 /// Encode a program-control instruction (`JP`/`CALL`/`JR`/`RET`/`DJNZ`/`CALR`).
@@ -1303,12 +1314,12 @@ fn encode_ctl(
             let low = if ctl.cc { cc } else { 0 };
             let mut pieces = Vec::from(word_lit((top << 8) | (field << 4) | low));
             pieces.extend(ext);
-            Ok(Operation::Encoded(pieces))
+            Ok(Operation::ComputedInstruction(pieces))
         }
         CtlKind::Jr => {
             let [t] = one_target(rest, mn, line)?;
             // target = PC + 2·disp -> disp = (target − (PC + 2)) / 2.
-            Ok(Operation::Encoded(vec![Piece::Packed {
+            Ok(Operation::ComputedInstruction(vec![Piece::Packed {
                 expr: sub(value(t, line)?, add(Expr::Pc, Expr::Num(2))),
                 bytes: 2,
                 scale: 2,
@@ -1326,12 +1337,14 @@ fn encode_ctl(
                     format!("`{mn}` takes only a condition"),
                 ));
             }
-            Ok(Operation::Encoded(Vec::from(word_lit(ctl.base | cc))))
+            Ok(Operation::ComputedInstruction(Vec::from(word_lit(
+                ctl.base | cc,
+            ))))
         }
         CtlKind::Calr => {
             let [t] = one_target(rest, mn, line)?;
             // target = PC − 2·disp -> disp = ((PC + 2) − target) / 2, 12-bit signed.
-            Ok(Operation::Encoded(vec![Piece::Packed {
+            Ok(Operation::ComputedInstruction(vec![Piece::Packed {
                 expr: sub(add(Expr::Pc, Expr::Num(2)), value(t, line)?),
                 bytes: 2,
                 scale: 2,
@@ -1356,7 +1369,7 @@ fn encode_ctl(
                 .ok_or_else(|| AsmError::new(line, format!("`{mn}` needs a register")))?;
             let w = u32::from(!ctl.byte); // bit 7: 1 = word
             // Backward only: disp = ((PC + 2) − target) / 2, 0..=127.
-            Ok(Operation::Encoded(vec![Piece::Packed {
+            Ok(Operation::ComputedInstruction(vec![Piece::Packed {
                 expr: sub(add(Expr::Pc, Expr::Num(2)), value(t, line)?),
                 bytes: 2,
                 scale: 2,
