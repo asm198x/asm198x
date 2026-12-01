@@ -666,6 +666,60 @@ pub fn assemble_vasm_exe_files_debug(
     }
 }
 
+/// As [`assemble_vasm_exe_files_debug`], with every instruction's cycle
+/// figures including `machine`'s wait states, from [`machine198x::amiga500`].
+/// A hunk executable is priced because it says which memory each section
+/// loads into: `section name,code_c` is chip RAM, `_f` fast RAM, and an
+/// untyped section either.
+///
+/// A data access is priced at the memory its address names when the
+/// assembler can see it: a label's section, or an absolute address's region.
+/// Through an address register, or on the stack, it could be anywhere, unless
+/// the routine says otherwise with `; asm198x: data(<label>) = chip|fast|slow`.
+///
+/// ```
+/// use asm198x::machine198x::amiga500;
+/// use asm198x::source::MemoryLoader;
+/// // MOVE.W (A0),D0 in fast RAM, reading fast RAM: 8 clocks and two bus
+/// // cycles, each waiting 0 or 1 on an A590.
+/// let source = " section code,code_f\nread: move.w (a0),d0\n; asm198x: data(read) = fast\n";
+/// let (result, _) = asm198x::assemble_vasm_exe_files_on(
+///     source,
+///     "main.s",
+///     &MemoryLoader::new(),
+///     &amiga500::MEMORY_TIMING,
+/// )
+/// .expect("assembles");
+/// assert_eq!(result.section_debug[0].debug.cycles[0].range(), (8, Some(10)));
+/// ```
+///
+/// # Errors
+/// As [`assemble_vasm_exe_files`], and a `data(<label>)` assertion that is
+/// malformed, contradicted or names no routine.
+pub fn assemble_vasm_exe_files_on(
+    source: &str,
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+    machine: &'static machine198x::MemoryTiming,
+) -> Result<(AssemblyResult, debug198x::DebugInfo), MultiFileError> {
+    let mut map = new_source_map(input_path, source);
+    match dialects::vasm::assemble_exe_multi_on(&mut map, loader, machine) {
+        Ok((bytes, warnings, capture)) => {
+            let files = map.file_table();
+            let section_debug = capture.section_debug();
+            let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
+            let mut result = AssemblyResult::image_warned(bytes, warnings);
+            result.files = files;
+            result.section_debug = section_debug;
+            Ok((result, info))
+        }
+        Err(error) => Err(MultiFileError {
+            error,
+            source_map: Box::new(map),
+        }),
+    }
+}
+
 /// Reformat Motorola-syntax 68000 (`vasm`) source to canonical layout (the
 /// `--fmt` formatter). Parses into the source-preserving semantic AST and emits
 /// canonical same-dialect source — labels at column 0, operations indented,
@@ -724,26 +778,35 @@ pub fn assemble_ca65_nes_lang198x_debug(
     let walk = dialects::ca65_walk::Ca65Walk::nes();
     let assembly = engine::assemble(source, &walk)?;
     let (result, capture) = walk.linked_result(assembly);
-    check_linked_budgets(&[("input", source)], capture.as_ref(), &result.areas)?;
+    check_linked_budgets(&[("input", source)], capture.as_ref(), &result.areas, false)?;
     let info = ca65_debug_info(capture, walk.cpu(), vec![source_path.to_owned()]);
     Ok((result, info))
 }
 
 /// Checks the `asm198x:` budgets in each of `sources` against a linked
 /// program's routines and memory areas. Each file is checked on its own so
-/// a failure names the file it is in.
+/// a failure names the file it is in. `machine_priced` is whether the 68000's
+/// figures include an Amiga's wait states, which `data(<label>)` needs.
 fn check_linked_budgets(
     sources: &[(&str, &str)],
     capture: Option<&listing::DebugCaptureMulti>,
     areas: &[engine::AreaUsage],
+    machine_priced: bool,
 ) -> Result<(), AsmError> {
     let Some(capture) = capture else {
         return Ok(());
     };
     let costs = capture.cycle_costs();
     for (i, source) in sources.iter().enumerate() {
-        cycles::check_budgets(&[*source], &costs, capture.cycle_coverage, areas, false)
-            .map_err(|e| dialects::flat_walk::stamp_file(e, span::FileId(i as u32)))?;
+        cycles::check_budgets(
+            &[*source],
+            &costs,
+            capture.cycle_coverage,
+            areas,
+            machine_priced,
+            machine_priced,
+        )
+        .map_err(|e| dialects::flat_walk::stamp_file(e, span::FileId(i as u32)))?;
     }
     Ok(())
 }
@@ -793,7 +856,9 @@ fn assemble_ca65_walk_map(
                     Some((map.path(id)?, map.contents(id)?))
                 })
                 .collect();
-            if let Err(error) = check_linked_budgets(&sources, capture.as_ref(), &result.areas) {
+            if let Err(error) =
+                check_linked_budgets(&sources, capture.as_ref(), &result.areas, false)
+            {
                 return Err(MultiFileError {
                     error,
                     source_map: Box::new(map),

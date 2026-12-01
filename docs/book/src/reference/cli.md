@@ -182,7 +182,7 @@ Added after v0.0.12. Earlier binaries answer none of the three spellings, so if
 | `-I <dir>` | asm | Add an include-search directory. Repeatable; **order is search order** |
 | `--equ NAME=VALUE` | asm (pasmonext) | Define a command-line constant before conditional assembly. Repeatable; matches Pasmo's spelling |
 | `--org <addr>` | disasm | Address of the first byte |
-| `--machine <name>` | asm (tms9900, cp1610) | Add the machine's memory wait states to cycle figures and budgets: `ti-99-4a` with `tms9900`, `intellivision` with `cp1610` — see *Cycles in the listing* |
+| `--machine <name>` | asm (tms9900, cp1610, vasm) | Add the machine's memory wait states to cycle figures and budgets: `ti-99-4a` with `tms9900`, `intellivision` with `cp1610`, `amiga500` or `amiga500-any-dma` with `vasm --exe` — see *Cycles in the listing* |
 | `--message-format <human\|json>` | asm | `human` (default) or a machine-readable result plus diagnostics on stdout |
 | `-h`, `--help` | — | This surface, in one screen |
 
@@ -423,11 +423,41 @@ Flat results and listings retain their existing shape.
 
 The native vasm path checks cycle budgets with the 68000's figures from
 section 8 of Motorola's user's manual. They are clock periods with no wait
-states. A machine whose memory adds wait states, such as the Amiga's chip
-RAM, takes longer. Where the manual gives only a maximum (`DIVU`, `DIVS`, and
-`BCHG`, `BCLR` or `BSET` on a data register), the minimum is the
-instruction's bus cycles at four clock periods each. The JSON result carries
-each instruction's figures in `section_debug`; vasm has no listing yet.
+states. Where the manual gives only a maximum (`DIVU`, `DIVS`, and `BCHG`,
+`BCLR` or `BSET` on a data register), the minimum is the instruction's bus
+cycles at four clock periods each. The JSON result carries each
+instruction's figures in `section_debug`; vasm has no listing yet.
+
+`--machine amiga500` adds an Amiga 500's wait states, with Commodore's A590
+for fast RAM, and needs `--exe`: a hunk executable says which memory each
+section loads into (`code_c` chip RAM, `code_f` fast RAM, and an untyped
+section either), and a flat binary does not. The 68000 shares chip RAM, the
+`$C00000` memory and the custom registers with the display, the blitter and
+the Copper, which can lock it out with no documented limit. So `amiga500`
+assumes a quiet bus: at most four low-resolution bitplanes, and the blitter
+and the Copper taking no slots. Then each chip-bus access waits 0 to 3
+clocks: one to come into step with the slots, and one two-clock slot lost to
+DMA, since the *Hardware Reference Manual*'s Figure 6-9 never gives DMA two
+slots in a row. A590 fast RAM waits 0 or 1. Every assembly prints the
+assumption. `amiga500-any-dma` drops it: chip-bus accesses then have no upper
+bound, so only a routine whose code and data are in fast RAM can pass a
+budget. Accesses to the CIAs, the ROM and anything else have no upper bound
+in either.
+
+An access is priced at the memory its address names: a label's section, or
+an absolute address's region (`$DFF180` is a custom register). Through an
+address register, or on the stack, the assembler cannot see where it goes,
+so it could be anywhere, unless the routine says where its data lives:
+
+```text
+; asm198x: data(copy) = chip
+```
+
+`data(<label>)` takes `chip`, `fast` or `slow`, and covers the label and its
+local labels (`.loop`), up to the next global label. The stack counts as
+data. Without the assertion such a routine has no finite worst case. The
+assembler does not split an instruction's bus cycles between fetches and
+data, so each is priced across the memory of both.
 
 The sidecar format is specified in
 [`debug198x.md`](https://github.com/asm198x/docs/blob/main/debug198x.md) and is frozen

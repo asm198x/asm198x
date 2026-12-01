@@ -133,3 +133,50 @@ fn the_intellivision_prices_cp1610_code() {
     let stderr = String::from_utf8_lossy(&out.stderr);
     assert!(stderr.contains("needs `--dialect cp1610`"), "{stderr}");
 }
+
+/// `--machine amiga500` prices a hunk executable on a quiet bus and says so;
+/// `amiga500-any-dma` leaves chip RAM open-ended.
+#[test]
+fn the_amiga_prices_chip_code_on_a_quiet_bus() {
+    let src = scratch(
+        "amiga.s",
+        " section code,code_c\nstart: move.w d0,d1\n; asm198x: cycles(start) <= 7\n",
+    );
+    let run = |machine: &str| {
+        bin()
+            .args(["--dialect", "vasm", "--exe", "--machine", machine])
+            .arg(&src)
+            .arg("-o")
+            .arg(src.with_extension(""))
+            .output()
+            .expect("run")
+    };
+    let quiet = run("amiga500");
+    let stderr = String::from_utf8_lossy(&quiet.stderr);
+    assert!(quiet.status.success(), "{stderr}");
+    assert!(stderr.contains("quiet bus"), "{stderr}");
+    let any = run("amiga500-any-dma");
+    let stderr = String::from_utf8_lossy(&any.stderr);
+    assert!(!any.status.success());
+    assert!(stderr.contains("no finite worst case"), "{stderr}");
+}
+
+#[test]
+fn the_amiga_needs_a_hunk_executable_and_the_vasm_dialect() {
+    let src = scratch("flat.s", "start: move.w d0,d1\n");
+    let flat = bin()
+        .args(["--dialect", "vasm", "--machine", "amiga500"])
+        .arg(&src)
+        .output()
+        .expect("run");
+    assert!(!flat.status.success());
+    let stderr = String::from_utf8_lossy(&flat.stderr);
+    assert!(stderr.contains("needs `--exe`"), "{stderr}");
+    let other = bin()
+        .args(["--dialect", "tms9900", "--machine", "amiga500"])
+        .arg(&src)
+        .output()
+        .expect("run");
+    let stderr = String::from_utf8_lossy(&other.stderr);
+    assert!(stderr.contains("needs `--dialect vasm`"), "{stderr}");
+}
