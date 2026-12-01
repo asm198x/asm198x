@@ -17,11 +17,16 @@
 //! absolute-address operand matches `asl`. **Increment 6** adds the stateful
 //! `SDBD` prefix: after it, the next immediate is emitted as two low-byte-first
 //! decles (tracked by an `after_sdbd` flag through the parse loop). All ride the
-//! engine's computed-operand seam ([`Operation::Encoded`]) — the CP1610 is
-//! **complete**.
+//! engine's computed-operand seam ([`Operation::ComputedInstruction`]) — the
+//! CP1610 is **complete**.
+//!
+//! Each instruction's cycles come from [`isa::cp1610::timing`]: GI's CPU
+//! cycles, with no wait cycles, since what a memory access costs belongs to
+//! the machine.
 //!
 //! Validated byte-identical against `asl` (`cpu CP-1600`).
 
+use std::cell::Cell;
 use std::collections::BTreeMap;
 
 use super::asl::{self, AslChip};
@@ -36,12 +41,89 @@ use crate::engine::{AsmError, BinOp, DiagSeverity, Expr, Operation, Piece, State
 use crate::source::{SourceLoader, SourceMap};
 use isa::cp1610::{Class, Insn};
 
-/// The GI CP1610 dialect.
-pub(crate) struct Cp1610;
+/// The GI CP1610 dialect, optionally pricing a machine's memory wait cycles.
+#[derive(Default)]
+pub(crate) struct Cp1610 {
+    machine: Option<&'static machine198x::MemoryTiming>,
+    /// Whether the instruction at the next address runs after `SDBD`, which
+    /// changes what it costs: known when the last priced instruction runs
+    /// straight on into it, unknown (`None`) after a label between them.
+    sdbd: Cell<Sdbd>,
+}
+
+/// What the cycle analysis knows about `SDBD` before the next instruction.
+#[derive(Clone, Copy, Default)]
+enum Sdbd {
+    /// Nothing priced yet, or the last instruction was not `SDBD`.
+    #[default]
+    Clear,
+    /// The `SDBD` ends at this address.
+    Before(i64),
+    /// A label sits between an `SDBD` and this address, so the instruction
+    /// here can be reached with or without it.
+    Either(i64),
+}
+
+impl Cp1610 {
+    /// The CPU alone: cycle figures are its own cycles.
+    pub(crate) fn plain() -> Self {
+        Self::default()
+    }
+
+    /// Cycle figures that include `machine`'s memory wait cycles.
+    pub(crate) fn on(machine: &'static machine198x::MemoryTiming) -> Self {
+        Self {
+            machine: Some(machine),
+            ..Self::default()
+        }
+    }
+}
 
 impl Dialect for Cp1610 {
     fn instruction_set(&self) -> &'static isa::InstructionSet {
         &isa::cp1610::SET
+    }
+
+    fn cycle_coverage(&self) -> crate::engine::CycleCoverage {
+        crate::engine::CycleCoverage::Full
+    }
+
+    /// The cost with no `SDBD` before it.
+    fn computed_timing(&self, bytes: &[u8]) -> Option<crate::engine::CycleBounds> {
+        cycles(bytes, &[false], self.machine)
+    }
+
+    fn computed_timing_at(&self, bytes: &[u8], address: i64) -> Option<crate::engine::CycleBounds> {
+        let after = match self.sdbd.get() {
+            Sdbd::Before(at) if at == address => &[true][..],
+            Sdbd::Either(at) if at == address => &[false, true][..],
+            _ => &[false][..],
+        };
+        let is_sdbd = bytes == [0x00, 0x01];
+        self.sdbd.set(if is_sdbd {
+            Sdbd::Before(address + bytes.len() as i64 / 2)
+        } else {
+            Sdbd::Clear
+        });
+        cycles(bytes, after, self.machine)
+    }
+
+    fn cycle_machine(&self) -> Option<&'static str> {
+        self.machine.map(|m| m.machine)
+    }
+
+    fn cycle_reset(&self) {
+        self.sdbd.set(Sdbd::Clear);
+    }
+
+    /// A label right after `SDBD` can be reached by a jump that skips it.
+    fn cycle_label(&self, _name: &str, address: i64) -> Result<Option<u32>, String> {
+        if let Sdbd::Before(at) = self.sdbd.get()
+            && at == address
+        {
+            self.sdbd.set(Sdbd::Either(at));
+        }
+        Ok(None)
     }
 
     /// The CP1610 is word-addressed: each decle is two bytes, and `asl` counts
@@ -87,6 +169,40 @@ impl Dialect for Cp1610 {
 /// target is never opened here (U4, KTD1).
 pub(crate) fn parse_program(source: &str) -> Result<crate::ast::Program, AsmError> {
     asl::parse_single(Chip { after_sdbd: false }, source)
+}
+
+/// Cycles for one instruction, from [`isa::cp1610::timing`], over each case
+/// in `after`: run after `SDBD` or not. `None` when any case has no documented
+/// cost, such as `SDBD` before an instruction that reads no data.
+///
+/// On a machine, each memory access adds that machine's wait cycles, `C + W·M`.
+/// GI gives how many accesses an instruction makes but not where each lands,
+/// so every access takes the machine's fewest to its most; on a machine whose
+/// accesses all cost the same, such as the Intellivision, that is exact.
+fn cycles(
+    bytes: &[u8],
+    after: &[bool],
+    machine: Option<&machine198x::MemoryTiming>,
+) -> Option<crate::engine::CycleBounds> {
+    let word = u16::from_be_bytes([*bytes.first()?, *bytes.get(1)?]);
+    let (fewest, most) = machine.map_or((0, Some(0)), |m| (m.fewest(), m.most()));
+    let mut bounds: Option<crate::engine::CycleBounds> = None;
+    for &sdbd in after {
+        let (lo, hi) = isa::cp1610::timing::timing(word, sdbd)?.bounds();
+        let min = u8::try_from(lo.total(fewest)).ok()?;
+        let max = match most {
+            Some(most) => Some(u8::try_from(hi.total(most)).ok()?),
+            None => None,
+        };
+        bounds = Some(match bounds {
+            None => crate::engine::CycleBounds { min, max },
+            Some(b) => crate::engine::CycleBounds {
+                min: b.min.min(min),
+                max: b.max.zip(max).map(|(a, b)| a.max(b)),
+            },
+        });
+    }
+    bounds
 }
 
 /// Parse a multi-file CP1610 program (language-surface U4): the shared
@@ -460,7 +576,7 @@ fn encode(mn: &str, args: &str, line: usize, after_sdbd: bool) -> Result<Operati
         if !args.trim().is_empty() {
             return Err(AsmError::new(line, "`NOPP` takes no operand"));
         }
-        return Ok(Operation::Encoded(vec![
+        return Ok(Operation::ComputedInstruction(vec![
             Piece::Lit(0x02),
             Piece::Lit(0x08),
             Piece::Lit(0x00),
@@ -475,14 +591,14 @@ fn encode(mn: &str, args: &str, line: usize, after_sdbd: bool) -> Result<Operati
             return Err(AsmError::new(line, "`BEXT` takes a target and a condition"));
         };
         let ec = const_field(e, 0, 15, "external condition", line)?;
-        return Ok(Operation::Encoded(vec![branch(
+        return Ok(Operation::ComputedInstruction(vec![branch(
             value(t, line)?,
             0x210 | ec,
         )]));
     }
     if let Some(cond) = isa::cp1610::branch_cond(mn) {
         let target = one_str(args, mn, line)?;
-        return Ok(Operation::Encoded(vec![branch(
+        return Ok(Operation::ComputedInstruction(vec![branch(
             value(target, line)?,
             0x200 | u16::from(cond),
         )]));
@@ -537,7 +653,7 @@ fn encode(mn: &str, args: &str, line: usize, after_sdbd: bool) -> Result<Operati
             insn.base | ((count - 1) << 2) | r
         }
     };
-    Ok(Operation::Encoded(Vec::from(word_lit(word))))
+    Ok(Operation::ComputedInstruction(Vec::from(word_lit(word))))
 }
 
 /// Require exactly one operand.
@@ -628,7 +744,7 @@ fn encode_jump(mn: &str, args: &str, line: usize) -> Result<Option<Operation>, A
     );
     let decle2 = bin(BinOp::Or, Expr::Num(i64::from(regint)), hi);
     let decle3 = bin(BinOp::And, addr, Expr::Num(0x3FF));
-    Ok(Some(Operation::Encoded(vec![
+    Ok(Some(Operation::ComputedInstruction(vec![
         Piece::Lit(0x00),
         Piece::Lit(0x04),
         ext_word(decle2),
@@ -677,7 +793,7 @@ fn encode_mem(
     if upper == "PSHR" || upper == "PULR" {
         let r = reg(one_str(args, mn, line)?, 7, line)?;
         let base = if upper == "PSHR" { 0x240 } else { 0x280 };
-        return Ok(Some(Operation::Encoded(Vec::from(word_lit(
+        return Ok(Some(Operation::ComputedInstruction(Vec::from(word_lit(
             base | (6 << 3) | r,
         )))));
     }
@@ -746,7 +862,7 @@ fn encode_mem(
             v
         }
     };
-    Ok(Some(Operation::Encoded(pieces)))
+    Ok(Some(Operation::ComputedInstruction(pieces)))
 }
 
 /// Whether `name` (already upper-case) is a memory family mnemonic.

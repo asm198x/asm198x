@@ -182,7 +182,7 @@ Added after v0.0.12. Earlier binaries answer none of the three spellings, so if
 | `-I <dir>` | asm | Add an include-search directory. Repeatable; **order is search order** |
 | `--equ NAME=VALUE` | asm (pasmonext) | Define a command-line constant before conditional assembly. Repeatable; matches Pasmo's spelling |
 | `--org <addr>` | disasm | Address of the first byte |
-| `--machine <name>` | asm (tms9900) | Add the machine's memory wait states to cycle figures and budgets. `ti-99-4a` is the one machine so far — see *Cycles in the listing* |
+| `--machine <name>` | asm (tms9900, cp1610) | Add the machine's memory wait states to cycle figures and budgets: `ti-99-4a` with `tms9900`, `intellivision` with `cp1610` — see *Cycles in the listing* |
 | `--message-format <human\|json>` | asm | `human` (default) or a machine-readable result plus diagnostics on stdout |
 | `-h`, `--help` | — | This surface, in one screen |
 
@@ -272,7 +272,7 @@ applies exactly as before.
 ### Cycles in the listing
 
 Where the instruction spec carries validated cycle data (6502, Z80, SM83, TMS9900,
-6809, and their relatives), the listing annotates each
+6809, CP1610, and their relatives), the listing annotates each
 instruction with its cost from that spec: one number when the cost is fixed,
 `min/max` when a page-cross or branch-taken extra makes it a range. A tail
 sums each label's straight-line span — the instructions from the label to the
@@ -340,6 +340,22 @@ taken on trust. So every figure that rests on an assertion says so: the
 listing's tail reads `main ($A000)  2 bytes, 18 cycles, assuming workspace
 $8300`, and the label's JSON entry carries `"assumes": {"workspace": 33536}`.
 Asserting two different workspaces for one label is an error.
+
+The CP1610's figures are CPU cycles from General Instrument's manual. `SDBD`
+is 4, and the instruction after it reads two bytes of data, so `SDBD` then
+`MVII` is 4 and 10. When a label sits between them, a jump can reach the
+instruction without the `SDBD`, so it shows `8/10`. The manual gives no cost
+for `SDBD` before an instruction that reads no data, so that instruction has
+no figure and the listing says its figures are lower bounds.
+
+`--machine intellivision` adds the Intellivision's wait cycles, and there are
+none: both of Mattel's logic boards tie the CPU's wait input high, so no
+memory, cartridge or add-on can stretch an access. The figures are the same,
+and the listing names the machine. They still leave out the STIC taking the
+bus to fetch display rows, 13 or 14 times a frame. The CPU hands the bus over
+between instructions, so that time falls between instructions, outside any
+one routine's count. A routine that must fit in a frame needs that time
+budgeted on top.
 
 ### The memory map
 

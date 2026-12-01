@@ -257,6 +257,10 @@ fn assemble_flat(
             let machine = machine.expect("guarded by the arm");
             asm198x::assemble_tms9900_files_on(source, input, loader, machine)
         }
+        Assembler::Cp1610 if machine.is_some() => {
+            let machine = machine.expect("guarded by the arm");
+            asm198x::assemble_cp1610_files_on(source, input, loader, machine)
+        }
         Assembler::Pasmo { z80n } => {
             asm198x::assemble_pasmo_files_with(source, input, loader, *z80n, options)
         }
@@ -271,7 +275,7 @@ fn assemble_flat(
 }
 
 /// The machines `--machine` accepts, by their `machine198x` slug.
-const MACHINES: [&str; 1] = ["ti-99-4a"];
+const MACHINES: [&str; 2] = ["intellivision", "ti-99-4a"];
 
 /// One machine `--machine` accepts: its memory timing, its CPU, and the
 /// dialect that assembles for that CPU.
@@ -284,6 +288,12 @@ struct KnownMachine {
 
 fn known_machine(name: &str) -> Option<KnownMachine> {
     match name {
+        "intellivision" => Some(KnownMachine {
+            timing: &asm198x::machine198x::intellivision::MEMORY_TIMING,
+            cpu: "CP1610",
+            dialect: "cp1610",
+            fits: |a| matches!(a, Assembler::Cp1610),
+        }),
         "ti-99-4a" => Some(KnownMachine {
             timing: &asm198x::machine198x::ti99_4a::MEMORY_TIMING,
             cpu: "TMS9900",
@@ -2315,9 +2325,10 @@ fn usage() -> String {
      \x20             of two; --tiny links as rgblink -t instead: one 32 KiB\n\
      \x20             ROM0 at $0000-$7FFF that ROMX joins, its gaps left $00)\n\
      machine:     asm198x --dialect tms9900 --machine ti-99-4a --listing <input>\n\
+     \x20            asm198x --dialect cp1610 --machine intellivision --listing <input>\n\
      \x20            (cycle figures and `cycles(label) <=` budgets include the\n\
-     \x20             machine's memory wait states: each instruction's own words\n\
-     \x20             at its address, its other accesses as a range)\n\
+     \x20             machine's memory wait states; an access whose address the\n\
+     \x20             assembler cannot tell takes the machine's whole range)\n\
      convert:     asm198x convert --from pasmonext --to sjasmplus [--cpu <target>] <input> [-o <out>]\n\
      \x20            (parse-and-re-emit dialect conversion, same CPU; output is\n\
      \x20             written only when both sides assemble byte-identically)\n\

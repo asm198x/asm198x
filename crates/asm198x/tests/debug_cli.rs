@@ -373,18 +373,20 @@ fn sym_rendering_includes_entry_symbols() {
 }
 
 /// The CP1610 listing (the one word-addressed CPU): addresses are decles, the
-/// bytes column shows each decle's two raw bytes (`addr_unit = 2`).
+/// bytes column shows each decle's two raw bytes (`addr_unit = 2`), and the
+/// cycles column GI's CPU cycles.
 #[test]
 fn cp1610_listing_indexes_bytes_by_decle() {
     let src = "\torg 5000h\nstart:\tmovr r0, r1\n\tnop\n";
     let r = asm198x::assemble_cp1610(src).expect("assemble");
     let listing = asm198x::render_listing(src, &r, 2);
     let expected = [
-        "                               \torg 5000h",
-        "5000  00 81                    start:\tmovr r0, r1",
-        "5001  00 34                    \tnop",
+        "                                  \torg 5000h",
+        "5000  00 81                    6  start:\tmovr r0, r1",
+        "5001  00 34                    6  \tnop",
         "",
-        "no cycle data (backfill pending)",
+        "cycle totals (spec, straight-line to the next label):",
+        "  start ($5000)  4 bytes, 12 cycles",
         "",
     ]
     .join("\n");

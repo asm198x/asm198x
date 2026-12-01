@@ -154,15 +154,15 @@ dependencies = [
 
 [[package]]
 name = "isa198x"
-version = "0.1.15"
+version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f440785f50690bf49a3324d58acfcd25e0dd53d694158d0feb5e5a6ae73c5802"
+checksum = "ce9189bbbdb4aa8eb47ca8cb6d440c217601e0127eab54082fdd0d1ac16e4198"
 
 [[package]]
 name = "isa198x-disasm"
-version = "0.1.15"
+version = "0.1.16"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "83788bd120a59d68c0689f1d47e45b9bd7b85382d604e4101b389b91301684b9"
+checksum = "da397327e2fd4899b98f4d2db42b529635af3a6c2492ae42396f977b9a6e0c7c"
 dependencies = [
  "isa198x",
 ]
@@ -220,9 +220,9 @@ checksum = "b6d2cec3eae94f9f509c767b45932f1ada8350c4bdb85af2fcab4a3c14807981"
 
 [[package]]
 name = "machine198x"
-version = "0.1.1"
+version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da62c2b92a87360a646599a57e0c8db93e21e3202c5afcccadbba81825ff8fd9"
+checksum = "e4e305ea74fb9b3033081c9659f059f9f5893fc9220602330652e785e5bc6f5b"
 
 [[package]]
 name = "memchr"
