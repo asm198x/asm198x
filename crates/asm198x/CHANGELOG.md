@@ -9,20 +9,74 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.81](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.80...asm198x-v0.0.81) - 2026-12-01
 
+Three more CPUs get cycle counts: the CP1610, the Z8000 and the 68000.
+`--machine` prices them on the Intellivision and the Amiga 500, and prices
+each TMS9900 access on a TI-99/4A where it lands. Cycle figures above 255
+are kept, which changes the cycle-record types.
+
 ### Added
 
-- *(cycles)* price 68000 code on an Amiga 500 with --machine
-- *(cycles)* count 68000 clock periods and check vasm budgets
-- *(cycles)* [**breaking**] count Z8000 cycles, and keep figures above 255
-- *(cycles)* count CP1610 cycles, and price them on the Intellivision
-- *(cycles)* price TMS9900 accesses where they land
+- **TMS9900 accesses priced where they land.** With `--machine ti-99-4a`,
+  each access is now charged for the memory it reaches: an instruction's
+  words at their fetch addresses, workspace registers at the workspace, and a
+  symbolic operand at its address. `LWPI` sets the workspace for the code
+  after it, and `; asm198x: workspace(<label>) = <addr>` declares the one a
+  routine is entered with. An access the assembler cannot place still takes
+  the machine's whole range, so a figure can be too high but never too low
+  ([#1113](https://github.com/asm198x/asm198x/pull/1113)).
+- **CP1610 cycle counts**, from General Instrument's 1975 user's manual:
+  `MOVR R0,R1` is 6, `MVI` 10, a branch 7 or 9. `SDBD` carries into the next
+  instruction, and a label between them gives a range. `--machine
+  intellivision` names the machine and adds nothing: both of Mattel's logic
+  boards tie the CPU's wait input high. The STIC's display fetches fall
+  between instructions, outside any routine's count
+  ([#1122](https://github.com/asm198x/asm198x/pull/1122)).
+- **Z8000 cycle counts** for all 420 forms in Zilog's 1983 technical manual,
+  segmented figures for the Z8001: `LDIR` is `20/589835` and `DIVL`
+  `30/744`. A budget over `HALT` is refused, since it has no worst case
+  ([#1124](https://github.com/asm198x/asm198x/pull/1124)).
+- **68000 cycle counts on the vasm path**, from section 8 of Motorola's
+  user's manual, with ten misprinted figures corrected from MAME's
+  microcode-generated core. Costs that depend on data keep their range: a
+  branch is 8–10, `MULU` 38 + 2n plus its operand, and `DIVU` from its bus
+  cycles up to 140. `cycles(label) <=` budgets are checked, and the JSON
+  result carries each instruction's figures in `section_debug`; vasm has no
+  listing yet ([#1126](https://github.com/asm198x/asm198x/pull/1126)).
+- **`--machine amiga500`** adds an Amiga 500's wait states to those figures,
+  with Commodore's A590 for fast RAM, and needs `--exe`. It assumes a quiet
+  bus (at most four low-resolution bitplanes, blitter and Copper idle) and
+  says so on every assembly: a chip-RAM access then waits 0 to 3 clocks, from
+  the *Hardware Reference Manual*'s slot allocation, and fast RAM 0 or 1.
+  `amiga500-any-dma` drops the assumption, leaving chip RAM open-ended.
+  Sections are priced by the memory they load into (`code_c`, `code_f`), and
+  `; asm198x: data(<label>) = chip|fast|slow` says where a routine's
+  register-indirect and stack accesses go
+  ([#1127](https://github.com/asm198x/asm198x/pull/1127)).
+
+### Changed
+
+- **Cycle records are `u32`.** `CycleBounds.min`/`.max` and
+  `CycleRec.base`/`.page_cross`/`.branch_taken` were `u8`, which Z8000
+  figures overflow. JSON output is unchanged, and machine-priced TMS9900 and
+  CP1610 totals above 255 are no longer dropped. This breaks Rust code that
+  builds or matches those fields as `u8`
+  ([#1124](https://github.com/asm198x/asm198x/pull/1124)).
 
 ### Fixed
 
-- *(sjasmplus)* report the value retained after truncation
-- *(sjasmplus)* assemble DEFL and equals assignments
-- *(sjasmplus)* word empty-string warnings exactly as SjASMPlus does
-- *(acme)* assemble MEGA65 instructions selected by !cpu m65
+- **vasm budgets are checked.** The vasm path used to ignore
+  `; asm198x: cycles(<label>) <=` in silence, so any budget passed
+  ([#1126](https://github.com/asm198x/asm198x/pull/1126)).
+- **SjASMPlus** assembles `DEFL` and `=` assignments, including the compact
+  form, in source order across passes
+  ([#1121](https://github.com/asm198x/asm198x/pull/1121)). Its empty-string
+  warnings quote the statement from the literal on, as SjASMPlus 1.24.0 does
+  ([#1120](https://github.com/asm198x/asm198x/pull/1120)), and a truncation
+  warning gives the original value and the one kept, in hexadecimal
+  ([#1125](https://github.com/asm198x/asm198x/pull/1125)).
+- **ACME** assembles MEGA65 45GS02 instructions after `!cpu m65`, including
+  `CPQ` and the bracketed indirect forms, matching ACME 0.97 on all 75
+  prefixed forms ([#1114](https://github.com/asm198x/asm198x/pull/1114)).
 
 ## [0.0.80](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.79...asm198x-v0.0.80) - 2026-11-30
 
