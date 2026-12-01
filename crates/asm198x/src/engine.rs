@@ -1717,13 +1717,10 @@ fn assemble_once(
                                 )));
                             }
                             Oversize::Truncate => {}
-                            Oversize::TruncateWarn => warnings.push(
-                                Warning::new(
-                                    s.line,
-                                    format!("value {v} truncated to {width} byte(s)"),
-                                )
-                                .in_file(s.file),
-                            ),
+                            Oversize::TruncateWarn(message) => {
+                                warnings
+                                    .push(Warning::new(s.line, message(v, width)).in_file(s.file));
+                            }
                         }
                     }
                     // Most significant byte first when the directive says so,
@@ -2949,10 +2946,8 @@ fn emit_byte(
                 return Err(s.operand_err(format!("value {v} does not fit in a byte")));
             }
             Oversize::Truncate => {}
-            Oversize::TruncateWarn => {
-                warnings.push(
-                    Warning::new(s.line, format!("value {v} truncated to a byte")).in_file(s.file),
-                );
+            Oversize::TruncateWarn(message) => {
+                warnings.push(Warning::new(s.line, message(v, 1)).in_file(s.file));
             }
         }
     }
@@ -2980,10 +2975,8 @@ fn push_word(
                 return Err(s.operand_err(format!("value {v} does not fit in a word")));
             }
             Oversize::Truncate => {}
-            Oversize::TruncateWarn => {
-                warnings.push(
-                    Warning::new(s.line, format!("value {v} truncated to a word")).in_file(s.file),
-                );
+            Oversize::TruncateWarn(message) => {
+                warnings.push(Warning::new(s.line, message(v, 2)).in_file(s.file));
             }
         }
     }

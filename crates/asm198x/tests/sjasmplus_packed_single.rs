@@ -51,8 +51,8 @@ fn native_warnings(case: &serde_json::Value) -> Vec<&str> {
         .collect()
 }
 
-/// A value-truncation warning, whoever wrote it. The two are worded
-/// differently (#1118); the cases still check that both warn.
+/// Compare the warning kind in the native corpus. The dialect's unit test
+/// pins Asm198x's warning text.
 fn value_truncation_as_one(message: &str) -> &str {
     let value = message.starts_with("value ") && message.contains(" truncated to ");
     if value { "value truncated" } else { message }

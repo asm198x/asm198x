@@ -17,11 +17,12 @@ use crate::span::FileId;
 /// into. The 6502/6809 assemblers (ACME, ca65, lwasm) treat it as an error; the
 /// Z80 ones accept it and keep the low 8 bits — pasmo silently, sjasmplus with a
 /// non-fatal warning.
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy)]
 pub(crate) enum Oversize {
     Error,
     Truncate,
-    TruncateWarn,
+    /// Build a warning from the original value and output width in bytes.
+    TruncateWarn(fn(i64, u8) -> String),
 }
 
 pub(crate) use crate::engine::CycleCoverage;
