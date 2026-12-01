@@ -11,7 +11,8 @@
 # width of a wider target rather than a gap in this one.
 #
 # What it misses: a spelling that differs from the harvested word by a
-# character the harvest does not keep. sjasmplus takes an optional
+# character the harvest does not keep, except the explicit label
+# operator probes for SjASMPlus. sjasmplus takes an optional
 # leading `.` on every directive, and a binary storing `db` yields
 # `db` — so the ~30 dotted spellings it also accepts were invisible
 # here until someone read the list and noticed the rule.
@@ -90,6 +91,7 @@ setbp
 tapend
 textarea
 unphase
+# Label operators recognised: equ, defl, =; 0 outside our surface
 
 ## lwasm (lwasm from lwtools 4.25)
 # 2201 candidate(s) harvested; 257 recognised here, 94 more the tool itself

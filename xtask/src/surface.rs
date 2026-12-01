@@ -19,7 +19,9 @@
 //!    Most are not vocabulary — they are symbol names, format strings, libc.
 //! 2. Offer each one to the reference as a lone operation. Whatever it does
 //!    *not* call unknown is vocabulary: a directive, a mnemonic, an alias.
-//! 3. Offer the survivors to us.
+//! 3. Probe SjASMPlus's label-bound operators separately. The label parser
+//!    consumes these before directive dispatch, and `=` cannot be harvested.
+//! 4. Offer the survivors to us.
 //!
 //! Step 2 is what makes the result trustworthy: the reference filters its own
 //! candidates, so nothing here depends on a manual, a wiki, or a guess about
@@ -55,6 +57,9 @@ use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// Operators consumed by SjASMPlus's label parser (NeedEQU and NeedDEFL).
+const SJASMPLUS_LABEL_OPERATORS: &[&str] = &["equ", "defl", "="];
 
 /// The stamp file, tracked so a change to it is reviewable.
 pub const STAMP: &str = "crates/asm198x/tests/verdicts/surface.stamp";
@@ -199,6 +204,19 @@ pub fn run(repo: &Path, write: bool) -> String {
                 Known::No => {}
             }
         }
+        let label_operators = if r.dialect == "sjasmplus" {
+            let (recognised, missing) = match label_operator_coverage(r, &tmp) {
+                Ok(result) => result,
+                Err(reason) => {
+                    let _ = writeln!(body, "\n## {} — detector unusable: {reason}", r.dialect);
+                    continue;
+                }
+            };
+            known.retain(|word| !recognised.iter().any(|op| word.eq_ignore_ascii_case(op)));
+            Some((recognised, missing))
+        } else {
+            None
+        };
         let ours = our_spellings(r.dialect);
         // Fold case: every reference here matches its vocabulary
         // case-insensitively, so `!CPU` and `!cpu` are one word to it and one
@@ -227,6 +245,18 @@ pub fn run(repo: &Path, write: bool) -> String {
         for w in &uncovered {
             let _ = writeln!(body, "{}", spell(r, w));
         }
+        if let Some((recognised, missing)) = label_operators {
+            let _ = writeln!(
+                body,
+                "# Label operators recognised: {}; {} outside our surface",
+                recognised.join(", "),
+                missing.len(),
+            );
+            total += missing.len();
+            for word in missing {
+                let _ = writeln!(body, "{word}");
+            }
+        }
     }
     let _ = write!(
         out,
@@ -243,7 +273,8 @@ pub fn run(repo: &Path, write: bool) -> String {
          # width of a wider target rather than a gap in this one.\n\
          #\n\
          # What it misses: a spelling that differs from the harvested word by a\n\
-         # character the harvest does not keep. sjasmplus takes an optional\n\
+         # character the harvest does not keep, except the explicit label\n\
+         # operator probes for SjASMPlus. sjasmplus takes an optional\n\
          # leading `.` on every directive, and a binary storing `db` yields\n\
          # `db` — so the ~30 dotted spellings it also accepts were invisible\n\
          # here until someone read the list and noticed the rule.\n\
@@ -308,19 +339,7 @@ enum Known {
 fn recognises(r: &Reference, tmp: &Path, word: &str) -> Known {
     let word = spell(r, word);
     let word = word.as_str();
-    let src = tmp.join(format!("probe.{}", r.ext));
-    let out = tmp.join("probe.out");
-    if std::fs::write(&src, format!("{}\t{word}\n", r.prologue)).is_err() {
-        return Known::No;
-    }
-    let mut c = Command::new(r.bin);
-    for a in r.args {
-        c.arg(
-            a.replace("{src}", &src.to_string_lossy())
-                .replace("{out}", &out.to_string_lossy()),
-        );
-    }
-    let Ok(o) = c.current_dir(tmp).output() else {
+    let Some(o) = run_probe(r, tmp, &format!("{}\t{word}\n", r.prologue)) else {
         return Known::No;
     };
     let text = format!(
@@ -335,6 +354,57 @@ fn recognises(r: &Reference, tmp: &Path, word: &str) -> Known {
     } else {
         Known::Yes
     }
+}
+
+fn run_probe(r: &Reference, tmp: &Path, source: &str) -> Option<std::process::Output> {
+    let src = tmp.join(format!("probe.{}", r.ext));
+    let out = tmp.join("probe.out");
+    std::fs::write(&src, source).ok()?;
+    let mut command = Command::new(r.bin);
+    for arg in r.args {
+        command.arg(
+            arg.replace("{src}", &src.to_string_lossy())
+                .replace("{out}", &out.to_string_lossy()),
+        );
+    }
+    command.current_dir(tmp).output().ok()
+}
+
+fn label_operator_source(word: &str) -> String {
+    format!("surface_probe {word} 42\n dw surface_probe\n")
+}
+
+fn label_operator_coverage(
+    r: &Reference,
+    tmp: &Path,
+) -> Result<(Vec<&'static str>, Vec<&'static str>), String> {
+    let out = tmp.join("probe.out");
+    let recognises = |word| {
+        match std::fs::remove_file(&out) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => return Err(err.to_string()),
+        }
+        let result = run_probe(r, tmp, &label_operator_source(word))
+            .ok_or_else(|| format!("could not run label-operator probe for `{word}`"))?;
+        Ok(result.status.success() && std::fs::read(&out).is_ok_and(|bytes| bytes == [42, 0]))
+    };
+    if !recognises("equ")? || recognises("zzqqxxvv")? {
+        return Err("SjASMPlus label-operator controls failed".to_owned());
+    }
+    let mut recognised = Vec::new();
+    let mut missing = Vec::new();
+    for &word in SJASMPLUS_LABEL_OPERATORS {
+        if recognises(word)? {
+            recognised.push(word);
+            if !asm198x::assemble_sjasmplus(&label_operator_source(word))
+                .is_ok_and(|result| result.bytes == [42, 0])
+            {
+                missing.push(word);
+            }
+        }
+    }
+    Ok((recognised, missing))
 }
 
 /// How this reference spells `word` as an operation. ACME stores `byte` in its
