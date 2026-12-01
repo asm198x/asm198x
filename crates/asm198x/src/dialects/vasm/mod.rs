@@ -196,6 +196,7 @@ pub(crate) fn assemble_warned(source: &str) -> Result<(Vec<u8>, Vec<Warning>), A
         true,
         Output::Flat,
         &mut warnings,
+        None,
     )?;
     check_budgets(source, &capture)?;
     let bytes = flatten_sections(&sections)?;
@@ -220,8 +221,8 @@ pub(crate) fn assemble_warned_multi(
     // Read before assembling: it is a request about where the bytes go, not a
     // fact about what they are.
     let named = requested_output(&program);
-    let (sections, mut capture) = assemble_core(&program, true, Output::Flat, &mut warnings)?;
-    check_budgets_multi(map, &capture)?;
+    let (sections, mut capture) = assemble_core(&program, true, Output::Flat, &mut warnings, None)?;
+    check_budgets_multi(map, &capture, false)?;
     let bytes = flatten_sections(&sections)?;
     rebase_flat_capture(&sections, &mut capture);
     Ok((bytes, warnings, capture, named))
@@ -243,9 +244,138 @@ pub(crate) fn assemble_exe_multi(
         true,
         Output::Hunks,
         &mut warnings,
+        None,
     )?;
-    check_budgets_multi(map, &capture)?;
+    check_budgets_multi(map, &capture, false)?;
     Ok((serialize_hunkexe(&sections), warnings, capture))
+}
+
+/// As [`assemble_exe_multi`], with every instruction's figures including
+/// `machine`'s wait states. A hunk executable says which memory each section
+/// loads into, which a flat binary does not, so only it is priced.
+///
+/// # Errors
+/// As [`assemble_exe_multi`], and a `data(<label>)` assertion that is
+/// malformed, contradicted or names no routine.
+pub(crate) fn assemble_exe_multi_on(
+    map: &mut SourceMap,
+    loader: &dyn SourceLoader,
+    machine: &'static machine198x::MemoryTiming,
+) -> Result<(Vec<u8>, Vec<Warning>, DebugCaptureMulti), AsmError> {
+    let mut warnings = Vec::new();
+    let program = parse_program_multi(map, loader)?;
+    let pricing = Pricing {
+        machine,
+        data: crate::cycles::data_assertions(&map_sources(map)),
+    };
+    let (sections, capture) =
+        assemble_core(&program, true, Output::Hunks, &mut warnings, Some(&pricing))?;
+    check_budgets_multi(map, &capture, true)?;
+    Ok((serialize_hunkexe(&sections), warnings, capture))
+}
+
+/// How a machine prices the 68000's bus cycles, and where each routine's
+/// unseen data accesses go (`data(<label>)`).
+struct Pricing {
+    machine: &'static machine198x::MemoryTiming,
+    data: BTreeMap<String, crate::cycles::DataMemory>,
+}
+
+/// The fewest wait states per bus cycle, and the most (`None` for no limit).
+type Waits = (u32, Option<u32>);
+
+/// Addresses on the A500 that stand for each kind of memory (*Amiga Hardware
+/// Reference Manual*, 1989, Appendix D): chip RAM, the A590's fast RAM in
+/// auto-config space, and the `$C00000` memory.
+const CHIP_RAM: u32 = 0x00_0000;
+const FAST_RAM: u32 = 0x20_0000;
+const SLOW_RAM: u32 = 0xC0_0000;
+
+/// Wait states for an access to `address`.
+fn waits_at(machine: &machine198x::MemoryTiming, address: u32) -> Waits {
+    machine.wait_states(address).map_or_else(
+        || anywhere(machine),
+        |w| (u32::from(w.min()), w.max().map(u32::from)),
+    )
+}
+
+/// Wait states for an access whose address could be anywhere.
+fn anywhere(machine: &machine198x::MemoryTiming) -> Waits {
+    (u32::from(machine.fewest()), machine.most().map(u32::from))
+}
+
+/// Wait states covering both `a` and `b`.
+fn either(a: Waits, b: Waits) -> Waits {
+    (a.0.min(b.0), a.1.zip(b.1).map(|(x, y)| x.max(y)))
+}
+
+/// Wait states for a section, by the memory its hunk asks to load into:
+/// chip, fast, or whichever the system has free.
+fn section_waits(machine: &machine198x::MemoryTiming, flag: MemFlag) -> Waits {
+    match flag {
+        MemFlag::Chip => waits_at(machine, CHIP_RAM),
+        MemFlag::Fast => waits_at(machine, FAST_RAM),
+        MemFlag::Any => either(waits_at(machine, CHIP_RAM), waits_at(machine, FAST_RAM)),
+    }
+}
+
+/// Instructions that read or write the stack whatever their operands, or may
+/// trap, which stacks the status register and return address.
+const STACK: [&str; 14] = [
+    "BSR", "JSR", "RTS", "RTE", "RTR", "LINK", "UNLK", "PEA", "TRAP", "TRAPV", "CHK", "DIVU",
+    "DIVS", "ILLEGAL",
+];
+
+/// Wait states for every bus cycle of `c`, in section `sec` of a program whose
+/// sections load as `flags`. Fetches come from the section's memory. A data
+/// access reaches the memory of the section its address names, the region
+/// of an absolute address, or, where the assembler cannot see the address
+/// (through an address register, or the stack), the routine's `data`
+/// memory, or anywhere. With no split of an instruction's bus cycles between
+/// fetches and data, each cycle is priced across all of them.
+#[allow(clippy::too_many_arguments)]
+fn instruction_waits(
+    c: &Concrete,
+    sec: usize,
+    flags: &[MemFlag],
+    syms: &Syms,
+    here: i64,
+    line: usize,
+    machine: &machine198x::MemoryTiming,
+    data: Option<crate::cycles::DataMemory>,
+) -> Result<Waits, AsmError> {
+    use crate::cycles::DataMemory;
+    let unseen = match data {
+        Some(DataMemory::Chip) => waits_at(machine, CHIP_RAM),
+        Some(DataMemory::Fast) => waits_at(machine, FAST_RAM),
+        Some(DataMemory::Slow) => waits_at(machine, SLOW_RAM),
+        None => anywhere(machine),
+    };
+    let mnemonic = c.mnemonic.to_ascii_uppercase();
+    let mut waits = section_waits(machine, flags[sec]);
+    if STACK.contains(&mnemonic.as_str()) {
+        waits = either(waits, unseen);
+    }
+    // LEA and PEA compute an address without reading it.
+    let reads_operands = !matches!(mnemonic.as_str(), "LEA" | "PEA");
+    for operand in &c.operands {
+        let place = match operand {
+            Opnd::Mem { bit, .. } | Opnd::Idx { bit, .. } if *bit == ea::PCD || *bit == ea::PCX => {
+                continue;
+            }
+            Opnd::Mem { .. } | Opnd::Idx { .. } => unseen,
+            Opnd::Abs(e) | Opnd::AbsW(e) | Opnd::AbsL(e) => match syms.base(e, sec) {
+                Base::Rel(target) => section_waits(machine, flags[target]),
+                Base::Abs => waits_at(machine, (eval(e, syms, here, line)? & 0xFF_FFFF) as u32),
+                _ => unseen,
+            },
+            _ => continue,
+        };
+        if reads_operands {
+            waits = either(waits, place);
+        }
+    }
+    Ok(waits)
 }
 
 /// The flat binary *is* the emitted section's bytes, so its offsets are file
@@ -267,44 +397,62 @@ fn rebase_flat_capture(sections: &[SecOut], capture: &mut DebugCaptureMulti) {
 /// `isa198x::m68k::timing`, at its section-relative `offset`. `None` when the
 /// manual does not price it, which leaves the program's coverage partial.
 ///
-/// The figures assume no wait states: a machine's own memory timing is not
-/// priced on this path yet.
+/// `waits` adds a machine's wait states to every bus cycle; without it the
+/// figures assume none.
 fn cycle_record(
     bytes: &[u8],
     file: FileId,
     line: usize,
     offset: i64,
+    waits: Option<Waits>,
 ) -> Option<crate::engine::CycleRec> {
-    let (min, max) = isa_disasm::m68k_timing(bytes)?.bounds(0);
+    let timing = isa_disasm::m68k_timing(bytes)?;
+    let at = |w: u32| u8::try_from(w).unwrap_or(u8::MAX);
+    let (min, max) = match waits {
+        None => {
+            let (min, max) = timing.bounds(0);
+            (min, Some(max))
+        }
+        Some((fewest, most)) => (
+            timing.bounds(at(fewest)).0,
+            most.map(|w| timing.bounds(at(w)).1),
+        ),
+    };
     Some(crate::engine::CycleRec {
         line: line as u32,
         offset: offset as u64,
         base: min,
         page_cross: 0,
         branch_taken: 0,
-        bounds: Some(crate::engine::CycleBounds {
-            min,
-            max: Some(max),
-        }),
+        bounds: Some(crate::engine::CycleBounds { min, max }),
         file,
     })
 }
 
 /// Checks the `asm198x:` budgets in one source against its routines.
 fn check_budgets(source: &str, capture: &DebugCaptureMulti) -> Result<(), AsmError> {
-    crate::check_linked_budgets(&[("input", source)], Some(capture), &[])
+    crate::check_linked_budgets(&[("input", source)], Some(capture), &[], false)
 }
 
-/// Checks the `asm198x:` budgets in every file of `map` against the routines
-/// they assembled, naming the file a failure is in.
-fn check_budgets_multi(map: &SourceMap, capture: &DebugCaptureMulti) -> Result<(), AsmError> {
-    let sources: Vec<(&str, &str)> = (0..)
+/// Every file of `map`, as `(path, text)`.
+fn map_sources(map: &SourceMap) -> Vec<(&str, &str)> {
+    (0..)
         .map_while(|i| {
             let id = FileId(i);
             Some((map.path(id)?, map.contents(id)?))
         })
-        .collect();
-    crate::check_linked_budgets(&sources, Some(capture), &[])
+        .collect()
+}
+
+/// Checks the `asm198x:` budgets in every file of `map` against the routines
+/// they assembled, naming the file a failure is in. `machine_priced` is
+/// whether the figures include a machine's wait states.
+fn check_budgets_multi(
+    map: &SourceMap,
+    capture: &DebugCaptureMulti,
+    machine_priced: bool,
+) -> Result<(), AsmError> {
+    crate::check_linked_budgets(&map_sources(map), Some(capture), &[], machine_priced)
 }
 
 /// Assemble with the optimizer either on (matches `vasm -Fbin`) or off
@@ -320,6 +468,7 @@ pub(crate) fn assemble_with(source: &str, optimize: bool) -> Result<Vec<u8>, Asm
         optimize,
         Output::Flat,
         &mut warnings,
+        None,
     )?;
     check_budgets(source, &capture)?;
     flatten_sections(&sections)
@@ -371,6 +520,7 @@ pub(crate) fn assemble_exe(source: &str) -> Result<Vec<u8>, AsmError> {
         true,
         Output::Hunks,
         &mut warnings,
+        None,
     )?;
     check_budgets(source, &capture)?;
     Ok(serialize_hunkexe(&sections))
@@ -390,6 +540,7 @@ pub(crate) fn assemble_warned_with_debug(
         true,
         Output::Flat,
         &mut warnings,
+        None,
     )?;
     check_budgets(source, &capture)?;
     let bytes = flatten_sections(&sections)?;
@@ -412,6 +563,7 @@ pub(crate) fn assemble_exe_with_debug(source: &str) -> Result<(Vec<u8>, DebugCap
         true,
         Output::Hunks,
         &mut warnings,
+        None,
     )?;
     check_budgets(source, &capture)?;
     Ok((serialize_hunkexe(&sections), capture.into_single()))
@@ -488,6 +640,7 @@ fn assemble_core(
     optimize: bool,
     output: Output,
     warnings: &mut Vec<Warning>,
+    pricing: Option<&Pricing>,
 ) -> Result<(Vec<SecOut>, DebugCaptureMulti), AsmError> {
     // The AST is the single front-end IR: the parse built the source-preserving
     // `Program` (which carries each line's native 68000 statement, qualified);
@@ -601,7 +754,18 @@ fn assemble_core(
     let mut dbg_lines: Vec<(FileId, u32, debug198x::SectionId, u64, u64)> = Vec::new();
     let mut cycles = Vec::new();
     let mut cycle_coverage = crate::engine::CycleCoverage::Full;
+    let flags: Vec<MemFlag> = sec_meta.iter().map(|(_, _, flag)| *flag).collect();
+    // The routine being emitted, for `data(<label>)`: a global label starts
+    // one, and its local labels (`.loop`, qualified `routine.loop`) stay in it.
+    let mut routine = String::new();
+    let mut routine_data = None;
     for (i, s) in stmts.iter().enumerate() {
+        if let (Some(pricing), Some(label)) = (pricing, &s.label)
+            && !label.starts_with(&format!("{routine}."))
+        {
+            routine.clone_from(label);
+            routine_data = pricing.data.get(label).copied();
+        }
         // Pass-2 errors and warnings are stamped with the statement's file
         // (U6), so a failure inside an included file names that file.
         let stamp = |e: AsmError| stamp(e, s);
@@ -721,7 +885,22 @@ fn assemble_core(
                     let at = buf.bytes.len() as i64;
                     let (bytes, relocs) =
                         encode(c, &syms, sec, at, s.line, warnings).map_err(stamp)?;
-                    match cycle_record(&bytes, s.file, s.line, at) {
+                    let waits = pricing
+                        .map(|p| {
+                            instruction_waits(
+                                c,
+                                sec,
+                                &flags,
+                                &syms,
+                                at,
+                                s.line,
+                                p.machine,
+                                routine_data,
+                            )
+                        })
+                        .transpose()
+                        .map_err(stamp)?;
+                    match cycle_record(&bytes, s.file, s.line, at, waits) {
                         Some(record) => cycles.push((sec as debug198x::SectionId, record)),
                         None => cycle_coverage = crate::engine::CycleCoverage::Partial,
                     }

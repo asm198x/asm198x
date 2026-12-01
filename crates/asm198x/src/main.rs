@@ -275,7 +275,7 @@ fn assemble_flat(
 }
 
 /// The machines `--machine` accepts, by their `machine198x` slug.
-const MACHINES: [&str; 2] = ["intellivision", "ti-99-4a"];
+const MACHINES: [&str; 4] = ["amiga500", "amiga500-any-dma", "intellivision", "ti-99-4a"];
 
 /// One machine `--machine` accepts: its memory timing, its CPU, and the
 /// dialect that assembles for that CPU.
@@ -288,6 +288,18 @@ struct KnownMachine {
 
 fn known_machine(name: &str) -> Option<KnownMachine> {
     match name {
+        "amiga500" => Some(KnownMachine {
+            timing: &asm198x::machine198x::amiga500::MEMORY_TIMING_QUIET,
+            cpu: "68000",
+            dialect: "vasm",
+            fits: |a| matches!(a, Assembler::Vasm),
+        }),
+        "amiga500-any-dma" => Some(KnownMachine {
+            timing: &asm198x::machine198x::amiga500::MEMORY_TIMING,
+            cpu: "68000",
+            dialect: "vasm",
+            fits: |a| matches!(a, Assembler::Vasm),
+        }),
         "intellivision" => Some(KnownMachine {
             timing: &asm198x::machine198x::intellivision::MEMORY_TIMING,
             cpu: "CP1610",
@@ -1080,6 +1092,12 @@ fn run(args: &[String]) -> Result<String, String> {
                     known.cpu, known.dialect
                 ));
             }
+            if matches!(assembler, Assembler::Vasm) && !exe {
+                return Err(format!(
+                    "`--machine {name}` prices each section by the memory its hunk loads \
+                     into, so it needs `--exe`: a flat binary does not say where it loads"
+                ));
+            }
             Some(known.timing)
         }
     };
@@ -1221,7 +1239,18 @@ fn run(args: &[String]) -> Result<String, String> {
         let fs = fs_loader(assembler, input, &include_dirs);
         let loader = RecordingLoader::new(&fs);
         let debug_requested = debug.is_some() || sym.is_some();
-        let (result, info) = if exe && debug_requested {
+        let (result, info) = if let Some(machine) = machine {
+            let (image, info) =
+                asm198x::assemble_vasm_exe_files_on(&source, input, &loader, machine)
+                    .map_err(|e| render_multi_error(input, &e))?;
+            // The figures rest on an assumption about the machine's DMA, so
+            // every assembly says which.
+            eprintln!(
+                "asm198x: note: 68000 cycle figures include the wait states of an {}",
+                machine.configuration
+            );
+            (image, debug_requested.then_some(info))
+        } else if exe && debug_requested {
             let (image, info) = asm198x::assemble_vasm_exe_files_debug(&source, input, &loader)
                 .map_err(|e| render_multi_error(input, &e))?;
             (image, Some(info))
@@ -2326,6 +2355,7 @@ fn usage() -> String {
      \x20             ROM0 at $0000-$7FFF that ROMX joins, its gaps left $00)\n\
      machine:     asm198x --dialect tms9900 --machine ti-99-4a --listing <input>\n\
      \x20            asm198x --dialect cp1610 --machine intellivision --listing <input>\n\
+     \x20            asm198x --dialect vasm --exe --machine amiga500[-any-dma] <input>\n\
      \x20            (cycle figures and `cycles(label) <=` budgets include the\n\
      \x20             machine's memory wait states; an access whose address the\n\
      \x20             assembler cannot tell takes the machine's whole range)\n\
@@ -2516,6 +2546,18 @@ fn emit_json(
         // carries the file table so the diagnostic's span can name an
         // included file.
         Assembler::Vasm => match (exe, debug_requested) {
+            (_, debug_requested) if machine.is_some() => {
+                let machine = machine.expect("guarded by the arm");
+                asm198x::assemble_vasm_exe_files_on(source, input, &loader, machine)
+                    .map_err(|e| capture_failure(&mut failure_files, e))
+                    .map(|linked| {
+                        if debug_requested {
+                            capture(linked)
+                        } else {
+                            linked.0
+                        }
+                    })
+            }
             (true, true) => asm198x::assemble_vasm_exe_files_debug(source, input, &loader)
                 .map_err(|e| capture_failure(&mut failure_files, e))
                 .map(&mut capture),

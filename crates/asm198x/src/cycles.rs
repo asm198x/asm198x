@@ -221,6 +221,7 @@ pub(crate) fn check_cycle_budgets(
         debug.cycle_coverage,
         areas,
         debug.cycle_machine.is_some(),
+        false,
     )
 }
 
@@ -232,8 +233,10 @@ pub(crate) fn check_budgets(
     coverage: CycleCoverage,
     areas: &[crate::engine::AreaUsage],
     machine_priced: bool,
+    data_priced: bool,
 ) -> Result<(), AsmError> {
     let mut workspaces: BTreeMap<String, u64> = BTreeMap::new();
+    let mut data: BTreeMap<String, DataMemory> = BTreeMap::new();
     for (file, text) in sources {
         for (i, raw) in text.lines().enumerate() {
             let line = i + 1;
@@ -248,8 +251,8 @@ pub(crate) fn check_budgets(
                     line,
                     format!(
                         "malformed asm198x assertion `{directive}` in {file} \
-                         (expected `cycles(<label>) <= <n>`, `free(<area>) >= <n>` or \
-                         `workspace(<label>) = <addr>`)"
+                         (expected `cycles(<label>) <= <n>`, `free(<area>) >= <n>`, \
+                         `workspace(<label>) = <addr>` or `data(<label>) = chip|fast|slow`)"
                     ),
                 )
             })?;
@@ -289,6 +292,40 @@ pub(crate) fn check_budgets(
                             format!(
                                 "`workspace({label})` names no label with instructions \
                                  in this program"
+                            ),
+                        ));
+                    }
+                    continue;
+                }
+                Budget::Data(label, memory) => {
+                    if !data_priced {
+                        return Err(AsmError::new(
+                            line,
+                            format!(
+                                "`data({label})` says which memory a routine's data reaches, \
+                                 for an Amiga's wait states, so it needs the vasm dialect \
+                                 with `--machine amiga500` or `amiga500-any-dma`"
+                            ),
+                        ));
+                    }
+                    if let Some(&earlier) = data.get(&label)
+                        && earlier != memory
+                    {
+                        return Err(AsmError::new(
+                            line,
+                            format!(
+                                "`data({label})` is asserted as both {} and {}",
+                                earlier.name(),
+                                memory.name()
+                            ),
+                        ));
+                    }
+                    data.insert(label.clone(), memory);
+                    if !costs.iter().any(|c| c.name == label) {
+                        return Err(AsmError::new(
+                            line,
+                            format!(
+                                "`data({label})` names no label with instructions in this program"
                             ),
                         ));
                     }
@@ -364,9 +401,9 @@ pub(crate) fn check_budgets(
                     line,
                     format!(
                         "cannot check `cycles({label})`: the routine has no finite worst case \
-                 (an unbounded wait, or an instruction such as the TMS9900's `X` that \
-                 runs another chosen at run time); its minimum of {} cycles cannot \
-                 prove a ceiling",
+                 (an unbounded wait, such as memory with no documented upper bound, or \
+                 an instruction such as the TMS9900's `X` that runs another chosen at \
+                 run time); its minimum of {} cycles cannot prove a ceiling",
                         cost.min
                     ),
                 )
@@ -409,6 +446,49 @@ pub(crate) fn workspace_assertions(sources: &[(&str, &str)]) -> BTreeMap<String,
     found
 }
 
+/// Every well-formed `; asm198x: data(<label>) = chip|fast|slow` in
+/// `sources`, by label. Malformed ones are left for [`check_budgets`] to
+/// report.
+pub(crate) fn data_assertions(sources: &[(&str, &str)]) -> BTreeMap<String, DataMemory> {
+    let mut found = BTreeMap::new();
+    for (_, text) in sources {
+        for raw in text.lines() {
+            let Some(comment) = raw.split_once(';').map(|(_, c)| c.trim()) else {
+                continue;
+            };
+            let Some(directive) = comment.strip_prefix("asm198x:").map(str::trim) else {
+                continue;
+            };
+            if let Some(Budget::Data(label, memory)) = parse_budget(directive) {
+                found.insert(label, memory);
+            }
+        }
+    }
+    found
+}
+
+/// The Amiga memory a routine's data accesses reach, when the assembler
+/// cannot see their addresses: through an address register, or the stack.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum DataMemory {
+    /// Chip RAM.
+    Chip,
+    /// Fast RAM.
+    Fast,
+    /// The `$C00000` "slow" memory, on the chip bus.
+    Slow,
+}
+
+impl DataMemory {
+    fn name(self) -> &'static str {
+        match self {
+            DataMemory::Chip => "chip",
+            DataMemory::Fast => "fast",
+            DataMemory::Slow => "slow",
+        }
+    }
+}
+
 /// One parsed assertion: a cycle ceiling on a routine, or a space floor on a
 /// memory area (#499).
 enum Budget {
@@ -416,6 +496,9 @@ enum Budget {
     Free(String, u64),
     /// The workspace a routine is entered with, for machine-priced cycles.
     Workspace(String, u64),
+    /// The memory a routine's unseen data accesses reach, for machine-priced
+    /// 68000 cycles.
+    Data(String, DataMemory),
 }
 
 /// Parse `cycles(<label>) <= <n>` or `free(<area>) >= <n>`; anything else is
@@ -426,6 +509,7 @@ fn parse_budget(directive: &str) -> Option<Budget> {
         Some(("cycles", rest)) => ("cycles", rest, "<="),
         Some(("free", rest)) => ("free", rest, ">="),
         Some(("workspace", rest)) => ("workspace", rest, "="),
+        Some(("data", rest)) => ("data", rest, "="),
         _ => return None,
     };
     let (name, rest) = rest.split_once(')')?;
@@ -441,6 +525,15 @@ fn parse_budget(directive: &str) -> Option<Budget> {
         return None;
     }
     let n = rest.trim_start().strip_prefix(op)?.trim();
+    if kind == "data" {
+        let memory = match n {
+            "chip" => DataMemory::Chip,
+            "fast" => DataMemory::Fast,
+            "slow" => DataMemory::Slow,
+            _ => return None,
+        };
+        return Some(Budget::Data(name.to_string(), memory));
+    }
     let value = if let Some(hex) = n.strip_prefix('$') {
         u64::from_str_radix(hex, 16).ok()?
     } else if n.is_empty() || !n.chars().all(|c| c.is_ascii_digit()) {
