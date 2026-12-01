@@ -36,12 +36,15 @@ are kept, which changes the cycle-record types.
   `30/744`. A budget over `HALT` is refused, since it has no worst case
   ([#1124](https://github.com/asm198x/asm198x/pull/1124)).
 - **68000 cycle counts on the vasm path**, from section 8 of Motorola's
-  user's manual, with ten misprinted figures corrected from MAME's
-  microcode-generated core. Costs that depend on data keep their range: a
-  branch is 8–10, `MULU` 38 + 2n plus its operand, and `DIVU` from its bus
-  cycles up to 140. `cycles(label) <=` budgets are checked, and the JSON
-  result carries each instruction's figures in `section_debug`; vasm has no
-  listing yet ([#1126](https://github.com/asm198x/asm198x/pull/1126)).
+  user's manual. Ten figures differ from the page: seven misprints settled by
+  MAME's microcode-generated core and the manual's own neighbouring rows, two
+  `MOVEM` read counts settled by the manual's arithmetic, and
+  `BTST Dn,#<data>`, which the manual leaves out, taken from MAME. Costs that
+  depend on data keep their range: a branch is 8–10, `MULU` 38 + 2n plus its
+  operand, and `DIVU` from its bus cycles up to 140. `cycles(label) <=`
+  budgets are checked, and the JSON result carries each instruction's figures
+  in `section_debug`; vasm has no listing yet
+  ([#1126](https://github.com/asm198x/asm198x/pull/1126)).
 - **`--machine amiga500`** adds an Amiga 500's wait states to those figures,
   with Commodore's A590 for fast RAM, and needs `--exe`. It assumes a quiet
   bus (at most four low-resolution bitplanes, blitter and Copper idle) and
