@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.81](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.80...asm198x-v0.0.81) - 2026-12-01
+
+### Added
+
+- *(cycles)* price 68000 code on an Amiga 500 with --machine
+- *(cycles)* count 68000 clock periods and check vasm budgets
+- *(cycles)* [**breaking**] count Z8000 cycles, and keep figures above 255
+- *(cycles)* count CP1610 cycles, and price them on the Intellivision
+- *(cycles)* price TMS9900 accesses where they land
+
+### Fixed
+
+- *(sjasmplus)* report the value retained after truncation
+- *(sjasmplus)* assemble DEFL and equals assignments
+- *(sjasmplus)* word empty-string warnings exactly as SjASMPlus does
+- *(acme)* assemble MEGA65 instructions selected by !cpu m65
+
 ## [0.0.80](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.79...asm198x-v0.0.80) - 2026-11-30
 
 TMS9900 code gets cycle counts, including a TI-99/4A's memory wait states
