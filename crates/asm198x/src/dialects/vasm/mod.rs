@@ -191,12 +191,13 @@ pub(crate) fn assemble(source: &str) -> Result<Vec<u8>, AsmError> {
 /// if the source uses more than one non-empty section.
 pub(crate) fn assemble_warned(source: &str) -> Result<(Vec<u8>, Vec<Warning>), AsmError> {
     let mut warnings = Vec::new();
-    let (sections, _) = assemble_core(
+    let (sections, capture) = assemble_core(
         &parse_program(source, macros::Expand::Yes)?,
         true,
         Output::Flat,
         &mut warnings,
     )?;
+    check_budgets(source, &capture)?;
     let bytes = flatten_sections(&sections)?;
     Ok((bytes, warnings))
 }
@@ -220,6 +221,7 @@ pub(crate) fn assemble_warned_multi(
     // fact about what they are.
     let named = requested_output(&program);
     let (sections, mut capture) = assemble_core(&program, true, Output::Flat, &mut warnings)?;
+    check_budgets_multi(map, &capture)?;
     let bytes = flatten_sections(&sections)?;
     rebase_flat_capture(&sections, &mut capture);
     Ok((bytes, warnings, capture, named))
@@ -242,6 +244,7 @@ pub(crate) fn assemble_exe_multi(
         Output::Hunks,
         &mut warnings,
     )?;
+    check_budgets_multi(map, &capture)?;
     Ok((serialize_hunkexe(&sections), warnings, capture))
 }
 
@@ -260,6 +263,50 @@ fn rebase_flat_capture(sections: &[SecOut], capture: &mut DebugCaptureMulti) {
     }
 }
 
+/// Motorola's clock periods for one emitted instruction, from
+/// `isa198x::m68k::timing`, at its section-relative `offset`. `None` when the
+/// manual does not price it, which leaves the program's coverage partial.
+///
+/// The figures assume no wait states: a machine's own memory timing is not
+/// priced on this path yet.
+fn cycle_record(
+    bytes: &[u8],
+    file: FileId,
+    line: usize,
+    offset: i64,
+) -> Option<crate::engine::CycleRec> {
+    let (min, max) = isa_disasm::m68k_timing(bytes)?.bounds(0);
+    Some(crate::engine::CycleRec {
+        line: line as u32,
+        offset: offset as u64,
+        base: min,
+        page_cross: 0,
+        branch_taken: 0,
+        bounds: Some(crate::engine::CycleBounds {
+            min,
+            max: Some(max),
+        }),
+        file,
+    })
+}
+
+/// Checks the `asm198x:` budgets in one source against its routines.
+fn check_budgets(source: &str, capture: &DebugCaptureMulti) -> Result<(), AsmError> {
+    crate::check_linked_budgets(&[("input", source)], Some(capture), &[])
+}
+
+/// Checks the `asm198x:` budgets in every file of `map` against the routines
+/// they assembled, naming the file a failure is in.
+fn check_budgets_multi(map: &SourceMap, capture: &DebugCaptureMulti) -> Result<(), AsmError> {
+    let sources: Vec<(&str, &str)> = (0..)
+        .map_while(|i| {
+            let id = FileId(i);
+            Some((map.path(id)?, map.contents(id)?))
+        })
+        .collect();
+    crate::check_linked_budgets(&sources, Some(capture), &[])
+}
+
 /// Assemble with the optimizer either on (matches `vasm -Fbin`) or off
 /// (matches `vasm -Fbin -no-opt`), to a flat binary.
 ///
@@ -268,12 +315,13 @@ fn rebase_flat_capture(sections: &[SecOut], capture: &mut DebugCaptureMulti) {
 /// section carries bytes (a flat binary can hold only one).
 pub(crate) fn assemble_with(source: &str, optimize: bool) -> Result<Vec<u8>, AsmError> {
     let mut warnings = Vec::new();
-    let (sections, _) = assemble_core(
+    let (sections, capture) = assemble_core(
         &parse_program(source, macros::Expand::Yes)?,
         optimize,
         Output::Flat,
         &mut warnings,
     )?;
+    check_budgets(source, &capture)?;
     flatten_sections(&sections)
 }
 
@@ -318,12 +366,13 @@ pub(crate) fn assemble_exe(source: &str) -> Result<Vec<u8>, AsmError> {
     // The hunk-exe path discards warnings for now (the CLI surfaces them on the
     // flat path via `assemble_warned`); the bytes are unaffected either way.
     let mut warnings = Vec::new();
-    let (sections, _) = assemble_core(
+    let (sections, capture) = assemble_core(
         &parse_program(source, macros::Expand::Yes)?,
         true,
         Output::Hunks,
         &mut warnings,
     )?;
+    check_budgets(source, &capture)?;
     Ok(serialize_hunkexe(&sections))
 }
 
@@ -342,6 +391,7 @@ pub(crate) fn assemble_warned_with_debug(
         Output::Flat,
         &mut warnings,
     )?;
+    check_budgets(source, &capture)?;
     let bytes = flatten_sections(&sections)?;
     rebase_flat_capture(&sections, &mut capture);
     // The single-source API keeps its exact pre-multi-file record shape:
@@ -363,6 +413,7 @@ pub(crate) fn assemble_exe_with_debug(source: &str) -> Result<(Vec<u8>, DebugCap
         Output::Hunks,
         &mut warnings,
     )?;
+    check_budgets(source, &capture)?;
     Ok((serialize_hunkexe(&sections), capture.into_single()))
 }
 
@@ -548,6 +599,8 @@ fn assemble_core(
         })
         .collect();
     let mut dbg_lines: Vec<(FileId, u32, debug198x::SectionId, u64, u64)> = Vec::new();
+    let mut cycles = Vec::new();
+    let mut cycle_coverage = crate::engine::CycleCoverage::Full;
     for (i, s) in stmts.iter().enumerate() {
         // Pass-2 errors and warnings are stamped with the statement's file
         // (U6), so a failure inside an included file names that file.
@@ -668,6 +721,10 @@ fn assemble_core(
                     let at = buf.bytes.len() as i64;
                     let (bytes, relocs) =
                         encode(c, &syms, sec, at, s.line, warnings).map_err(stamp)?;
+                    match cycle_record(&bytes, s.file, s.line, at) {
+                        Some(record) => cycles.push((sec as debug198x::SectionId, record)),
+                        None => cycle_coverage = crate::engine::CycleCoverage::Partial,
+                    }
                     buf.bytes.extend_from_slice(&bytes);
                     buf.relocs.extend(relocs);
                 }
@@ -737,9 +794,9 @@ fn assemble_core(
     Ok((
         out,
         DebugCaptureMulti {
-            cycle_coverage: crate::engine::CycleCoverage::None,
+            cycle_coverage,
             file_offsets: BTreeMap::new(),
-            cycles: Vec::new(),
+            cycles,
             sections: dbg_sections,
             symbols: dbg_symbols,
             lines: dbg_lines,

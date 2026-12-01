@@ -535,7 +535,10 @@ pub fn assemble_vasm_exe_debug(
 /// `incbin`'s offset/length window matches vasm exactly (zero or negative
 /// length means the rest of the file; an over-long length silently
 /// truncates). Warnings ride the result; on success,
-/// [`AssemblyResult::files`] holds the `FileId`→path table. The single-source
+/// [`AssemblyResult::files`] holds the `FileId`→path table, and
+/// [`AssemblyResult::section_debug`] each section's symbols, lines and the
+/// clock periods of every instruction, from Motorola's tables. Every
+/// `cycles(<label>) <=` budget is checked against them. The single-source
 /// [`assemble_vasm_warned`] is unchanged and rejects both directives.
 ///
 /// # Errors
@@ -549,9 +552,10 @@ pub fn assemble_vasm_warned_files(
 ) -> Result<AssemblyResult, MultiFileError> {
     let mut map = new_source_map(input_path, source);
     match dialects::vasm::assemble_warned_multi(&mut map, loader) {
-        Ok((bytes, warnings, _, named)) => {
+        Ok((bytes, warnings, capture, named)) => {
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = map.file_table();
+            result.section_debug = capture.section_debug();
             result.requested_output = named.map(|path| crate::engine::RequestedOutput {
                 path,
                 format: crate::engine::OutputFormat::Plain,
@@ -581,9 +585,10 @@ pub fn assemble_vasm_exe_files(
 ) -> Result<AssemblyResult, MultiFileError> {
     let mut map = new_source_map(input_path, source);
     match dialects::vasm::assemble_exe_multi(&mut map, loader) {
-        Ok((bytes, warnings, _)) => {
+        Ok((bytes, warnings, capture)) => {
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = map.file_table();
+            result.section_debug = capture.section_debug();
             Ok(result)
         }
         Err(error) => Err(MultiFileError {
@@ -613,9 +618,11 @@ pub fn assemble_vasm_warned_files_debug(
     match dialects::vasm::assemble_warned_multi(&mut map, loader) {
         Ok((bytes, warnings, capture, named)) => {
             let files = map.file_table();
+            let section_debug = capture.section_debug();
             let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = files;
+            result.section_debug = section_debug;
             result.requested_output = named.map(|path| crate::engine::RequestedOutput {
                 path,
                 format: crate::engine::OutputFormat::Plain,
@@ -645,9 +652,11 @@ pub fn assemble_vasm_exe_files_debug(
     match dialects::vasm::assemble_exe_multi(&mut map, loader) {
         Ok((bytes, warnings, capture)) => {
             let files = map.file_table();
+            let section_debug = capture.section_debug();
             let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = files;
+            result.section_debug = section_debug;
             Ok((result, info))
         }
         Err(error) => Err(MultiFileError {

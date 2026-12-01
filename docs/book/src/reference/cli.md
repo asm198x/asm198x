@@ -419,8 +419,15 @@ The ca65 JSON result carries `section_debug`: each entry composes a Debug198x
 `section`, an optional `file_offset`, and the existing `debug` record with
 section-relative offsets. The JSON listing carries a `sections` table and
 section-qualified lines and labels; an unavailable CPU address is `null`.
-Flat results and listings retain their existing shape. The native vasm path still rejects cycle budgets
-because its instruction timing data is not available.
+Flat results and listings retain their existing shape.
+
+The native vasm path checks cycle budgets with the 68000's figures from
+section 8 of Motorola's user's manual. They are clock periods with no wait
+states. A machine whose memory adds wait states, such as the Amiga's chip
+RAM, takes longer. Where the manual gives only a maximum (`DIVU`, `DIVS`, and
+`BCHG`, `BCLR` or `BSET` on a data register), the minimum is the
+instruction's bus cycles at four clock periods each. The JSON result carries
+each instruction's figures in `section_debug`; vasm has no listing yet.
 
 The sidecar format is specified in
 [`debug198x.md`](https://github.com/asm198x/docs/blob/main/debug198x.md) and is frozen
