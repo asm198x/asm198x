@@ -365,6 +365,10 @@ pub(crate) struct Sjasmplus {
 }
 
 impl Dialect for Sjasmplus {
+    fn fixed_rebinds_assignment(&self) -> bool {
+        true
+    }
+
     /// SjASMPlus's raw output is an emission log, not an address-placed
     /// image. `ORG` changes the address claimed by following bytes but never
     /// seeks within (or pads) that stream; a backward `ORG` is therefore
@@ -755,6 +759,15 @@ impl Z80Syntax for SjasmplusSyntax {
 
     fn is_define_word(&self, word: &str) -> bool {
         z80::is_define_word(undot(word))
+    }
+
+    fn assignment_rhs<'a>(&self, source: &'a str) -> Option<&'a str> {
+        let source = source.trim_start();
+        if let Some(rhs) = source.strip_prefix('=') {
+            return Some(rhs.trim_start());
+        }
+        let (word, rhs) = source.split_at(source.find(char::is_whitespace).unwrap_or(source.len()));
+        matches!(undot(word), "defl" | "DEFL").then(|| rhs.trim_start())
     }
 
     fn is_equ_word(&self, word: &str) -> bool {

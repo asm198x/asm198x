@@ -360,6 +360,11 @@ pub(crate) trait Dialect {
         false
     }
 
+    /// Whether an address label or equate can take over a variable name.
+    fn fixed_rebinds_assignment(&self) -> bool {
+        false
+    }
+
     /// Whether a deferred equate named `label` that never gets a value is
     /// left without one rather than refused, so that only a use of it is
     /// refused. Only asked when [`defers_equates`](Self::defers_equates).

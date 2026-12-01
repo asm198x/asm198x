@@ -97,6 +97,14 @@ impl ScopeEnv {
     /// m4/m15 — it does not become the current global either), and anything
     /// else takes the open scopes' prefix.
     pub(crate) fn define(&mut self, name: String, locals: bool, scoped: bool) -> String {
+        if locals && !name.starts_with('.') && !(scoped && name.starts_with('@')) {
+            self.anchor = Some(name.clone());
+        }
+        self.definition_name(name, locals, scoped)
+    }
+
+    /// Qualify a definition without changing the active local-label anchor.
+    pub(crate) fn definition_name(&self, name: String, locals: bool, scoped: bool) -> String {
         if scoped && let Some(bare) = name.strip_prefix('@') {
             return bare.to_string();
         }
@@ -106,9 +114,6 @@ impl ScopeEnv {
                 None => name,
             }
         } else {
-            if locals {
-                self.anchor = Some(name.clone());
-            }
             name
         };
         format!("{}{qualified}", self.prefix())

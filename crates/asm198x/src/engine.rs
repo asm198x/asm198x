@@ -911,6 +911,9 @@ fn assemble_once(
     // The names a redefinable binding owns, so a second one is allowed and a
     // label or `equ` over the top of one is not.
     let mut redefinable: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    // Some dialects let a fixed binding take over a variable. Reapply
+    // that fixed value at its source position during emission.
+    let mut fixed_rebindings = BTreeMap::new();
     let mut pc: i64 = 0;
     let mut nex_end = None;
     // ACME's `!pseudopc`: what to add to the real counter to get the address
@@ -959,9 +962,12 @@ fn assemble_once(
                     range.end()
                 )));
             }
-            if symbols.insert(label.clone(), v).is_some() || redefinable.contains(label) {
+            if dialect.fixed_rebinds_assignment() && redefinable.remove(label) {
+                fixed_rebindings.insert(index, v);
+            } else if symbols.contains_key(label) {
                 return Err(s.err(format!("duplicate label `{label}`")));
             }
+            symbols.insert(label.clone(), v);
             continue;
         }
         // A redefinable binding (`set`). It may bind the same name again, so
@@ -1002,9 +1008,12 @@ fn assemble_once(
             }
             // Inside a `!pseudopc` block a label reads as the address the
             // code will run at, not the one it is being assembled at.
-            if symbols.insert(label.clone(), pc + pseudo).is_some() || redefinable.contains(label) {
+            if dialect.fixed_rebinds_assignment() && redefinable.remove(label) {
+                fixed_rebindings.insert(index, pc + pseudo);
+            } else if symbols.contains_key(label) {
                 return Err(s.err(format!("duplicate label `{label}`")));
             }
+            symbols.insert(label.clone(), pc + pseudo);
         }
         if let Some(Operation::DirectPage {
             direct,
@@ -1271,6 +1280,11 @@ fn assemble_once(
     let mut image_saves: Vec<(String, i64, Vec<Option<u8>>)> = Vec::new();
     for (index, s) in statements.iter().enumerate() {
         progress.failing = Some(index);
+        if let Some(value) = fixed_rebindings.get(&index)
+            && let Some(label) = &s.label
+        {
+            symbols.insert(label.clone(), *value);
+        }
         let (set, ext) = match s.instruction_set {
             Some(set) => (set, s.extension_set),
             None => (default_set, default_ext),

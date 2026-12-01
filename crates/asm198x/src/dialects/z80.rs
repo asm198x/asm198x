@@ -143,6 +143,12 @@ pub(crate) trait Z80Syntax {
         word.eq_ignore_ascii_case("equ")
     }
 
+    /// Split a redefinable assignment operation from its expression.
+    fn assignment_rhs<'a>(&self, source: &'a str) -> Option<&'a str> {
+        let _ = source;
+        None
+    }
+
     /// Whether this word is the directive that ends the whole assembly.
     fn is_end_word(&self, word: &str) -> bool {
         word.eq_ignore_ascii_case("end")
@@ -1368,7 +1374,9 @@ impl<S: Z80Syntax> KwCx<'_, S> {
                     // A plain line: verbatim op source. Only `equ` keeps an
                     // item, so the formatter renders `name: equ …` inline as
                     // the eager parse did; lowering re-parses from source.
-                    let item = if label.is_some() && self.syntax.is_equ_word(word) {
+                    let item = if label.is_some() && self.syntax.assignment_rhs(rest).is_some() {
+                        Some(crate::ast::Item::SourceAssignment)
+                    } else if label.is_some() && self.syntax.is_equ_word(word) {
                         parse_value(self.syntax, args, line)
                             .ok()
                             .map(|e| crate::ast::item_from_operation(Operation::Equ(e)))
@@ -1569,6 +1577,7 @@ struct SjasmEval<'a, S: Z80Syntax> {
     syntax_abfw: bool,
     /// `equ` constants as lowered, keyed by qualified name (the walker's rule).
     consts: BTreeMap<String, i64>,
+    assignments: std::collections::BTreeSet<String>,
     /// `DEFINE` bindings: name → verbatim replacement text (may be empty for
     /// the bare flag form). Case-sensitive (probe p22).
     defines: BTreeMap<String, String>,
@@ -1642,6 +1651,7 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
             cspect: false,
             syntax_abfw: false,
             consts: BTreeMap::new(),
+            assignments: std::collections::BTreeSet::new(),
             defines: BTreeMap::new(),
             scopes: crate::scopes::ScopeEnv::new(),
             building: None,
@@ -1723,6 +1733,15 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
     /// rule applies — a leading-`.` local qualifies under the current global,
     /// a plain name opens a new scope.
     fn resolve_label(&mut self, name: &str, line: usize) -> Result<String, AsmError> {
+        self.resolve_definition(name, line, false)
+    }
+
+    fn resolve_definition(
+        &mut self,
+        name: &str,
+        line: usize,
+        assignment: bool,
+    ) -> Result<String, AsmError> {
         if self.syntax.temporary_labels()
             && let Some(number) = numeric_label(name)
         {
@@ -1741,11 +1760,13 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
         } else {
             name.to_string()
         };
-        Ok(self.scopes.define(
-            name,
-            self.syntax.scopes_locals(),
-            self.syntax.scopes_modules(),
-        ))
+        let locals = self.syntax.scopes_locals();
+        let modules = self.syntax.scopes_modules();
+        Ok(if assignment {
+            self.scopes.definition_name(name, locals, modules)
+        } else {
+            self.scopes.define(name, locals, modules)
+        })
     }
 
     /// Move the counter over `op`, or give up on knowing where it is. The
@@ -2150,13 +2171,14 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
             src.trim()
         };
         let (rest_word, rest_args) = split_first_word(rest);
+        let assignment_rhs = self.syntax.assignment_rhs(rest);
         let temporary_label = node
             .label
             .as_ref()
             .filter(|_| self.syntax.temporary_labels())
             .and_then(|sym| numeric_label(&sym.name));
         if let Some(number) = temporary_label
-            && self.syntax.is_equ_word(rest_word)
+            && (self.syntax.is_equ_word(rest_word) || assignment_rhs.is_some())
         {
             return Err(AsmError::new(
                 line,
@@ -2234,6 +2256,11 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
                     result => result,
                 }
             })?
+        } else if let Some(rhs) = assignment_rhs {
+            if node.label.is_none() {
+                return Err(AsmError::new(line, "assignment needs a label"));
+            }
+            Some(Operation::Set(parse_value(self.syntax, rhs, line)?))
         } else if rest.is_empty() {
             None
         } else if self.syntax.is_reserve(word) {
@@ -2267,7 +2294,9 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
         let label = match (&resolved_temporary_label, &node.label) {
             (Some(name), _) => Some(name.clone()),
             (None, Some(_)) if is_display => display_label,
-            (None, Some(sym)) => Some(self.resolve_label(&sym.name, line)?),
+            (None, Some(sym)) => {
+                Some(self.resolve_definition(&sym.name, line, assignment_rhs.is_some())?)
+            }
             (None, None) => None,
         };
         // Locals under the current global, then module qualification wrapping
@@ -2277,11 +2306,12 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
             self.scopes
                 .qualify_op(o, self.syntax.scopes_locals(), self.syntax.scopes_modules())
         });
-        // SjASMPlus evaluates EQU on each of its three passes, at the
+        // SjASMPlus evaluates assignments and EQU on each pass, at the
         // definition's PC. Leaving the expression to the shared engine would
         // require every dependency during its first address pass (#742).
         if self.forward.is_some()
-            && let Some(Operation::Equ(expr)) = op.take_if(|op| matches!(op, Operation::Equ(_)))
+            && let Some(binding) =
+                op.take_if(|op| matches!(op, Operation::Equ(_) | Operation::Set(_)))
         {
             let mut known: std::collections::BTreeSet<String> =
                 self.consts.keys().cloned().collect();
@@ -2296,7 +2326,7 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
             {
                 forward.used.set(true);
             }
-            let Operation::Equ(expr) = crate::ast::map_syms(Operation::Equ(expr), &mut |name| {
+            let binding = crate::ast::map_syms(binding, &mut |name| {
                 Expr::Sym(
                     repair
                         .get(name.as_str())
@@ -2304,37 +2334,69 @@ impl<'a, S: Z80Syntax> SjasmEval<'a, S> {
                         .unwrap_or(&name)
                         .to_string(),
                 )
-            }) else {
-                unreachable!("qualified EQU")
-            };
-            let value = match self.fold_count(&expr, line) {
-                // A provisional forward zero can make arithmetic fail on an
-                // early pass. The last pass must evaluate it successfully.
-                Err(_)
-                    if self
-                        .forward
-                        .as_ref()
-                        .is_some_and(|f| !f.last && f.used.get()) =>
-                {
-                    0
+            });
+            if let Operation::Set(expr) = binding {
+                let missing = std::cell::Cell::new(false);
+                let result = expr.eval_with(
+                    &|name| {
+                        let value = self
+                            .consts
+                            .get(name)
+                            .or_else(|| self.forward.as_ref().and_then(|f| f.seed.get(name)));
+                        missing.set(missing.get() || value.is_none());
+                        value.copied()
+                    },
+                    self.pc,
+                    line,
+                );
+                if missing.get() {
+                    return Err(AsmError::new(line, "Forward reference"));
                 }
-                result => result?,
-            };
-            op = Some(Operation::Equ(Expr::Num(value)));
+                op = Some(Operation::Set(Expr::Num(result?)));
+            } else if let Operation::Equ(expr) = binding {
+                let value = match self.fold_count(&expr, line) {
+                    // A provisional forward zero can make arithmetic fail on an
+                    // early pass. The last pass must evaluate it successfully.
+                    Err(_)
+                        if self
+                            .forward
+                            .as_ref()
+                            .is_some_and(|f| !f.last && f.used.get()) =>
+                    {
+                        0
+                    }
+                    result => result?,
+                };
+                op = Some(Operation::Equ(Expr::Num(value)));
+            }
         }
-        // `equ` binds its (qualified) label to a parse-time constant.
-        if let (Some(q), Some(Operation::Equ(e))) = (&label, &op)
-            && let Some(v) = eval_const(e, &self.consts)
-        {
-            self.consts.insert(q.clone(), v);
-        }
-        // A plain label names the address the counter is standing on, so a
-        // condition below it folds against a value rather than reaching
-        // forward. Bound before the counter moves, as the label is.
-        if let (Some(q), Some(at)) = (&label, self.pc)
-            && !matches!(op, Some(Operation::Equ(_)))
-        {
-            self.consts.insert(q.clone(), at);
+        if let Some(name) = &label {
+            if let Some(Operation::Set(expr)) = &op {
+                if let Some(value) = eval_const(expr, &self.consts) {
+                    self.consts.insert(name.clone(), value);
+                    self.assignments.insert(name.clone());
+                }
+            } else {
+                let value = match &op {
+                    Some(Operation::Equ(expr)) => eval_const(expr, &self.consts),
+                    _ => self.pc,
+                };
+                if let Some(value) = value {
+                    let before = self.consts.insert(name.clone(), value);
+                    if self.assignments.remove(name)
+                        && let Some(before) = before.filter(|before| *before != value)
+                        && let Some(forward) = &self.forward
+                    {
+                        forward.used.set(true);
+                        if forward.last {
+                            self.directive_warnings.push(Warning::new(
+                                line,
+                                format!("label `{name}` has a different value in pass 3: previous value {before} not equal {value}"),
+                            ).in_file(file));
+                        }
+                    }
+                }
+            }
         }
         self.advance(op.as_ref(), line);
         if label.is_none() && op.is_none() {
@@ -3233,7 +3295,7 @@ fn pass_symbols(
             Some(statement_set) => (statement_set, s.extension_set),
             None => (set, ext),
         };
-        if let (Some(name), Some(Operation::Equ(e))) = (&s.label, &s.op) {
+        if let (Some(name), Some(Operation::Equ(e) | Operation::Set(e))) = (&s.label, &s.op) {
             if let Some(v) = eval_const(e, &symbols) {
                 symbols.insert(name.clone(), v);
                 at(name, s.line, s.file);
@@ -3388,6 +3450,7 @@ fn run_passes<'a, S: Z80Syntax>(
                 for (name, now) in &symbols {
                     if let Some(before) = previous.get(name)
                         && before != now
+                        && !eval.assignments.contains(name)
                     {
                         let (line, file) = defined_at.get(name).copied().unwrap_or((0, FileId(0)));
                         warnings.push(
@@ -3906,7 +3969,15 @@ fn split_label<'a, S: Z80Syntax>(
     if col > 1 {
         return Ok((None, trimmed));
     }
-    if let Some(colon) = trimmed.find(':') {
+    let assignment_equals = trimmed.find('=').filter(|&equals| {
+        !code.starts_with([' ', '\t'])
+            && !trimmed[..equals].contains(char::is_whitespace)
+            && syntax.assignment_rhs(&trimmed[equals..]).is_some()
+    });
+    if let Some(colon) = trimmed
+        .find(':')
+        .filter(|colon| assignment_equals.is_none_or(|equals| *colon < equals))
+    {
         let before = &trimmed[..colon];
         if !before.contains(char::is_whitespace) {
             if !is_label_ident(syntax, before.trim())
@@ -3923,7 +3994,10 @@ fn split_label<'a, S: Z80Syntax>(
     if code.starts_with([' ', '\t']) {
         return Ok((None, trimmed));
     }
-    let (word, remainder) = split_first_word(trimmed);
+    let (word, remainder) = match assignment_equals {
+        Some(equals) => trimmed.split_at(equals),
+        None => split_first_word(trimmed),
+    };
     if !syntax.column_zero_is_a_label()
         && (has_mnemonic(set, ext, &word.to_ascii_uppercase()) || syntax.is_directive(word))
     {
