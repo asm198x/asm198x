@@ -447,7 +447,14 @@ impl Dialect for Sjasmplus {
     }
     /// sjasmplus truncates an over-range byte to its low 8 bits and warns.
     fn oversized_byte_policy(&self) -> Oversize {
-        Oversize::TruncateWarn
+        Oversize::TruncateWarn(|value, width| {
+            // SjASMPlus prints the source expression as a 32-bit pattern.
+            let original = value as u32;
+            let bits = u32::from(width) * 8;
+            let retained = u64::from(original) & ((1u64 << bits) - 1);
+            let digits = usize::from(width) * 2;
+            format!("value 0x{original:X} is truncated to {bits}bit value: 0x{retained:0digits$X}")
+        })
     }
 }
 
@@ -4355,6 +4362,34 @@ mod tests {
         assert!(a.warnings[0].message.contains("truncated"));
         // In range: no warning.
         assert!(asm("        ld a,$12\n").expect("ok").warnings.is_empty());
+    }
+
+    #[test]
+    fn truncation_warning_names_the_original_and_retained_values() {
+        let source = " db ('AB'+1),$100\n dw 'ABC','éé'\n d24 'ABCD'\n ld a,$1234\n";
+        let assembled = asm(source).expect("truncation is advisory");
+        assert_eq!(
+            assembled.bytes,
+            [
+                0x43, 0, 0x43, 0x42, 0xA9, 0xC3, 0x44, 0x43, 0x42, 0x3E, 0x34
+            ]
+        );
+        let warnings: Vec<_> = assembled
+            .warnings
+            .iter()
+            .map(|warning| warning.message.as_str())
+            .collect();
+        assert_eq!(
+            warnings,
+            [
+                "value 0x4143 is truncated to 8bit value: 0x43",
+                "value 0x100 is truncated to 8bit value: 0x00",
+                "value 0x414243 is truncated to 16bit value: 0x4243",
+                "value 0xC3A9C3A9 is truncated to 16bit value: 0xC3A9",
+                "value 0x41424344 is truncated to 24bit value: 0x424344",
+                "value 0x1234 is truncated to 8bit value: 0x34",
+            ]
+        );
     }
 
     #[test]

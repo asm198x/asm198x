@@ -92,7 +92,11 @@ impl Dialect for Rgbasm {
     /// [-Wtruncation]` and assemble to `00` / `3e 2c`. It warns for operands
     /// and data alike (probed 2026-08-25).
     fn oversized_byte_policy(&self) -> crate::dialect::Oversize {
-        crate::dialect::Oversize::TruncateWarn
+        crate::dialect::Oversize::TruncateWarn(|value, width| match width {
+            1 => format!("value {value} truncated to a byte"),
+            2 => format!("value {value} truncated to a word"),
+            _ => format!("value {value} truncated to {width} byte(s)"),
+        })
     }
 
     /// A Game Boy ROM starts at file offset 0, whatever the program's lowest
