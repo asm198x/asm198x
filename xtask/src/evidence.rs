@@ -160,7 +160,7 @@ fn mutants(repo: &Path) -> Mutants {
         .collect();
     let issues: std::collections::BTreeSet<&str> = entries
         .iter()
-        .filter_map(|l| l.split('\t').nth(1))
+        .filter_map(|l| l.split('\t').nth(2))
         .collect();
     Mutants {
         verdicts,

@@ -3433,11 +3433,173 @@ fn every_present_reference_tool_can_be_identified() {
 // Mutants: does asm198x refuse what the reference refuses?
 // ---------------------------------------------------------------------------
 
+/// One reference tool's part in the mutant suite: whose verdicts seed it, how
+/// the tool is run, and what to cut from its output.
+struct MutantTool {
+    /// The tool, as the corpus names its arbiter.
+    tool: &'static str,
+    /// The dialect its verdicts are recorded under.
+    dialect: &'static str,
+    /// The CPUs it arbitrates, as their corpus names them.
+    cpus: &'static [&'static str],
+    /// The suites whose accepted verdicts seed it. A probe seeds only when it
+    /// selects its CPU with `.setcpu`: those are ca65's one-instruction opcode
+    /// probes, while its other probes exercise directives, not instructions.
+    seeds: &'static [Suite],
+    /// The source file's extension.
+    ext: &'static str,
+    /// The commands that assemble `src` into `out` for a CPU.
+    run: fn(&Path, &Path, &str) -> Vec<Command>,
+    /// Leading output bytes that are not code (ACME's load address).
+    strip: usize,
+}
+
 /// The CPUs asl arbitrates, as their corpus names them.
 const ASL_CPUS: &[&str] = &[
     "8080", "6800", "1802", "8048", "SC/MP", "F8", "2650", "TMS7000", "PDP-11", "TMS9900",
     "CP1610", "Z8000", "Z8001",
 ];
+
+const ASL: MutantTool = MutantTool {
+    tool: "asl",
+    dialect: "asl",
+    cpus: ASL_CPUS,
+    seeds: &[Suite::Form],
+    ext: "asm",
+    run: |src, out, _| {
+        let obj = src.with_extension("p");
+        let mut a = Command::new("asl");
+        a.arg("-q").arg(src).arg("-o").arg(&obj);
+        let mut b = Command::new("p2bin");
+        b.arg(&obj).arg(out);
+        vec![a, b]
+    },
+    strip: 0,
+};
+
+const ACME: MutantTool = MutantTool {
+    tool: "acme",
+    dialect: "acme",
+    cpus: &["6502"],
+    seeds: &[Suite::Form],
+    ext: "a",
+    run: |src, out, _| {
+        let mut c = Command::new("acme");
+        c.args(["-f", "cbm", "-o"]).arg(out).arg(src);
+        vec![c]
+    },
+    // `cbm` output starts with the two-byte load address.
+    strip: 2,
+};
+
+const CA65: MutantTool = MutantTool {
+    tool: "ca65",
+    dialect: "ca65",
+    cpus: &[
+        "6502", "65816", "huc6280", "4510", "45GS02", "6502DTV", "6502X", "65C02", "65CE02",
+        "65SC02", "M740", "SWEET16", "W65C02",
+    ],
+    seeds: &[Suite::Form, Suite::Probe],
+    ext: "s",
+    run: |src, out, cpu| {
+        let cfg = src.with_extension("cfg");
+        fs::write(&cfg, support::verdicts::CA65_FLAT_CFG).expect("config");
+        let obj = src.with_extension("o");
+        let mut a = Command::new("ca65");
+        // A form's source does not name its CPU; a probe's does, with `.setcpu`.
+        if matches!(cpu, "65816" | "huc6280") {
+            a.args(["--cpu", cpu]);
+        }
+        a.arg(src).arg("-o").arg(&obj);
+        let mut l = Command::new("ld65");
+        l.arg("-C").arg(&cfg).arg(&obj).arg("-o").arg(out);
+        vec![a, l]
+    },
+    strip: 0,
+};
+
+const LWASM: MutantTool = MutantTool {
+    tool: "lwasm",
+    dialect: "lwasm",
+    cpus: &["6809"],
+    seeds: &[Suite::Form],
+    ext: "asm",
+    run: |src, out, _| {
+        let mut c = Command::new("lwasm");
+        c.args(["--6809", "--raw", "-o"]).arg(out).arg(src);
+        vec![c]
+    },
+    strip: 0,
+};
+
+const PASMONEXT: MutantTool = MutantTool {
+    tool: "pasmo",
+    dialect: "pasmonext",
+    cpus: &["Z80", "Z80N"],
+    seeds: &[Suite::Form],
+    ext: "z80",
+    run: |src, out, _| {
+        let mut c = Command::new("pasmo");
+        c.arg(src).arg(out);
+        vec![c]
+    },
+    strip: 0,
+};
+
+const SJASMPLUS: MutantTool = MutantTool {
+    tool: "sjasmplus",
+    dialect: "sjasmplus",
+    cpus: &["Z80", "Z80N"],
+    seeds: &[Suite::Form],
+    ext: "asm",
+    run: |src, out, cpu| {
+        let mut c = Command::new("sjasmplus");
+        // `--msg=err`: errors only. The default adds pass summaries and a
+        // timing line, which would change a recorded refusal on every run.
+        c.args(["--nologo", "--msg=err"]);
+        if cpu == "Z80N" {
+            c.arg("--zxnext");
+        }
+        c.arg(format!("--raw={}", out.display())).arg(src);
+        vec![c]
+    },
+    strip: 0,
+};
+
+const RGBASM: MutantTool = MutantTool {
+    tool: "rgbasm",
+    dialect: "rgbasm",
+    cpus: &["sm83"],
+    seeds: &[Suite::Form],
+    ext: "asm",
+    run: |src, out, _| {
+        let obj = src.with_extension("o");
+        let mut a = Command::new("rgbasm");
+        a.arg("-o").arg(&obj).arg(src);
+        // `-x`: no padding to a ROM bank, so the output is the code alone.
+        let mut l = Command::new("rgblink");
+        l.arg("-x").arg("-o").arg(out).arg(&obj);
+        vec![a, l]
+    },
+    strip: 0,
+};
+
+const VASM: MutantTool = MutantTool {
+    tool: "vasmm68k_mot",
+    dialect: "vasm",
+    cpus: &["68000"],
+    seeds: &[Suite::Form],
+    ext: "s",
+    run: |src, out, _| {
+        let mut c = Command::new("vasmm68k_mot");
+        // `-no-opt`, as every vasm form is recorded: no rewriting.
+        c.args(["-Fbin", "-no-opt", "-quiet", "-o"])
+            .arg(out)
+            .arg(src);
+        vec![c]
+    },
+    strip: 0,
+};
 
 /// How many mutants each CPU records.
 const MUTANTS_PER_CPU: usize = 300;
@@ -3450,13 +3612,15 @@ const BOUNDARY: [&str; 8] = ["0", "-1", "255", "256", "-129", "32768", "-32769",
 /// both sides of the byte-register split, and one past the last.
 const REGISTER: [&str; 6] = ["0", "1", "7", "8", "15", "16"];
 
-/// The setup lines of a form's source, which are left alone.
+/// The setup lines of a seed's source, which are left alone: origins, CPU
+/// selection, and the data words a form listing ends with.
 fn is_setup(line: &str) -> bool {
     let word = line.split_whitespace().next().unwrap_or_default();
-    matches!(
-        word.to_ascii_lowercase().as_str(),
-        "cpu" | "org" | "end" | "supmode" | "word" | "byte"
-    )
+    word.starts_with(['.', '!', '*'])
+        || matches!(
+            word.to_ascii_lowercase().as_str(),
+            "cpu" | "org" | "end" | "supmode" | "word" | "byte" | "section"
+        )
 }
 
 /// Where each number token in `ops` starts and ends: decimal, `h`-suffix hex
@@ -3581,26 +3745,33 @@ fn sample_key(cpu: &str, source: &str) -> u64 {
     u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"))
 }
 
-/// Each CPU's mutants: every asl `form` verdict's instruction line, mutated,
-/// deduplicated by the mutated line, and sampled by [`sample_key`].
-fn asl_mutants(cpu: &str) -> Vec<(String, String)> {
+/// One CPU's mutants for a tool: every seed verdict's first instruction line,
+/// mutated, deduplicated by the mutated line, and sampled by [`sample_key`].
+/// The line keeps its own indentation.
+fn mutants_from(spec: &MutantTool, cpu: &str) -> Vec<(String, String)> {
     let path = support::verdicts::corpus_path(cpu);
     let corpus = verdict_corpus::Corpus::read(&path).expect("read corpus");
     let mut by_line: BTreeMap<String, String> = BTreeMap::new();
     for v in corpus.verdicts() {
-        if v.suite != Suite::Form || v.arbiter.tool != "asl" || v.outcome.bytes().is_none() {
+        let seeds = v.arbiter.tool == spec.tool
+            && v.dialect == spec.dialect
+            && v.cpu == cpu
+            && spec.seeds.contains(&v.suite)
+            && v.outcome.bytes().is_some()
+            && (v.suite != Suite::Probe || v.source.contains(".setcpu"));
+        if !seeds {
             continue;
         }
         let lines: Vec<&str> = v.source.split('\n').collect();
-        let Some(at) = lines
-            .iter()
-            .position(|l| l.starts_with('\t') && !l.trim().is_empty() && !is_setup(l))
-        else {
+        let Some(at) = lines.iter().position(|l| {
+            l.starts_with(char::is_whitespace) && !l.trim().is_empty() && !is_setup(l)
+        }) else {
             continue;
         };
+        let indent = &lines[at][..lines[at].len() - lines[at].trim_start().len()];
         for mutated in mutate(lines[at]) {
             let mut source: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
-            source[at] = format!("\t{mutated}");
+            source[at] = format!("{indent}{mutated}");
             let source = source.join("\n");
             // Keep the variant with the smallest key, so the choice is stable.
             by_line
@@ -3619,40 +3790,50 @@ fn asl_mutants(cpu: &str) -> Vec<(String, String)> {
     all
 }
 
-/// Record what asl does with each mutant: refuse it, or assemble it.
+/// A diagnostic with the scratch directory taken out of its paths. Most tools
+/// name the file they were given in full, and the scratch directory carries
+/// the process id, so without this a second run would rewrite every refusal.
+fn scratch_relative(diagnostic: &str, tmp: &Path) -> String {
+    let mut out = diagnostic.to_string();
+    let canonical = tmp.canonicalize().ok();
+    for dir in std::iter::once(tmp.to_path_buf()).chain(canonical) {
+        out = out.replace(&format!("{}/", dir.display()), "");
+    }
+    out
+}
+
+/// Record what a reference tool does with each of its mutants: refuse it, or
+/// assemble it.
 ///
 /// Every other suite starts from source the reference accepts, so none of them
 /// can see source asm198x accepts and the reference refuses. That is where
 /// silent wrong output hides: `ld r1,@r0` on the Z8000 used to assemble to an
 /// immediate load with no immediate (#1143). The verdicts are replayed by
-/// `verdict_replay`, which requires us to refuse what asl refused, except the
-/// cases `mutant-gaps.tsv` lists with their issues.
-#[test]
-#[ignore = "needs asl and p2bin"]
-fn mutant_refusals_record_from_asl() {
-    if !(have("asl") && have("p2bin")) {
-        panic!("asl and p2bin are needed to record mutant verdicts");
-    }
-    let tmp = support::scratch::dir("mutant");
+/// `verdict_replay`, which requires us to refuse what the reference refused,
+/// except the cases `mutant-gaps.tsv` lists with their issues.
+fn record_mutants(spec: &MutantTool, tools: &[&str]) {
+    let missing: Vec<&&str> = tools.iter().filter(|t| !have(t)).collect();
+    assert!(
+        missing.is_empty(),
+        "{missing:?} needed to record {} mutant verdicts",
+        spec.tool
+    );
+    let tmp = support::scratch::dir(&format!("mutant-{}", spec.tool));
     let mut recorder = support::verdicts::Recorder::new();
     let mut summary = Vec::new();
-    for cpu in ASL_CPUS {
+    for cpu in spec.cpus {
         let (mut refused, mut accepted, mut disagree, mut nonverdict) = (0, 0, 0, 0);
-        for (line, source) in asl_mutants(cpu) {
-            let outcome = ref_outcome(&tmp, &source, "asm", |src, out| {
-                let obj = src.with_extension("p");
-                let mut a = Command::new("asl");
-                a.arg("-q").arg(src).arg("-o").arg(&obj);
-                let mut b = Command::new("p2bin");
-                b.arg(&obj).arg(out);
-                vec![a, b]
+        for (line, source) in mutants_from(spec, cpu) {
+            let outcome = ref_outcome(&tmp, &source, spec.ext, |src, out| {
+                (spec.run)(src, out, cpu)
             });
-            let ours = support::verdicts::assemble_form(cpu, "asl", &source);
+            let ours = support::verdicts::assemble_form(cpu, spec.dialect, &source)
+                .or_else(|| support::verdicts::assemble_probe(spec.dialect, &source));
             let case = || support::verdicts::CaseRef {
                 suite: Suite::Mutant,
                 cpu,
-                tool: "asl",
-                dialect: "asl",
+                tool: spec.tool,
+                dialect: spec.dialect,
                 case: format!("mutant: {line}"),
                 source: &source,
             };
@@ -3662,16 +3843,23 @@ fn mutant_refusals_record_from_asl() {
                     if matches!(ours, Some(Ok(_))) {
                         disagree += 1;
                     }
+                    let diagnostic = scratch_relative(&diagnostic, &tmp);
                     recorder.record(case(), Outcome::Rejected { diagnostic });
                 }
-                RefOutcome::Bytes(bytes) => {
+                RefOutcome::Bytes(bytes) if bytes.len() >= spec.strip => {
+                    let bytes = &bytes[spec.strip..];
                     accepted += 1;
-                    if ours.as_ref().and_then(|r| r.as_ref().ok()) != Some(&bytes) {
+                    if ours
+                        .as_ref()
+                        .and_then(|r| r.as_ref().ok())
+                        .map(Vec::as_slice)
+                        != Some(bytes)
+                    {
                         disagree += 1;
                     }
-                    recorder.record_bytes(case(), &bytes);
+                    recorder.record_bytes(case(), bytes);
                 }
-                RefOutcome::NonVerdict { .. } => nonverdict += 1,
+                RefOutcome::Bytes(_) | RefOutcome::NonVerdict { .. } => nonverdict += 1,
             }
         }
         summary.push(format!(
@@ -3680,10 +3868,58 @@ fn mutant_refusals_record_from_asl() {
         ));
     }
     let added = recorder.flush().expect("write the corpus");
-    eprintln!("mutants: {added} verdicts new or changed");
+    eprintln!("{} mutants: {added} verdicts new or changed", spec.tool);
     for line in &summary {
         eprintln!("  {line}");
     }
+}
+
+#[test]
+#[ignore = "needs asl and p2bin"]
+fn mutant_refusals_record_from_asl() {
+    record_mutants(&ASL, &["asl", "p2bin"]);
+}
+
+#[test]
+#[ignore = "needs acme"]
+fn mutant_refusals_record_from_acme() {
+    record_mutants(&ACME, &["acme"]);
+}
+
+#[test]
+#[ignore = "needs ca65 and ld65"]
+fn mutant_refusals_record_from_ca65() {
+    record_mutants(&CA65, &["ca65", "ld65"]);
+}
+
+#[test]
+#[ignore = "needs lwasm"]
+fn mutant_refusals_record_from_lwasm() {
+    record_mutants(&LWASM, &["lwasm"]);
+}
+
+#[test]
+#[ignore = "needs pasmo (PasmoNext)"]
+fn mutant_refusals_record_from_pasmonext() {
+    record_mutants(&PASMONEXT, &["pasmo"]);
+}
+
+#[test]
+#[ignore = "needs sjasmplus"]
+fn mutant_refusals_record_from_sjasmplus() {
+    record_mutants(&SJASMPLUS, &["sjasmplus"]);
+}
+
+#[test]
+#[ignore = "needs rgbasm and rgblink"]
+fn mutant_refusals_record_from_rgbasm() {
+    record_mutants(&RGBASM, &["rgbasm", "rgblink"]);
+}
+
+#[test]
+#[ignore = "needs vasmm68k_mot"]
+fn mutant_refusals_record_from_vasm() {
+    record_mutants(&VASM, &["vasmm68k_mot"]);
 }
 
 #[cfg(test)]
