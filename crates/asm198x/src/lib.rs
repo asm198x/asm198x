@@ -2497,3 +2497,7 @@ mod tests {
         assert_eq!(assemble_vasm(&text).expect("reassemble").bytes, bytes);
     }
 }
+
+// Planted for the pilot: must fail the macOS cross-check (Intel target) and nothing else.
+#[cfg(all(target_os = "macos", target_arch = "x86_64"))]
+const _PLANTED: u32 = "macOS-only compile error";
