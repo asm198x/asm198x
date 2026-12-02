@@ -1674,7 +1674,7 @@ fn value(raw: &str, line: usize) -> Result<Expr, AsmError> {
             prec: BytePrec::Tight,
             byte_prefix: false,
             caret: Caret::Xor,
-            at_is_pc: true,
+            pc: crate::dialects::mos6502::Pc::StarOrAt,
         },
     )
 }

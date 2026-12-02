@@ -324,11 +324,6 @@ fn value_list(args: &str, line: usize) -> Result<Vec<Expr>, AsmError> {
 }
 
 fn value(raw: &str, line: usize) -> Result<Expr, AsmError> {
-    // `asl` spells the location counter `$` (hex here is Intel `H`-suffix, so
-    // `$` is free for the PC; `*` is the indirect prefix, not the PC).
-    if raw.trim() == "$" {
-        return Ok(Expr::Pc);
-    }
     mos6502::parse_expr(
         raw,
         line,
@@ -344,7 +339,7 @@ fn value(raw: &str, line: usize) -> Result<Expr, AsmError> {
             prec: BytePrec::Tight,
             byte_prefix: false,
             caret: Caret::Xor,
-            at_is_pc: false,
+            pc: crate::dialects::mos6502::Pc::Dollar,
         },
     )
 }
