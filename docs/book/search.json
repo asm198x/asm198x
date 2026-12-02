@@ -476,13 +476,13 @@
       "slug": "ledger"
     },
     {
-      "context": "Form coverage: 271/271 (100.0%)",
+      "context": "Form coverage: 286/286 (100.0%)",
       "heading": "Z8000",
       "page": "Conformance ledger",
       "slug": "ledger"
     },
     {
-      "context": "Form coverage: 271/271 (100.0%)",
+      "context": "Form coverage: 286/286 (100.0%)",
       "heading": "Z8001",
       "page": "Conformance ledger",
       "slug": "ledger"
@@ -7747,13 +7747,25 @@
       "slug": "reference/instructions/z80"
     },
     {
-      "context": "182 instructions, words big-endian. Generated from `crates/isa/src/z8000.rs`.",
+      "context": "193 instructions, words big-endian. Generated from `crates/isa/src/z8000.rs`.",
       "page": "Zilog Z8000",
       "slug": "reference/instructions/z8000"
     },
     {
       "context": "The dyadic family: a destination register and a source in any of the addressing modes listed.",
       "heading": "Arithmetic, logic and load",
+      "page": "Zilog Z8000",
+      "slug": "reference/instructions/z8000"
+    },
+    {
+      "context": "The count is a word register, named in a second word.",
+      "heading": "Dynamic shift",
+      "page": "Zilog Z8000",
+      "slug": "reference/instructions/z8000"
+    },
+    {
+      "context": "A second word names the first register and the count less one; an address follows it.",
+      "heading": "Load multiple",
       "page": "Zilog Z8000",
       "slug": "reference/instructions/z8000"
     },

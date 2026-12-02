@@ -1,9 +1,13 @@
 # Z8000 — a staged, field-based build
 
-**Status:** ✅ **Complete (2026-07-03).** The whole Z8000 landed across 13
-sweep-verified increments (dyadic → segmented Z8001) — both the non-segmented
-Z8002 and segmented Z8001 models, every instruction, byte-identical to `asl`.
-Built as verified increments from a sourced manual + decoded encoding model.
+**Status:** 🟡 **Incomplete: one addressing-mode gap open.** The Z8000 landed
+across 13 sweep-verified increments (dyadic → segmented Z8001) on 2026-07-03,
+for both the non-segmented Z8002 and the segmented Z8001, byte-identical to
+`asl`. That was recorded as every instruction, and it was not: ten mnemonics
+were missing (added 2026-12-02, #1123), and the base-address and base-indexed
+operands of `LD`/`LDB`/`LDL`/`LDA` still are (#1131). See
+[Gaps found later](#gaps-found-later). Built as verified increments from a
+sourced manual + decoded encoding model.
 
 ## Why staged, when the other CPUs were one-shot
 
@@ -211,9 +215,9 @@ in the **low** nibble, then a signed 16-bit `target − (PC + 4)` offset word (t
 engine's `rel` `Piece::Val`, the relative seam footnoted since increment 2). A
 single `Misc` table + `MiscKind`. TCC / LDK / RLDB / RRDB are position-
 independent and opcode-sweep-verified; `LDR` is position-dependent (dropped by
-the sweep's two-origin filter) so a targeted round-trip guards it. **This
-completes the entire non-segmented Z8002 instruction set** — byte-identical to
-`asl` (`cpu Z8002`).
+the sweep's two-origin filter) so a targeted round-trip guards it. This was taken to
+complete the non-segmented Z8002 instruction set; it did not (see
+[Gaps found later](#gaps-found-later)). Byte-identical to `asl` (`cpu Z8002`).
 
 12. **Segmented Z8001** — ✅ **landed (2026-07-03).** The target-extension over
     the non-segmented base (the 65816-over-6502 pattern): `--cpu z8001` selects a
@@ -245,12 +249,33 @@ completes the entire non-segmented Z8002 instruction set** — byte-identical to
     words. Verified by a **dedicated Z8001 opcode-space sweep** (a long-form
     `0x8000`/`0x1234` filler after each word — the short form could not round-trip
     since `asl` only emits long) plus a direct differential and a round-trip,
-    byte-identical to `asl` (`cpu Z8001`). **This completes the Z8000 — both
-    models, every instruction.**
+    byte-identical to `asl` (`cpu Z8001`).
 
 Each step: probe `asl` for the group's exact encodings, add the table rows +
 dialect arm + decoder arm, extend the round-trip test, keep the sweep green,
 commit.
+
+## Gaps found later
+
+The sweep proves that what decodes is right. It cannot show that a group is
+missing, because a missing group decodes to `word` data and is skipped. Two
+gaps got through that way.
+
+- **Ten mnemonics (#1123), fixed 2026-12-02.** Transcribing the CPU manual's
+  cycle tables tried every chapter 6 mnemonic against the dialect, and ten were
+  unknown: the dynamic shifts `SDA`/`SDAB`/`SDAL` and `SDL`/`SDLB`/`SDLL` (a
+  word register holds the count, named in a second word `0000 ssss 0000 0000`),
+  `LDM` (load 1 / store 9 at `base6` 0x1C, then `0000 rrrr 0000 nnnn` with
+  `n − 1`, over IR / DA / X), `DAB` (`0xB0`, `reg << 4`), `LDAR` (the relative
+  shape at top `0x34`, load only, a long pair on the Z8001) and `TESTL` (`base6`
+  0x1C, sub-op 8). Every source form of the ten, 4,359 lines on the Z8002 and
+  3,559 on the Z8001, is byte-identical to `asl`.
+- **Base-address and base-indexed operands (#1131), open.** `LD`/`LDB`/`LDL`
+  load and store and `LDA` take `Rs(#disp)` (top bytes `0x30`–`0x37`, a
+  non-zero high nibble naming the base) and `Rs(Rx)` (`0x70`–`0x77`). These are
+  addressing modes of mnemonics the dialect knows, so a mnemonic-by-mnemonic
+  check passes them too. A check for this kind of gap has to come from the
+  manual's own list of forms, not from what the tables already cover.
 
 ## Increment 6 — shifts / rotates, encoding pre-decoded (2026-07-03)
 

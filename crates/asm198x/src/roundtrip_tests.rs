@@ -267,6 +267,64 @@ fn z8000_writes_the_short_ldb_immediate_and_reads_both() {
     }
 }
 
+/// The instructions a mnemonic audit found missing (asm198x#1123), pinned to
+/// `asl`'s bytes rather than only round-tripped: a wrong encoding the
+/// disassembler shares would round-trip just as well. Each case is one line
+/// of `asl -L` output, Z8002 then Z8001.
+#[test]
+fn z8000_matches_asl_on_the_audit_gaps() {
+    let z8002: &[(&str, &[u8])] = &[
+        ("sda r1,r2", &[0xB3, 0x1B, 0x02, 0x00]),
+        ("sdab rl1,r2", &[0xB2, 0x9B, 0x02, 0x00]),
+        ("sdal rr2,r3", &[0xB3, 0x2F, 0x03, 0x00]),
+        ("sdl r1,r2", &[0xB3, 0x13, 0x02, 0x00]),
+        ("sdlb rl1,r2", &[0xB2, 0x93, 0x02, 0x00]),
+        ("sdll rr2,r3", &[0xB3, 0x27, 0x03, 0x00]),
+        ("ldm r1,@r2,#3", &[0x1C, 0x21, 0x01, 0x02]),
+        ("ldm @r2,r1,#3", &[0x1C, 0x29, 0x01, 0x02]),
+        ("ldm r1,1234h,#3", &[0x5C, 0x01, 0x01, 0x02, 0x12, 0x34]),
+        ("ldm 1234h(r2),r1,#3", &[0x5C, 0x29, 0x01, 0x02, 0x12, 0x34]),
+        ("dab rl1", &[0xB0, 0x90]),
+        ("ldar r1,0", &[0x34, 0x01, 0xFF, 0xFC]),
+        ("testl rr2", &[0x9C, 0x28]),
+        ("testl @r2", &[0x1C, 0x28]),
+        ("testl 1234h(r2)", &[0x5C, 0x28, 0x12, 0x34]),
+    ];
+    for (line, want) in z8002 {
+        let got = assemble_z8000(&format!("\torg 0\n\t{line}\n"))
+            .unwrap_or_else(|e| panic!("`{line}` should assemble: {e:?}"));
+        assert_eq!(got.bytes, *want, "{line}");
+    }
+    let z8001: &[(&str, &[u8])] = &[
+        ("ldar rr2,0", &[0x34, 0x02, 0xFF, 0xFC]),
+        ("ldm r1,@rr2,#3", &[0x1C, 0x21, 0x01, 0x02]),
+        (
+            "ldm r1,<<1>>1234h,#3",
+            &[0x5C, 0x01, 0x01, 0x02, 0x81, 0x00, 0x12, 0x34],
+        ),
+        ("testl @rr2", &[0x1C, 0x28]),
+    ];
+    for (line, want) in z8001 {
+        let got = assemble_z8001(&format!("\torg 0\n\t{line}\n"))
+            .unwrap_or_else(|e| panic!("`{line}` should assemble: {e:?}"));
+        assert_eq!(got.bytes, *want, "{line}");
+    }
+    // `asl` refuses each of these, so must we.
+    for line in [
+        "ldar 1234h,r1", // `LDAR` has no store form
+        "ldm r1,r2,#3",  // `LDM` has no register mode
+        "ldm r1,@r2,#17",
+        "testl rr1", // a long operand is an even pair
+        "sdal rr1,r2",
+        "dab r1", // `DAB` takes a byte register
+    ] {
+        assert!(
+            assemble_z8000(&format!("\torg 0\n\t{line}\n")).is_err(),
+            "`{line}` should be refused"
+        );
+    }
+}
+
 #[test]
 fn round_trips_z8000_stack_through_asl_syntax() {
     // Increment 5: PUSH/POP/PUSHL/POPL across the value operand's modes, plus

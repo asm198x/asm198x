@@ -17,9 +17,12 @@
 //! group (increment 9: `LDx`/`CPx`/`CPSx`/`TRxB`/`TRTxB`), the privileged
 //! **I/O** group (increment 10: `IN`/`OUT`/`SIN`/`SOUT` + the block-I/O repeat
 //! ops, `asl` needing `supmode on`), the **CPU-control** group (increment 11:
-//! `NOP`/`HALT`/`EI`/`DI`/`IRET`/`LDCTL`/`LDPS`/`MSET`/`SETFLG`/`SC`/…), and the
+//! `NOP`/`HALT`/`EI`/`DI`/`IRET`/`LDCTL`/`LDPS`/`MSET`/`SETFLG`/`SC`/…), the
 //! **cleanup** one-offs (`TCC`/`TCCB`, `LDK`, `RLDB`/`RRDB`, the PC-relative
-//! `LDR`/`LDRB`/`LDRL`) — the complete non-segmented Z8002 instruction set.
+//! `LDR`/`LDRB`/`LDRL`/`LDAR`), and the dynamic shifts `SDA`/`SDL` (+ byte +
+//! long), `LDM`, `DAB` and `TESTL`. Not yet covered: the base-address
+//! (`Rs(#disp)`) and base-indexed (`Rs(Rx)`) operands of `LD`/`LDB`/`LDL`/`LDA`
+//! (#1131).
 //!
 //! The [`seg`](Z8000::seg) flag selects the **segmented Z8001** target-extension
 //! (increment 12): the same opcodes, but a direct / indexed address is a
@@ -322,7 +325,13 @@ fn parse_op(rest: &str, line: usize, seg: bool) -> Result<Option<Operation>, Asm
             } else if let Some(c) = isa::z8000::control_lookup(&mn) {
                 encode_control(c, args, line, seg)?
             } else if let Some(m) = isa::z8000::misc_lookup(&mn) {
-                encode_misc(m, args, line)?
+                encode_misc(m, args, line, seg)?
+            } else if let Some(sh) = isa::z8000::dynamic_shift_lookup(&mn) {
+                encode_dynamic_shift(sh, args, line)?
+            } else if isa::z8000::multiple_lookup(&mn, false).is_some() {
+                encode_multiple(&mn, args, line, seg)?
+            } else if let Some(a) = isa::z8000::adjust_lookup(&mn) {
+                encode_adjust(a, args, line)?
             } else {
                 encode(&mn, args, line, seg)?
             }
@@ -893,7 +902,12 @@ fn encode_muldiv(
 
 /// Encode a miscellaneous instruction (`TCC`/`TCCB`, `LDK`, `RLDB`/`RRDB`,
 /// `LDR`/`LDRB`/`LDRL`) — the last non-segmented instructions, each a one-off.
-fn encode_misc(m: &isa::z8000::Misc, args: &str, line: usize) -> Result<Operation, AsmError> {
+fn encode_misc(
+    m: &isa::z8000::Misc,
+    args: &str,
+    line: usize,
+    seg: bool,
+) -> Result<Operation, AsmError> {
     use isa::z8000::MiscKind;
     let ops: Vec<&str> = split_top_level(args.trim(), ',')
         .iter()
@@ -950,14 +964,21 @@ fn encode_misc(m: &isa::z8000::Misc, args: &str, line: usize) -> Result<Operatio
             let [a, b] = ops.as_slice() else {
                 return Err(err("takes a register and an address"));
             };
+            // `LDAR` loads an address, which is a long pair when segmented.
+            let size = if seg && m.size == Size::Address {
+                Size::Long
+            } else {
+                m.size
+            };
             // A leading register is a load (reg <- addr); else a store.
-            let (reg, addr_s, store) = match size_reg(a, m.size) {
+            let (reg, addr_s, store) = match size_reg(a, size) {
                 Some(r) => (r, *b, false),
-                None => (
-                    size_reg(b, m.size).ok_or_else(|| err("needs a register"))?,
+                None if m.has_store() => (
+                    size_reg(b, size).ok_or_else(|| err("needs a register"))?,
                     *a,
                     true,
                 ),
+                None => return Err(err("needs a register destination")),
             };
             let word_top = if store { top | 2 } else { top };
             let mut pieces = Vec::from(word_lit((word_top << 8) | reg));
@@ -1183,6 +1204,95 @@ fn encode_block_io(
     let mut pieces = Vec::from(word_lit(word1));
     pieces.extend(word_lit(word2));
     Ok(Operation::ComputedInstruction(pieces))
+}
+
+/// Encode a dynamic shift (`SDA`/`SDL` + byte/long). Syntax is `mn reg,Rs`: the
+/// shifted register in the first word's high nibble, and a second word naming
+/// the word register that holds the signed count.
+fn encode_dynamic_shift(
+    sh: &isa::z8000::DynamicShift,
+    args: &str,
+    line: usize,
+) -> Result<Operation, AsmError> {
+    let ops: Vec<&str> = split_top_level(args.trim(), ',')
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let err = |t: &str| AsmError::new(line, format!("`{}` {t}", sh.mnemonic));
+    let [d, s] = ops.as_slice() else {
+        return Err(err("takes a register and a count register"));
+    };
+    let dst = size_reg(d, sh.size).ok_or_else(|| err("needs a register to shift"))?;
+    let count = word_reg(s).ok_or_else(|| err("needs a word count register"))?;
+    let top = (2u16 << 6) | u16::from(sh.base6); // MM = 10 (register group)
+    let mut pieces = Vec::from(word_lit((top << 8) | (dst << 4) | u16::from(sh.sel)));
+    pieces.extend(word_lit(count << 8));
+    Ok(Operation::ComputedInstruction(pieces))
+}
+
+/// Encode `LDM`: `LDM Rd,mem,#n` loads `n` consecutive word registers from
+/// memory, `LDM mem,Rs,#n` stores them. The memory operand's pointer or index
+/// is the first word's high nibble and the direction its low; a second word
+/// holds the first register and `n − 1`, and a direct or indexed address
+/// follows it.
+fn encode_multiple(mn: &str, args: &str, line: usize, seg: bool) -> Result<Operation, AsmError> {
+    use isa::z8000::{DA, IR, X};
+    let ops: Vec<&str> = split_top_level(args.trim(), ',')
+        .iter()
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let err = |t: &str| AsmError::new(line, format!("`{mn}` {t}"));
+    let [a, b, n] = ops.as_slice() else {
+        return Err(err("takes a register, a memory operand and #n"));
+    };
+    // A leading register is a load; a trailing one, a store.
+    let (reg, memory, store) = match word_reg(a) {
+        Some(r) => (r, *b, false),
+        None => (
+            word_reg(b).ok_or_else(|| err("needs a word register"))?,
+            *a,
+            true,
+        ),
+    };
+    let entry = isa::z8000::multiple_lookup(mn, store).ok_or_else(|| err("has no such form"))?;
+    let count = fold_const(
+        &value(
+            n.strip_prefix('#').ok_or_else(|| err("count must be #n"))?,
+            line,
+        )?,
+        &BTreeMap::new(),
+        line,
+    )?;
+    if !(1..=16).contains(&count) {
+        return Err(err("count must be 1..=16"));
+    }
+    let (mode, field, ext): (u8, u16, Vec<Piece>) = match operand(memory, Size::Word, line, seg)? {
+        // Field zero is the immediate group, not `@R0`.
+        Operand::Ir(p) if p != 0 => (IR, p, vec![]),
+        Operand::Da(e, sg) => (DA, 0, addr_ext(e, sg)),
+        Operand::Indexed(e, i, sg) if i != 0 => (X, i, addr_ext(e, sg)),
+        _ => return Err(err("needs an @Rn, address or address(Rn) operand")),
+    };
+    if entry.modes & mode == 0 {
+        return Err(err("does not allow that addressing mode"));
+    }
+    let top = (mm(mode) << 6) | u16::from(entry.base6);
+    let mut pieces = Vec::from(word_lit((top << 8) | (field << 4) | u16::from(entry.subop)));
+    pieces.extend(word_lit((reg << 8) | (count as u16 - 1)));
+    pieces.extend(ext);
+    Ok(Operation::ComputedInstruction(pieces))
+}
+
+/// Encode a decimal adjust (`DAB Rbd`): the byte register in the second byte's
+/// high nibble, the low nibble zero.
+fn encode_adjust(a: &isa::z8000::Adjust, args: &str, line: usize) -> Result<Operation, AsmError> {
+    let reg = size_reg(args.trim(), a.size)
+        .ok_or_else(|| AsmError::new(line, format!("`{}` needs a byte register", a.mnemonic)))?;
+    Ok(Operation::ComputedInstruction(Vec::from(word_lit(
+        (u16::from(a.top) << 8) | (reg << 4),
+    ))))
 }
 
 /// Parse an `@Rn` memory pointer — a nonzero word register (`R0` is not a legal
