@@ -2,7 +2,26 @@
 
 **Status:** Active. Binding for Asm198x.
 
-**Date:** 2026-08-22.
+**Date:** 2026-08-22. Amended 2026-12-02: the entry is written in fragments.
+
+## Amended 2026-12-02: written in fragments
+
+The changelog is still authored. What changed is when that happens. Each pull
+request that releases (`feat`, `fix`, `perf` or `revert`) adds a fragment to
+`crates/asm198x/changelog.d/`, named `<slug>.<section>.md`. The folder's
+README gives the format. The release branch writes the new entry from the
+fragments and deletes them, so the release PR needs no hand edit. A change to
+the book or the web shell writes its fragment there as well, which ends the
+blind spot described below.
+
+The shared workflows enforce this. A releasing pull request without a
+fragment fails, unless it is labelled `no-changelog`. A release PR whose
+entry was not written from fragments fails, unless it is labelled
+`changelog-by-hand`. The umbrella's `releasing-published-crates.md` and
+`stevehill1981/198x-workflows`' `docs/plans/2026-12-02-changelog-fragments.md`
+are the family records. What follows is the original decision. Its reasons
+still hold, and its advice to edit the entry last now applies only to a
+`changelog-by-hand` release.
 
 ## The decision
 
@@ -83,7 +102,10 @@ whether they were put off by a claim that was not true.
   package for those commits to belong to, and moving the book inside the crate
   to solve a changelog problem would trade a settled decision for a small one.
 - **"Edit the changelog early so it is ready"** — release-plz rewrites the entry
-  on every push to `main`. Edit last.
+  on every push to `main`. Write a fragment in the pull request instead; edit
+  the entry by hand only for a `changelog-by-hand` release, and then last.
+- **"Write the fragment after merging"** — that is the late pass again. The
+  fragment is reviewed with the change it describes.
 - **"Rewrite the old `Other` entries too"** — no. Several releases predate this
   and carry them; inventing a record now of what someone meant then is worse
   than a thin entry. The gate judges the newest entry only.
