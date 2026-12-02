@@ -11,21 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Ten more Z8000 instructions:** the dynamic shifts `SDA`/`SDL` with their
-  byte and long forms, `LDM`, `DAB`, `LDAR` and `TESTL`. asl assembles them
-  and this dialect had rejected them as unknown. Every form asl accepts is now
-  byte-identical on both the Z8002 and the segmented Z8001, and the
-  disassembler reads them back instead of printing `word` data
-  ([#1133](https://github.com/asm198x/asm198x/pull/1133)). Base-address and
-  base-indexed operands are still missing
-  ([#1131](https://github.com/asm198x/asm198x/issues/1131)).
-- **The rest of the Z8000:** loads and stores through a base register,
-  `ld r1,r2(#4)` and `ld r1,r2(r3)` for `LD`, `LDB`, `LDL` and `LDA`
-  ([#1131](https://github.com/asm198x/asm198x/issues/1131)), and immediates
-  loaded into or compared with memory, `ld @r1,#5` and `cpb 1234h(r1),#5`
-  ([#1142](https://github.com/asm198x/asm198x/issues/1142)). Every form asl
-  accepts is byte-identical on both the Z8002 and the segmented Z8001. Every
-  form in Zilog's manual is now covered, and isa198x checks that in a test.
+- **The whole Z8000:** every form asl assembles is now byte-identical on both
+  the Z8002 and the segmented Z8001, and the disassembler reads each one back
+  instead of printing `word` data. That adds the dynamic shifts `SDA`/`SDL`
+  with their byte and long forms, `LDM`, `DAB`, `LDAR` and `TESTL`
+  ([#1133](https://github.com/asm198x/asm198x/pull/1133)); loads and stores
+  through a base register, `ld r1,r2(#4)` and `ld r1,r2(r3)`, for `LD`, `LDB`,
+  `LDL` and `LDA` ([#1131](https://github.com/asm198x/asm198x/issues/1131));
+  and immediates loaded into or compared with memory, `ld @r1,#5` and
+  `cpb 1234h(r1),#5` ([#1142](https://github.com/asm198x/asm198x/issues/1142)).
+  Completeness is checked against every form in Zilog's manual and against
+  MAME's opcode table, in isa198x's tests.
 
 ### Fixed
 
