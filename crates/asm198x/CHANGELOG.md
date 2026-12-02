@@ -11,20 +11,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(z8000)* assemble based operands and immediates into memory
-- *(z8000)* assemble the dynamic shifts, LDM, DAB, LDAR and TESTL
-
-### Dependencies
-
-- *(deps)* take lang198x-z80-asm 0.3.14, clearing 21 SjASMPlus cases
-- *(deps)* take lang198x-z80-asm 0.3.13, clearing 134 SjASMPlus cases
-- *(deps)* take lang198x-z80-asm 0.3.12, clearing 75 SjASMPlus cases
-- *(deps)* take lang198x-z80-asm 0.3.11, clearing twelve SjASMPlus cases
+- **Ten more Z8000 instructions:** the dynamic shifts `SDA`/`SDL` with their
+  byte and long forms, `LDM`, `DAB`, `LDAR` and `TESTL`. asl assembles them
+  and this dialect had rejected them as unknown. Every form asl accepts is now
+  byte-identical on both the Z8002 and the segmented Z8001, and the
+  disassembler reads them back instead of printing `word` data
+  ([#1133](https://github.com/asm198x/asm198x/pull/1133)). Base-address and
+  base-indexed operands are still missing
+  ([#1131](https://github.com/asm198x/asm198x/issues/1131)).
+- **The rest of the Z8000:** loads and stores through a base register,
+  `ld r1,r2(#4)` and `ld r1,r2(r3)` for `LD`, `LDB`, `LDL` and `LDA`
+  ([#1131](https://github.com/asm198x/asm198x/issues/1131)), and immediates
+  loaded into or compared with memory, `ld @r1,#5` and `cpb 1234h(r1),#5`
+  ([#1142](https://github.com/asm198x/asm198x/issues/1142)). Every form asl
+  accepts is byte-identical on both the Z8002 and the segmented Z8001. Every
+  form in Zilog's manual is now covered, and isa198x checks that in a test.
 
 ### Fixed
 
-- *(z8000)* refuse R0 pointers and indexes, and oversized byte immediates
-- *(asl)* read `$` as the location counter where asl does
+- **`$` is the location counter** in the 8080, 1802, 8048, SC/MP, F8, 2650,
+  TMS7000, TMS9900 and Z8000 dialects, as it is in asl: `jr $`, `lxi h,$+3`.
+  These dialects used to read `*` there instead and refused `$`, so source
+  written for asl failed. `*` where a value starts is now refused, as asl
+  refuses it, and still multiplies after a value. The 6800, PDP-11 and CP1610
+  keep `*`, which is what asl uses on those chips
+  ([#1132](https://github.com/asm198x/asm198x/issues/1132)).
+- **Z8000 refuses R0 as a pointer or index, and byte immediates out of
+  range,** as asl does. Both used to assemble to the wrong instruction
+  without a warning. A zero in the mode field selects the immediate or
+  direct mode, so `ld r1,@r0` came out as an immediate load missing its
+  immediate, and `ld r1,1234h(r0)` as `ld r1,1234h`. A byte immediate was
+  masked rather than checked, so `addb rl1,#100h` became `#0`.
 
 ## [0.0.82](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.81...asm198x-v0.0.82) - 2026-12-02
 
