@@ -11,199 +11,19 @@ mod support;
 /// fixture's `--- passes 3` and must be reported as such.
 const PROGRAMS_NOT_YET: &[(&str, &str)] = &[];
 
-/// Measured programs where PasmoNext 0.1.3 has an obvious bug, which the new
-/// path fixes rather than copies, under 198x's
-/// `reference-bugs-are-fixed-not-copied.md`: each name, why, and what the new
-/// path must do instead, its bytes or `None` for a rejection. One that stops
+/// Measured programs where the new path cannot copy PasmoNext 0.1.3,
+/// because PasmoNext's result is not fixed, under 198x's
+/// `reference-behaviour-is-copied.md`: each name, why, and what the new path
+/// does instead, its bytes or `None` for a rejection. One that stops
 /// deviating fails the test.
 const PROGRAMS_DEVIATING: &[(&str, &str, Option<&str>)] = &[
-    // PasmoNext's `ret` ignores any one word after it, so it assembles
-    // `ret 5` and `ret hl` as `ret`, and `ret:` too. Every other instruction
-    // or directive with a colon is an error there (asm198x#971).
-    (
-        "keyword_colon_ret",
-        "PasmoNext's `ret` ignores the colon after it, as it ignores any one word",
-        None,
-    ),
-    (
-        "org_ignores_rest",
-        "PasmoNext never reads past ORG's operand, so `org 5 junk` drops `junk`",
-        None,
-    ),
-    // The manual: the `$` in a name "are ignored". PasmoNext's `stripdollar`
-    // removes the wrong characters, so it reads `ab$c` as `ac`, `ab$` as `a`.
-    (
-        "name_dollar_trailing",
-        "PasmoNext reads `ab$` as `a`, so `jp ab` finds nothing",
-        Some("00C30000"),
-    ),
-    (
-        "name_dollar_inside_read_as_manual",
-        "PasmoNext reads `ab$c` as `ac`, so `jp abc` finds nothing",
-        Some("00C30000"),
-    ),
-    (
-        "name_dollar_inside_pasmonext_reading",
-        "PasmoNext reads `ab$c` as `ac`, so `jp ac` reaches it",
-        None,
-    ),
-    // The reserve counter `RB` and `RW` take from.
-    (
-        "rb_without_rsset",
-        "PasmoNext never resets the counter between passes, so pass 2 gives \
-         `aa` a new value and ends in a phase error",
-        Some("0001"),
-    ),
-    (
-        "rsset_symbol",
-        "PasmoNext reads a name after RSSET as 0",
-        None,
-    ),
-    (
-        "rsset_expression",
-        "PasmoNext reads `2+3` after RSSET as 2",
-        None,
-    ),
-    (
-        "rsset_junk_after",
-        "PasmoNext drops whatever follows RSSET's number",
-        None,
-    ),
-    (
-        "stack_junk_after",
-        "PasmoNext drops whatever follows STACK's value",
-        None,
-    ),
-    // Structures.
-    (
-        "struct_ends_junk",
-        "PasmoNext drops whatever follows ENDS",
-        None,
-    ),
-    (
-        "struct_name_junk",
-        "PasmoNext drops whatever follows STRUCT's name",
-        None,
-    ),
-    (
-        "struct_db_trailing_comma",
-        "PasmoNext counts the missing item after `db 1,` as a byte",
-        None,
-    ),
-    (
-        "struct_db_no_items",
-        "PasmoNext counts `fa db`, with no item, as a byte",
-        None,
-    ),
-    // HEX.
+    // `parseHEX` reads each pair with `sscanf ("%2hhx", &data)` into a byte
+    // it never set, so a pair that is not hex writes whatever `data` held:
+    // `HEX ZZ` wrote 00 here, and `HEX _A` 20. That result is not fixed, so
+    // it cannot be copied, and the new path refuses the line.
     (
         "hex_non_hex",
-        "PasmoNext writes a garbage byte for `ZZ`",
-        None,
-    ),
-    (
-        "hex_with_h",
-        "PasmoNext reads `0ABh` as the pairs `0A` and `Bh`",
-        None,
-    ),
-    (
-        "hex_two_items",
-        "PasmoNext drops everything after HEX's first word",
-        None,
-    ),
-    (
-        "hex_junk",
-        "PasmoNext drops everything after HEX's first word",
-        None,
-    ),
-    (
-        "hex_string",
-        "PasmoNext writes nothing for a string and says nothing",
-        None,
-    ),
-    // SAVEBIN.
-    (
-        "savebin_paren_size",
-        "PasmoNext saves nothing when the size does not start with a number or a name",
-        None,
-    ),
-    (
-        "savebin_junk",
-        "PasmoNext drops whatever follows SAVEBIN's size",
-        None,
-    ),
-    // PasmoNext keeps one memory image across its passes, so bytes an earlier
-    // pass wrote where the last writes nothing stay in the file.
-    (
-        "equ_forward_then_org",
-        "PasmoNext keeps the byte pass 1 wrote at 0, before `org x` moved to 5",
-        Some("01"),
-    ),
-    (
-        "three_passes_settle",
-        "PasmoNext keeps the byte pass 1 wrote at 0, before `org x` moved to 5",
-        Some("01"),
-    ),
-    (
-        "pass3_settles",
-        "PasmoNext keeps the byte pass 1 wrote at 0, before `org x` moved to 5",
-        Some("01"),
-    ),
-    (
-        "stale_label_defined_check",
-        "PasmoNext keeps the byte pass 1 wrote at 1, where the last pass, skipping the IF, writes nothing",
-        Some("00"),
-    ),
-    (
-        "pass_three_defined_forward",
-        "PasmoNext keeps the byte pass 1 wrote at 0, before `org x` moved to 5",
-        Some("FF"),
-    ),
-    (
-        "stale_label_from_pass_one",
-        "PasmoNext reads `lab`, which only pass 1 defined, as the value pass 1 gave it",
-        None,
-    ),
-    // PasmoNext reads nothing after an `ELSE` or `ENDIF` it reaches while
-    // skipping lines, nor after any `ENDM`, so it drops the text there.
-    (
-        "else_skipped_junk",
-        "PasmoNext drops the text after `ELSE`",
-        None,
-    ),
-    (
-        "else_skipped_instruction",
-        "PasmoNext drops the text after `ELSE`",
-        None,
-    ),
-    (
-        "endif_skipped_junk",
-        "PasmoNext drops the text after `ENDIF`",
-        None,
-    ),
-    (
-        "endif_nested_skipped_junk",
-        "PasmoNext drops the text after `ENDIF`",
-        None,
-    ),
-    (
-        "endm_rept_junk",
-        "PasmoNext drops the text after `ENDM`",
-        None,
-    ),
-    (
-        "endm_rept_zero_junk",
-        "PasmoNext drops the text after `ENDM`",
-        None,
-    ),
-    (
-        "endm_irp_junk",
-        "PasmoNext drops the text after `ENDM`",
-        None,
-    ),
-    (
-        "endm_macro_junk",
-        "PasmoNext drops the text after `ENDM`",
+        "PasmoNext writes an uninitialised byte for a pair that is not hex",
         None,
     ),
 ];
@@ -497,9 +317,9 @@ fn savebin_writes_what_pasmonext_wrote() {
 fn w8080_warns_once_about_each_z80_instruction() {
     // Measured on PasmoNext 0.1.3 with `--w8080`: it warned on lines 3, 4
     // and 5, on both passes. Line 5, `out (12h),a`, is the 8080's own `OUT`,
-    // and line 6, the Next's `jp (c)`, is not an 8080 instruction; the new
-    // path follows the rule for both, under 198x's decision to fix
-    // reference assemblers' bugs rather than copy them.
+    // and line 6, the Next's `jp (c)`, is not an 8080 instruction; both of
+    // PasmoNext's mistakes are copied, under 198x's decision to copy the
+    // reference, bugs included.
     let source = " org 0\n ld a,b\n djnz $\n exx\n out (12h),a\n jp (c)\n db 1\n";
     let options = asm198x::PasmoNextOptions {
         warns_8080: true,
@@ -519,13 +339,13 @@ fn w8080_warns_once_about_each_z80_instruction() {
         .map(|w| (w.line, w.message.as_str()))
         .collect();
     let not_8080 = "not a 8080 instruction";
-    assert_eq!(warned, [(3, not_8080), (4, not_8080), (6, not_8080)]);
+    assert_eq!(warned, [(3, not_8080), (4, not_8080), (5, not_8080)]);
     let quiet = asm198x::assemble_pasmonext(source).expect("assembles");
     assert!(quiet.warnings.is_empty());
 }
 
 #[test]
-fn three_passes_say_why_and_refuse_what_only_an_earlier_pass_defined() {
+fn three_passes_say_why_and_keep_what_earlier_passes_left() {
     // Measured on PasmoNext 0.1.3: `x` moves from 0 to 5 in pass 2, so it
     // says "Switching to 3 pass mode" there, on the line that moved it, and
     // runs a third pass.
@@ -537,17 +357,39 @@ fn three_passes_say_why_and_refuse_what_only_an_earlier_pass_defined() {
         .map(|w| (w.line, w.message.as_str()))
         .collect();
     assert_eq!(said, [(1, "Switching to 3 pass mode")]);
-    assert_eq!(result.bytes, [0x01]);
+    // PasmoNext keeps the byte pass 1 wrote at 0, before `org x` moved to
+    // 5, so it writes 01 00 00 00 00 01; that is copied.
+    assert_eq!(result.bytes, [0x01, 0, 0, 0, 0, 0x01]);
     // Only pass 1, where `x` was 0, defines `lab`; PasmoNext writes `dw lab`
-    // with the value pass 1 gave it.
+    // with the value pass 1 gave it, and so does the walk, with a warning.
     let source = " org 0\nx equ later\n if x = 0\nlab: db 1\n endif\n dw lab\nlater equ 5\n";
-    let error = asm198x::assemble_pasmonext(source).expect_err("refused");
-    assert_eq!(error.line, 6);
+    let result = asm198x::assemble_pasmonext(source).expect("assembles");
+    assert_eq!(result.bytes, [0, 0, 0]);
     assert!(
-        error
-            .message
-            .contains("'lab' is defined only in an earlier pass"),
-        "{}",
-        error.message
+        result.warnings.iter().any(|w| w.line == 6
+            && w.message
+                .contains("'lab' is defined only in an earlier pass")),
+        "{:?}",
+        result.warnings
     );
+}
+
+#[test]
+fn what_pasmonext_drops_or_misreads_is_assembled_as_it_does_with_a_warning() {
+    // Measured on PasmoNext 0.1.3, which drops the text after `ENDM` and
+    // after `ORG`'s operand: the bytes are PasmoNext's, and each line that
+    // does not do what it says is warned of, once.
+    for (source, line) in [
+        (" rept 2\n db 1\n endm junk\n", 3),
+        (" org 5 junk\n db 1\n", 1),
+    ] {
+        let result = asm198x::assemble_pasmonext(source).expect("assembles");
+        let warned: Vec<usize> = result.warnings.iter().map(|w| w.line).collect();
+        assert_eq!(warned, [line], "{source:?}: {:?}", result.warnings);
+        assert!(
+            result.warnings[0].message.contains("PasmoNext 0.1.3"),
+            "{:?}",
+            result.warnings[0]
+        );
+    }
 }

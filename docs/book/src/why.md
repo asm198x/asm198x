@@ -59,7 +59,7 @@ open issues, and a listed case that starts agreeing fails the build.
 Code198x curriculum, across the C64, the Amiga, the NES and the Spectrum, in 617
 comparisons. Every one matches the reference tool.
 
-**Where we differ is published.** 7 tracked differences across 23 recorded
+**Where we differ is published.** 6 tracked differences across 22 recorded
 cases, and [the list](divergences.md) says what each one is. A tracked
 difference that silently stops being a difference fails the build.
 <!-- /generated -->

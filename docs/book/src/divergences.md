@@ -13,12 +13,11 @@ instead. If you are deciding whether to move a project that already builds, what
 you need is not reassurance — it is to know what will change.
 
 <!-- generated: xtask divergences --markdown -->
-7 tracked differences across 23 recorded cases.
+6 tracked differences across 22 recorded cases.
 
 | Difference | CPU | Dialect | Reference tool | Cases |
 |---|---|---|---|---|
 | `cop-signature` | 65816 | ca65 | ca65 | 1 |
-| [`issue-984`](https://github.com/asm198x/asm198x/issues/984) | Z80N | pasmonext | pasmo | 1 |
 | `m740-bit-branch-a` | M740 | ca65 | ca65 | 16 |
 | `m740-inc-dec-a` | M740 | ca65 | ca65 | 2 |
 | `m740-ldm-order` | M740 | ca65 | ca65 | 1 |
@@ -76,12 +75,6 @@ writes `$02`, though `scrcode 2` writes `$82`, and `scrcode $41+0` is a range
 error, though `scrcode $41` writes `$01`. Asm198x's packages are written for
 it rather than copied from cc65, and they work out the screen code from the
 value of the whole expression.
-
-**`issue-984` — PasmoNext's `PUSH nn` on the Next, a reference bug we fix.**
-The Z80N's `PUSH nn` stores its immediate high byte first, as the Next's
-documentation and sjasmplus agree. PasmoNext 0.1.3 writes it low byte first, so
-its `push $1234` pushes `$3412` on real hardware. Our `pasmonext` emits the
-correct bytes rather than copying the bug.
 
 **`canonicalisation-68000-*` — three encodings with more than one spelling.**
 The 68000 encodes some operations more than one way, so assembling, then

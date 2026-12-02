@@ -191,9 +191,9 @@ struct Arbiter {
     cpu: &'static str,
     tool: &'static str,
     dialect: &'static str,
-    /// Forms where the reference has a bug Asm198x fixes rather than copies,
-    /// by case label, each with its issue. They record a tracked divergence;
-    /// one that stops differing fails.
+    /// Forms where Asm198x cannot copy the reference, because its result is
+    /// not fixed, by case label, each with its issue. They record a tracked
+    /// divergence; one that stops differing fails.
     divergences: &'static [(&'static str, u32)],
 }
 
@@ -430,7 +430,7 @@ fn spec_opcodes_match_reference() {
             cpu: "Z80N",
             tool: "pasmo",
             dialect: "pasmonext",
-            divergences: &[("PUSH nn", 984)],
+            divergences: &[],
         };
         sweep_forms(
             &tmp,

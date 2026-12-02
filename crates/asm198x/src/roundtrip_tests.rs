@@ -1339,12 +1339,18 @@ fn round_trips_z80n_opcodes() {
         add hl, a\n\
         add hl, $1234\n\
         nextreg $07, $02\n\
-        push $abcd\n\
         ldirx\n";
     let original = assemble_pasmonext(source).expect("assemble");
     let listing = listing_z80(&original.bytes, original.origin.unwrap_or(0), true);
     let re = assemble_pasmonext(&listing).expect("reassemble");
     assert_eq!(re.bytes, original.bytes, "listing was:\n{listing}");
+    // PasmoNext 0.1.3 writes the Next's `push nn` low byte first, which is
+    // copied, though the CPU reads it high byte first, as the listing does.
+    // So `push $abcd` lists as what it does, `PUSH $CDAB`, and does not
+    // come back the same, in PasmoNext either.
+    let push = assemble_pasmonext(" push $abcd\n").expect("assemble");
+    assert_eq!(push.bytes, [0xED, 0x8A, 0xCD, 0xAB]);
+    assert!(listing_z80(&push.bytes, 0, true).contains("PUSH $CDAB"));
 }
 
 #[test]

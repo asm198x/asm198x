@@ -264,6 +264,18 @@ struct Walk {
     reserve: i64,
     /// The bank each 8K slot holds, which `SETBANK` sets.
     banks: [i64; 8],
+    /// What each pass wrote, in order: where each statement started, how
+    /// many bytes it wrote, and the statement with each name read as that
+    /// pass read it.
+    writes: Vec<Vec<Written>>,
+}
+
+/// A statement that wrote bytes, in some pass.
+struct Written {
+    pc: i64,
+    len: i64,
+    at: Span,
+    statement: Statement,
 }
 
 /// What stops a pass: a located error, or a program that needs PasmoNext's
@@ -312,6 +324,7 @@ impl Walk {
             structure: None,
             reserve: 0,
             banks: DEFAULT_BANKS,
+            writes: Vec::new(),
         })
     }
 
@@ -332,35 +345,90 @@ impl Walk {
             out = (Vec::new(), self.switched.take().into_iter().collect());
             self.pass(program, binaries, Some(&mut out))?;
         }
-        self.stale()?;
+        self.stale(&mut out);
+        self.earlier_bytes(&mut out.0);
         Ok(out)
     }
 
-    /// After the last pass: a name its statements read that only an earlier
-    /// pass defined. PasmoNext uses the value that pass gave it, though no
-    /// line of the program defines it; that is one of its bugs, so the walk
-    /// refuses it.
-    fn stale(&self) -> Result<(), Stop> {
+    /// After the last pass: each name its statements read that only an
+    /// earlier pass defined. PasmoNext uses the value that pass gave it,
+    /// though no line of the program defines it now, and so does the walk,
+    /// with a warning where the name is first read.
+    fn stale(&self, out: &mut (Vec<Statement>, Vec<Warning>)) {
+        let is_stale = |name: &str| {
+            self.symbols.get(name).is_some_and(|symbol| {
+                !matches!(symbol.def, Def::Predefined | Def::Defl) && symbol.pass < self.pass
+            })
+        };
         let mut stale: Vec<(&String, &Span)> = self
             .read
             .iter()
-            .filter(|(name, _)| {
-                self.symbols.get(*name).is_some_and(|symbol| {
-                    !matches!(symbol.def, Def::Predefined | Def::Defl) && symbol.pass < self.pass
-                })
-            })
+            .filter(|(name, _)| is_stale(name))
             .collect();
-        stale.sort_by_key(|(name, at)| (at.file.0, at.line, name.as_str()));
-        match stale.first() {
-            None => Ok(()),
-            Some((name, at)) => Err(AsmError::at(
-                (*at).clone(),
-                format!(
-                    "'{name}' is defined only in an earlier pass: PasmoNext 0.1.3 uses the value \
-                     that pass gave it, though the program never defines it"
-                ),
-            )),
+        if stale.is_empty() {
+            return;
         }
+        stale.sort_by_key(|(name, at)| (at.file.0, at.line, name.as_str()));
+        for (name, at) in stale {
+            let mut warning = Warning::new(
+                at.line as usize,
+                format!(
+                    "'{name}' is defined only in an earlier pass, whose value is used, as \
+                     PasmoNext 0.1.3 does"
+                ),
+            );
+            warning.file = at.file;
+            out.1.push(warning);
+        }
+        for statement in &mut out.0 {
+            if let Some(op) = statement.op.take() {
+                statement.op = Some(map_syms(op, &mut |name| match self.symbols.get(&name) {
+                    Some(symbol) if is_stale(&name) => Expr::Num(symbol.value),
+                    _ => Expr::Sym(name),
+                }));
+            }
+        }
+    }
+
+    /// PasmoNext keeps one memory image through every pass and writes out
+    /// all of it that any pass wrote, so a byte an earlier pass wrote where
+    /// the last pass writes nothing is in the program. Such statements are
+    /// put first, each at its own address, with no label and each name as
+    /// its pass read it, so the last pass's bytes overwrite them wherever
+    /// both wrote. A program whose passes write the same addresses gains
+    /// nothing.
+    fn earlier_bytes(&mut self, statements: &mut Vec<Statement>) {
+        let Some((last, earlier)) = self.writes.split_last() else {
+            return;
+        };
+        let mut covered = vec![false; 0x1_0000];
+        for written in last {
+            for offset in 0..written.len {
+                covered[((written.pc + offset) & 0xFFFF) as usize] = true;
+            }
+        }
+        let mut first = Vec::new();
+        for written in earlier.iter().flatten() {
+            let uncovered =
+                (0..written.len).any(|offset| !covered[((written.pc + offset) & 0xFFFF) as usize]);
+            if !uncovered {
+                continue;
+            }
+            first.push(statement(
+                &written.at,
+                None,
+                Some(Operation::Org(Expr::Num(written.pc))),
+            ));
+            first.push(written.statement.clone());
+        }
+        let Some(span) = earlier.iter().flatten().next().map(|w| w.at.clone()) else {
+            return;
+        };
+        if first.is_empty() {
+            return;
+        }
+        first.push(statement(&span, None, Some(Operation::Org(Expr::Num(0)))));
+        statements.splice(0..0, first);
     }
 
     /// PasmoNext's `dopass`. `out` collects the statements on the last pass.
@@ -375,8 +443,8 @@ impl Walk {
         self.read.clear();
         // PasmoNext never resets its reserve counter, so a pass starts where
         // the last left off and `RB` without `RSSET` ends in a phase error.
-        // That is one of its bugs: each pass starts the counter at 0.
-        self.reserve = 0;
+        // That is copied.
+        self.writes.push(Vec::new());
         self.structure = None;
         self.banks = DEFAULT_BANKS;
         self.symbols.retain(|_, symbol| symbol.def != Def::Defl);
@@ -398,6 +466,16 @@ impl Walk {
             let line = expander.next_line(self);
             self.check(&expander)?;
             let Some(line) = line else {
+                // What PasmoNext drops or reads otherwise, which the expander
+                // copies, on the last pass.
+                if let Some((_, warnings)) = out.as_deref_mut() {
+                    for (span, message) in expander.warnings() {
+                        let at = self.span_of(&expander, *span);
+                        let mut warning = Warning::new(at.line as usize, message.clone());
+                        warning.file = at.file;
+                        warnings.push(warning);
+                    }
+                }
                 return self.finish();
             };
             // PasmoNext defines a line's label before it reads the rest,
@@ -449,9 +527,11 @@ impl Walk {
                     self.scopes.defining(name);
                 }
                 item.label = item.label.map(|name| self.scopes.resolve(name));
+                let start = self.pc;
                 let value = self
                     .apply(item.label.as_deref(), item.op.as_ref())
                     .map_err(|message| AsmError::at(at.clone(), message))?;
+                self.wrote(start, &at, item.op.as_ref());
                 if out.is_some()
                     && let Some(op) = &item.op
                 {
@@ -748,6 +828,38 @@ impl Walk {
 
     /// Applies a statement. Returns the value an `EQU` or `DEFL` gave its
     /// name.
+    /// Records what `op`, which started at `start`, wrote in this pass,
+    /// with each name read as the pass reads it now.
+    fn wrote(&mut self, start: i64, at: &Span, op: Option<&Operation>) {
+        let Some(op) = op else {
+            return;
+        };
+        if matches!(
+            op,
+            Operation::Org(_) | Operation::Equ(_) | Operation::Set(_)
+        ) {
+            return;
+        }
+        let len = (self.pc - start) & 0xFFFF;
+        if len == 0 {
+            return;
+        }
+        let pass = self.pass;
+        let read = map_syms(op.clone(), &mut |name| match self.symbols.get(&name) {
+            Some(symbol) => Expr::Num(symbol.value),
+            None if pass == 1 => Expr::Num(0),
+            None => Expr::Sym(name),
+        });
+        if let Some(writes) = self.writes.last_mut() {
+            writes.push(Written {
+                pc: start,
+                len,
+                at: at.clone(),
+                statement: statement(at, None, Some(read)),
+            });
+        }
+    }
+
     fn apply(
         &mut self,
         label: Option<&str>,
