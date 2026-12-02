@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.82](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.81...asm198x-v0.0.82) - 2026-12-02
+
+### Added
+
+- *(sjasmplus)* assemble SjASMPlus through Lang198x's front end, as a second path
+
 ## [0.0.81](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.80...asm198x-v0.0.81) - 2026-12-01
 
 Three more CPUs get cycle counts: the CP1610, the Z8000 and the 68000.
