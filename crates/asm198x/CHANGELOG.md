@@ -9,9 +9,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.82](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.81...asm198x-v0.0.82) - 2026-12-02
 
+SjASMPlus source can now be read by Lang198x's front end, on a second path
+that nothing reaches by default. It is measured against every SjASMPlus
+verdict, and what it does not match yet is listed until it can replace the
+current reader.
+
 ### Added
 
-- *(sjasmplus)* assemble SjASMPlus through Lang198x's front end, as a second path
+- **A second path for SjASMPlus source, through Lang198x's front end.**
+  `lang198x-z80-asm` 0.3.10 reads the source, expanding macros, defines,
+  conditionals and repeats as SjASMPlus 1.24.0 does, and a new walk runs
+  SjASMPlus's three passes over the lines it hands over. Only the hidden
+  `assemble_sjasmplus_lang198x` reaches it; `assemble_sjasmplus`, the CLI and
+  the web shell still use the current reader. A gate checks it against 3,278
+  cases, every SjASMPlus verdict and twelve recorded fixture suites, and
+  names the 1,761 it does not match yet, so each step towards the switch
+  shows what it fixed. All 829 form and 200 fuzz verdicts already match
+  ([#1130](https://github.com/asm198x/asm198x/pull/1130)).
 
 ## [0.0.81](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.80...asm198x-v0.0.81) - 2026-12-01
 
