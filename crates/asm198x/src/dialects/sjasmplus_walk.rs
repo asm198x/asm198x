@@ -310,8 +310,13 @@ impl Known for Walk {
         self.symbols.contains_key(name)
     }
 
+    /// As [`read`](Self::read): a name not defined yet is 0 before the last
+    /// pass, so a `DS` count may reach forward.
     fn value(&self, name: &str) -> Option<i64> {
-        self.symbols.get(name).map(|symbol| symbol.value)
+        match self.symbols.get(name) {
+            Some(symbol) => Some(symbol.value),
+            None => (!self.last()).then_some(0),
+        }
     }
 
     fn pc(&self) -> Option<i64> {
@@ -419,5 +424,16 @@ mod tests {
             walk.read(&Expr::Sym("later".into())),
             Err("Label not found: later".to_owned())
         );
+    }
+
+    #[test]
+    fn a_value_needed_now_reads_names_as_any_value_does() {
+        let mut walk = Walk::new(false);
+        let read = |walk: &Walk| walk.read(&Expr::Sym("later".into())).ok();
+        assert_eq!(Known::value(&walk, "later"), read(&walk));
+        walk.define("later", 3, Kind::Fixed).expect("defined");
+        walk.pass = PASSES;
+        assert_eq!(Known::value(&walk, "later"), read(&walk));
+        assert_eq!(Known::value(&walk, "never"), None);
     }
 }
