@@ -1,0 +1,24 @@
+name: Changelog fragment
+
+# Shared by every 198x repo (stevehill1981/198x-workflows): a pull request
+# whose commits release adds a fragment to crates/asm198x/changelog.d/, which
+# the release branch turns into the changelog entry
+# (decisions/changelog-is-authored.md). `labeled` re-runs it when the
+# no-changelog label is added.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize, labeled, unlabeled]
+
+concurrency:
+  group: changelog-fragment-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  changelog-fragment:
+    name: Changelog fragment
+    uses: stevehill1981/198x-workflows/.github/workflows/changelog-fragment.yml@feat/changelog-fragments
+    with:
+      workflows-ref: feat/changelog-fragments

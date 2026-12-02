@@ -6,6 +6,8 @@ edition.workspace = true
 license.workspace = true
 repository.workspace = true
 homepage.workspace = true
+# Release notes waiting for the next release; the release commit deletes them.
+exclude = ["changelog.d"]
 
 # cargo-dist uses a namespaced tag and an enclosing directory only on Unix.
 [package.metadata.binstall]
