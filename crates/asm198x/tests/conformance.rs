@@ -26,6 +26,7 @@
 //! cargo test --test conformance -- --ignored --nocapture
 //! ```
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
@@ -3426,4 +3427,303 @@ fn every_present_reference_tool_can_be_identified() {
         "present but unidentifiable, so their verdicts would be unsigned: {unidentified:?}"
     );
     assert!(seen > 0, "no reference tools present at all");
+}
+
+// ---------------------------------------------------------------------------
+// Mutants: does asm198x refuse what the reference refuses?
+// ---------------------------------------------------------------------------
+
+/// The CPUs asl arbitrates, as their corpus names them.
+const ASL_CPUS: &[&str] = &[
+    "8080", "6800", "1802", "8048", "SC/MP", "F8", "2650", "TMS7000", "PDP-11", "TMS9900",
+    "CP1610", "Z8000", "Z8001",
+];
+
+/// How many mutants each CPU records.
+const MUTANTS_PER_CPU: usize = 300;
+
+/// The values a number in an operand is replaced by: the edges of a byte and
+/// a word on both sides, and the signed edges just beyond them.
+const BOUNDARY: [&str; 8] = ["0", "-1", "255", "256", "-129", "32768", "-32769", "65536"];
+
+/// The register numbers an operand's register is moved to: the ends of a bank,
+/// both sides of the byte-register split, and one past the last.
+const REGISTER: [&str; 6] = ["0", "1", "7", "8", "15", "16"];
+
+/// The setup lines of a form's source, which are left alone.
+fn is_setup(line: &str) -> bool {
+    let word = line.split_whitespace().next().unwrap_or_default();
+    matches!(
+        word.to_ascii_lowercase().as_str(),
+        "cpu" | "org" | "end" | "supmode" | "word" | "byte"
+    )
+}
+
+/// Where each number token in `ops` starts and ends: decimal, `h`-suffix hex
+/// starting with a digit, `$` hex, or `0x` hex, not part of a longer word.
+fn number_spans(ops: &str) -> Vec<(usize, usize)> {
+    let b = ops.as_bytes();
+    let word = |c: u8| c.is_ascii_alphanumeric() || c == b'_';
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        let starts = (b[i].is_ascii_digit()
+            || (b[i] == b'$' && b.get(i + 1).is_some_and(u8::is_ascii_hexdigit)))
+            && (i == 0 || !word(b[i - 1]));
+        if !starts {
+            i += 1;
+            continue;
+        }
+        let mut j = i + 1;
+        while j < b.len() && word(b[j]) {
+            j += 1;
+        }
+        let tok = &ops[i..j];
+        let body = tok.trim_start_matches('$');
+        let hex_suffix = tok.len() > 1
+            && tok.ends_with(['h', 'H'])
+            && tok[..tok.len() - 1].bytes().all(|c| c.is_ascii_hexdigit());
+        let prefixed = tok.starts_with("0x") && tok[2..].bytes().all(|c| c.is_ascii_hexdigit());
+        let plain = body.bytes().all(|c| c.is_ascii_digit())
+            || (tok.starts_with('$') && body.bytes().all(|c| c.is_ascii_hexdigit()));
+        if hex_suffix || prefixed || plain {
+            out.push((i, j));
+        }
+        i = j;
+    }
+    out
+}
+
+/// Where the number of each register-like token (`r1`, `rr2`, `rh3`, `p8`)
+/// in `ops` starts and ends: one to three letters then one or two digits, as a
+/// whole word.
+fn register_number_spans(ops: &str) -> Vec<(usize, usize)> {
+    let b = ops.as_bytes();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < b.len() {
+        if !b[i].is_ascii_alphabetic()
+            || (i > 0 && (b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'))
+        {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < b.len() && b[j].is_ascii_alphabetic() {
+            j += 1;
+        }
+        let k = j;
+        while j < b.len() && b[j].is_ascii_digit() {
+            j += 1;
+        }
+        let whole = j == b.len() || !(b[j].is_ascii_alphanumeric() || b[j] == b'_');
+        if (1..=3).contains(&(k - i)) && (1..=2).contains(&(j - k)) && whole {
+            out.push((k, j));
+        }
+        i = j.max(i + 1);
+    }
+    out
+}
+
+/// Every mutation of one instruction line: each number set to each boundary,
+/// each register number moved, the last operand dropped or doubled, and each
+/// operand given or stripped of its `#`/`@` prefix. The line itself is never
+/// one of them.
+fn mutate(line: &str) -> Vec<String> {
+    let line = line.trim();
+    let (mnemonic, ops) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
+    let ops = ops.trim();
+    let mut out = std::collections::BTreeSet::new();
+    let with = |ops: &str| {
+        if ops.is_empty() {
+            mnemonic.to_string()
+        } else {
+            format!("{mnemonic} {ops}")
+        }
+    };
+    for (a, b) in number_spans(ops) {
+        for v in BOUNDARY {
+            out.insert(with(&format!("{}{v}{}", &ops[..a], &ops[b..])));
+        }
+    }
+    for (a, b) in register_number_spans(ops) {
+        for v in REGISTER {
+            out.insert(with(&format!("{}{v}{}", &ops[..a], &ops[b..])));
+        }
+    }
+    let parts: Vec<&str> = if ops.is_empty() {
+        vec![]
+    } else {
+        ops.split(',').map(str::trim).collect()
+    };
+    if let Some((last, rest)) = parts.split_last() {
+        out.insert(with(&rest.join(",")));
+        out.insert(with(&[parts.as_slice(), &[*last]].concat().join(",")));
+        for (i, p) in parts.iter().enumerate() {
+            let stripped = p.trim_start_matches(['#', '@', '*']).to_string();
+            for q in [format!("#{p}"), format!("@{p}"), stripped] {
+                let mut v: Vec<String> = parts.iter().map(|s| (*s).to_string()).collect();
+                v[i] = q;
+                out.insert(with(&v.join(",")));
+            }
+        }
+    }
+    out.remove(&with(ops));
+    out.into_iter().collect()
+}
+
+/// A stable 64-bit key for a mutant: its position in a CPU's sample depends
+/// on its own text alone, so a growing corpus adds mutants without reshuffling
+/// the ones already recorded.
+fn sample_key(cpu: &str, source: &str) -> u64 {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("{cpu}\n{source}").as_bytes());
+    u64::from_be_bytes(digest[..8].try_into().expect("eight bytes"))
+}
+
+/// Each CPU's mutants: every asl `form` verdict's instruction line, mutated,
+/// deduplicated by the mutated line, and sampled by [`sample_key`].
+fn asl_mutants(cpu: &str) -> Vec<(String, String)> {
+    let path = support::verdicts::corpus_path(cpu);
+    let corpus = verdict_corpus::Corpus::read(&path).expect("read corpus");
+    let mut by_line: BTreeMap<String, String> = BTreeMap::new();
+    for v in corpus.verdicts() {
+        if v.suite != Suite::Form || v.arbiter.tool != "asl" || v.outcome.bytes().is_none() {
+            continue;
+        }
+        let lines: Vec<&str> = v.source.split('\n').collect();
+        let Some(at) = lines
+            .iter()
+            .position(|l| l.starts_with('\t') && !l.trim().is_empty() && !is_setup(l))
+        else {
+            continue;
+        };
+        for mutated in mutate(lines[at]) {
+            let mut source: Vec<String> = lines.iter().map(|s| (*s).to_string()).collect();
+            source[at] = format!("\t{mutated}");
+            let source = source.join("\n");
+            // Keep the variant with the smallest key, so the choice is stable.
+            by_line
+                .entry(mutated)
+                .and_modify(|s| {
+                    if sample_key(cpu, &source) < sample_key(cpu, s) {
+                        s.clone_from(&source);
+                    }
+                })
+                .or_insert(source);
+        }
+    }
+    let mut all: Vec<(String, String)> = by_line.into_iter().collect();
+    all.sort_by_key(|(_, source)| sample_key(cpu, source));
+    all.truncate(MUTANTS_PER_CPU);
+    all
+}
+
+/// Record what asl does with each mutant: refuse it, or assemble it.
+///
+/// Every other suite starts from source the reference accepts, so none of them
+/// can see source asm198x accepts and the reference refuses. That is where
+/// silent wrong output hides: `ld r1,@r0` on the Z8000 used to assemble to an
+/// immediate load with no immediate (#1143). The verdicts are replayed by
+/// `verdict_replay`, which requires us to refuse what asl refused, except the
+/// cases `mutant-gaps.tsv` lists with their issues.
+#[test]
+#[ignore = "needs asl and p2bin"]
+fn mutant_refusals_record_from_asl() {
+    if !(have("asl") && have("p2bin")) {
+        panic!("asl and p2bin are needed to record mutant verdicts");
+    }
+    let tmp = support::scratch::dir("mutant");
+    let mut recorder = support::verdicts::Recorder::new();
+    let mut summary = Vec::new();
+    for cpu in ASL_CPUS {
+        let (mut refused, mut accepted, mut disagree, mut nonverdict) = (0, 0, 0, 0);
+        for (line, source) in asl_mutants(cpu) {
+            let outcome = ref_outcome(&tmp, &source, "asm", |src, out| {
+                let obj = src.with_extension("p");
+                let mut a = Command::new("asl");
+                a.arg("-q").arg(src).arg("-o").arg(&obj);
+                let mut b = Command::new("p2bin");
+                b.arg(&obj).arg(out);
+                vec![a, b]
+            });
+            let ours = support::verdicts::assemble_form(cpu, "asl", &source);
+            let case = || support::verdicts::CaseRef {
+                suite: Suite::Mutant,
+                cpu,
+                tool: "asl",
+                dialect: "asl",
+                case: format!("mutant: {line}"),
+                source: &source,
+            };
+            match outcome {
+                RefOutcome::Rejected { diagnostic } => {
+                    refused += 1;
+                    if matches!(ours, Some(Ok(_))) {
+                        disagree += 1;
+                    }
+                    recorder.record(case(), Outcome::Rejected { diagnostic });
+                }
+                RefOutcome::Bytes(bytes) => {
+                    accepted += 1;
+                    if ours.as_ref().and_then(|r| r.as_ref().ok()) != Some(&bytes) {
+                        disagree += 1;
+                    }
+                    recorder.record_bytes(case(), &bytes);
+                }
+                RefOutcome::NonVerdict { .. } => nonverdict += 1,
+            }
+        }
+        summary.push(format!(
+            "{cpu}: {refused} refused, {accepted} accepted, {disagree} where we differ, \
+             {nonverdict} not verdicts"
+        ));
+    }
+    let added = recorder.flush().expect("write the corpus");
+    eprintln!("mutants: {added} verdicts new or changed");
+    for line in &summary {
+        eprintln!("  {line}");
+    }
+}
+
+#[cfg(test)]
+mod mutate_tests {
+    use super::{mutate, number_spans, register_number_spans};
+
+    #[test]
+    fn numbers_are_found_whole() {
+        let ops = "r1,1234h(r2),#$ff,0x10,12";
+        let found: Vec<&str> = number_spans(ops).iter().map(|&(a, b)| &ops[a..b]).collect();
+        assert_eq!(found, ["1234h", "$ff", "0x10", "12"]);
+        // A register's number is not a number token.
+        assert!(number_spans("r12,rr2").is_empty());
+    }
+
+    #[test]
+    fn register_numbers_are_found_whole() {
+        let ops = "rr2,@r15,1234h(r3),p8";
+        let found: Vec<&str> = register_number_spans(ops)
+            .iter()
+            .map(|&(a, b)| &ops[a..b])
+            .collect();
+        assert_eq!(found, ["2", "15", "3", "8"]);
+    }
+
+    #[test]
+    fn mutants_differ_from_the_line_and_cover_each_rule() {
+        let m = mutate("ld r1,@r2");
+        assert!(!m.contains(&"ld r1,@r2".to_string()));
+        for want in [
+            "ld r0,@r2",
+            "ld r1,@r0",
+            "ld r1",
+            "ld r1,@r2,@r2",
+            "ld #r1,@r2",
+            "ld r1,r2",
+        ] {
+            assert!(m.contains(&want.to_string()), "missing `{want}` in {m:?}");
+        }
+        assert!(mutate("jp 1234h").contains(&"jp -1".to_string()));
+        assert!(mutate("nop").is_empty());
+    }
 }

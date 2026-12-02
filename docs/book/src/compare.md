@@ -26,7 +26,7 @@ exactly which build of which assembler produced the bytes we compare with:
 | Reference tool | The version we measured against | Instruction sets | Verdicts |
 |---|---|---|---|
 | `acme` | This is ACME, release 0.97 ("Zem"), 1 Aug 2025 | 1 | 1050 |
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | 14 | 3137 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | 14 | 6968 |
 | `ca65` | ca65 V2.19 - Git 8d86ca7 | 13 | 4216 |
 | `lwasm` | lwasm from lwtools 4.25 | 1 | 652 |
 | `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | 2 | 1852 |

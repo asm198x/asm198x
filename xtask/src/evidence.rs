@@ -63,6 +63,26 @@ pub fn markdown(repo: &Path) -> String {
         thousands(corpus.verdicts)
     );
 
+    let mutants = mutants(repo);
+    if mutants.verdicts > 0 {
+        let _ = writeln!(
+            out,
+            "**It refuses what the reference refuses.** Every check above starts \
+             from source the reference accepts, so {} mutants of that source, \
+             changed toward the invalid, are recorded too; the reference refused \
+             {} of them. Replay requires us to refuse those as well. {} \
+             case{} where we do not yet {} listed, under {} open issue{}, and a \
+             listed case that starts agreeing fails the build.\n",
+            thousands(mutants.verdicts),
+            thousands(mutants.refused),
+            mutants.gaps,
+            plural(mutants.gaps),
+            if mutants.gaps == 1 { "is" } else { "are" },
+            mutants.issues,
+            plural(mutants.issues),
+        );
+    }
+
     if let Some(parity) = parity(repo) {
         let _ = writeln!(
             out,
@@ -105,6 +125,49 @@ pub fn markdown(repo: &Path) -> String {
     );
 
     wrap(out.trim_end(), 80)
+}
+
+/// The mutant suite's figures: verdicts, the ones the reference refused, and
+/// the known gaps with the issues they sit under.
+struct Mutants {
+    verdicts: usize,
+    refused: usize,
+    gaps: usize,
+    issues: usize,
+}
+
+fn mutants(repo: &Path) -> Mutants {
+    let (mut verdicts, mut refused) = (0, 0);
+    for path in crate::divergences::corpus_files(repo) {
+        let Ok(corpus) = verdict_corpus::Corpus::read(&path) else {
+            continue;
+        };
+        for v in corpus.verdicts() {
+            if v.suite == verdict_corpus::Suite::Mutant {
+                verdicts += 1;
+                refused += usize::from(matches!(
+                    v.outcome,
+                    verdict_corpus::Outcome::Rejected { .. }
+                ));
+            }
+        }
+    }
+    let list = std::fs::read_to_string(repo.join("crates/asm198x/tests/verdicts/mutant-gaps.tsv"))
+        .unwrap_or_default();
+    let entries: Vec<&str> = list
+        .lines()
+        .filter(|l| !l.trim().is_empty() && !l.starts_with('#'))
+        .collect();
+    let issues: std::collections::BTreeSet<&str> = entries
+        .iter()
+        .filter_map(|l| l.split('\t').nth(1))
+        .collect();
+    Mutants {
+        verdicts,
+        refused,
+        gaps: entries.len(),
+        issues: issues.len(),
+    }
 }
 
 /// Wrap to the width the rest of the book is written at, so a generated block

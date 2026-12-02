@@ -5,9 +5,9 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.82`
-- **Corpus hash:** `2c6085f9277298873d5f40c6741a5b84977626edc80214ad21520273350d2c0e`
+- **Corpus hash:** `e48a638576663cc74aa4fbbd485b6117356730b39ee4027d4afebd926bcad9cf`
 - **Pinned curriculum:** `d33e74f38e34c24f8143c372bddf5dd1bec072de` (2026-11-06)
-- **CPUs:** 33, holding 14650 verdict(s)
+- **CPUs:** 33, holding 18481 verdict(s)
 
 ## 1802
 
@@ -15,7 +15,7 @@ Form coverage: **255/255** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 255 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 255, mutant 300 |
 
 No tracked divergences.
 
@@ -25,7 +25,7 @@ Form coverage: **245/245** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 245 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 245, mutant 300 |
 
 No tracked divergences.
 
@@ -117,7 +117,7 @@ Form coverage: **197/197** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 197 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 197, mutant 300 |
 
 No tracked divergences.
 
@@ -157,7 +157,7 @@ Form coverage: **214/214** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 214 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 214, mutant 300 |
 
 No tracked divergences.
 
@@ -167,7 +167,7 @@ Form coverage: **244/244** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 244 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 244, mutant 300 |
 
 No tracked divergences.
 
@@ -177,7 +177,7 @@ Form coverage: **30/30** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 30, sweep-chunk 50 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 30, mutant 231, sweep-chunk 50 |
 
 No tracked divergences.
 
@@ -187,7 +187,7 @@ Form coverage: **253/253** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 253 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 253, mutant 300 |
 
 No tracked divergences.
 
@@ -209,7 +209,7 @@ Form coverage: **96/96** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 96, sweep-chunk 78 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 96, mutant 300, sweep-chunk 78 |
 
 No tracked divergences.
 
@@ -219,7 +219,7 @@ Form coverage: **121/121** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 121 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 121, mutant 300 |
 
 No tracked divergences.
 
@@ -245,7 +245,7 @@ Form coverage: **203/203** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 203 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 203, mutant 300 |
 
 No tracked divergences.
 
@@ -255,7 +255,7 @@ Form coverage: **69/69** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 69, sweep-chunk 56 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 69, mutant 300, sweep-chunk 56 |
 
 No tracked divergences.
 
@@ -284,7 +284,7 @@ Form coverage: **312/312** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 312, sweep-chunk 96 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 312, mutant 300, sweep-chunk 96 |
 
 No tracked divergences.
 
@@ -294,7 +294,7 @@ Form coverage: **312/312** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 312, sweep-chunk 96 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 312, mutant 300, sweep-chunk 96 |
 
 No tracked divergences.
 
