@@ -342,6 +342,22 @@ pub(crate) struct Compare {
     pub minus_one: bool,
 }
 
+/// The symbol a dialect reads as the location counter, where a value starts.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Pc {
+    /// `*`: the 6502 family, and asl's Motorola-style chips (6800, PDP-11,
+    /// CP1610).
+    Star,
+    /// `*` or `@` (rgbasm). ca65 uses `@` for cheap-local labels instead, so
+    /// only rgbasm has this.
+    StarOrAt,
+    /// `$`, with `*` refused where a value starts: asl on the 8080, 1802, 8048,
+    /// SC/MP, F8, 2650, TMS7000, TMS9900 and Z8000. A `$` run into a letter or
+    /// digit is still read as a number, so the dialect's own number syntax
+    /// decides what `$10` means.
+    Dollar,
+}
+
 /// Expression-syntax knobs that vary by dialect. The bitwise/shift operators
 /// `& | << >>` are available in every dialect (the engine AST supports them);
 /// these knobs vary the `<`/`>` byte-prefix behaviour, what `^` means, and
@@ -356,11 +372,8 @@ pub(crate) struct ExprOpts {
     pub byte_prefix: bool,
     /// What `^` means.
     pub caret: Caret,
-    /// Whether `@` is the program-counter symbol (rgbasm). The 6502-family
-    /// dialects spell the PC `*`; ca65 uses `@` for cheap-local labels instead,
-    /// so this is off by default and only rgbasm turns it on. When on, `@`
-    /// tokenises exactly like `*` (a PC atom).
-    pub at_is_pc: bool,
+    /// Which symbol stands for the location counter.
+    pub pc: Pc,
     /// Whether `!` is a bitwise-OR operator, an alias for `|` at the same
     /// precedence (vasm). Verified against `vasmm68k_mot`: `(1<<6)!2` = 66,
     /// `6!1&3` = 7 (binds looser than `&`, like `|`). Off elsewhere — other
@@ -651,12 +664,31 @@ fn tokenize(
                 i += 1;
             }
             '*' => {
-                tokens.push(if after_value { Tok::Star } else { Tok::Pc });
+                if after_value {
+                    tokens.push(Tok::Star);
+                } else if opts.pc == Pc::Dollar {
+                    return Err(AsmError::new(
+                        line,
+                        "`*` is not the location counter here; it is `$`",
+                    ));
+                } else {
+                    tokens.push(Tok::Pc);
+                }
                 i += 1;
             }
             // rgbasm spells the program counter `@`; it tokenises as a PC atom,
             // the same node `*` produces for the other dialects.
-            '@' if opts.at_is_pc => {
+            '@' if opts.pc == Pc::StarOrAt => {
+                tokens.push(Tok::Pc);
+                i += 1;
+            }
+            // A `$` on its own is the location counter; one run into a letter
+            // or digit is left to the number branch below.
+            '$' if opts.pc == Pc::Dollar
+                && !chars
+                    .get(i + 1)
+                    .is_some_and(|c| c.is_ascii_alphanumeric() || *c == '_') =>
+            {
                 tokens.push(Tok::Pc);
                 i += 1;
             }
@@ -1619,7 +1651,7 @@ mod tests {
             prec,
             byte_prefix: true,
             caret: Caret::Xor,
-            at_is_pc: false,
+            pc: Pc::Star,
             bang_is_or: false,
         };
         fold_const(&parse_expr(raw, 1, num, opts).expect("parse"), &env, 1).expect("fold")

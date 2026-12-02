@@ -2839,7 +2839,7 @@ fn parse_value(anons: &Anons, zone: &str, raw: &str, line: usize) -> Result<Expr
             // keyword; `Power` also selects ACME's precedence ladder (bitwise/
             // shift looser than arithmetic).
             caret: mos6502::Caret::Power,
-            at_is_pc: false,
+            pc: crate::dialects::mos6502::Pc::Star,
         },
     )?;
     Ok(if zone.is_empty() {
