@@ -34,3 +34,6 @@ jobs:
         cargo xtask docs &&
         cargo update -p asm198x --manifest-path crates/asm198x-web/Cargo.toml
       release-branch-commit-message: "chore(release): regenerate documentation and the web shell's lockfile"
+      # The entry is written from crates/asm198x/changelog.d/ fragments
+      # (decisions/changelog-is-authored.md), before the command above runs.
+      changelog-fragments: true
