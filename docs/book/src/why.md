@@ -52,7 +52,7 @@ fixture somebody wrote by hand.
 **It refuses what the reference refuses.** Every check above starts from source
 the reference accepts, so 9,839 mutants of that source, changed toward the
 invalid, are recorded too; the reference refused 7,232 of them. Replay requires
-us to refuse those as well. 311 cases where we do not yet are listed, under 15
+us to refuse those as well. 306 cases where we do not yet are listed, under 15
 open issues, and a listed case that starts agreeing fails the build.
 
 **The curriculum assembles byte-identically.** 419 assembly sources from the
