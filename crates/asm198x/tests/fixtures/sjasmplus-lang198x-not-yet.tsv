@@ -48,7 +48,7 @@ Z80	Fixture define-numbers	cases 116 quotes_after_numeric	3 data, symbols and la
 Z80	Fixture define-numbers	cases 12 number_0_AA	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 13 number_0__X	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 130 chained_quotes	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture define-numbers	cases 132 struct	2 expressions and instructions	Identifier expected but 'S'found
+Z80	Fixture define-numbers	cases 132 struct	3 data, symbols and layout	Identifier expected but 'S'found
 Z80	Fixture define-numbers	cases 14 number_0__FF	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 15 number_0_FOO	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 16 number_0_DIGITS	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -146,8 +146,8 @@ Z80	Fixture digit-separators	cases 48 operator_11	3 data, symbols and layout	`DD
 Z80	Fixture digit-separators	cases 5 literal_5	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture digit-separators	cases 50 data	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture digit-separators	cases 53 define	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture digit-separators	cases 54 struct	2 expressions and instructions	Identifier expected but 'S'found
-Z80	Fixture digit-separators	cases 55 struct_multiline	2 expressions and instructions	Identifier expected but 'S'found
+Z80	Fixture digit-separators	cases 54 struct	3 data, symbols and layout	Identifier expected but 'S'found
+Z80	Fixture digit-separators	cases 55 struct_multiline	3 data, symbols and layout	Identifier expected but 'S'found
 Z80	Fixture digit-separators	cases 6 literal_6	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture digit-separators	cases 60 macro_hex	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture digit-separators	cases 61 macro_hex_first	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -342,7 +342,7 @@ Z80	Fixture forward-equ	cases 46 arithmetic_N-1_0	3 data, symbols and layout	`DD
 Z80	Fixture forward-equ	cases 47 arithmetic_N-1_2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 48 arithmetic_N-1_255	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 49 arithmetic_N-1_2147483647	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture forward-equ	cases 5 pair_cycle	2 expressions and instructions	`B` is not a value
+Z80	Fixture forward-equ	cases 5 pair_cycle	3 data, symbols and layout	`B` is not a value
 Z80	Fixture forward-equ	cases 50 arithmetic_N*3_0	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 51 arithmetic_N*3_2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 52 arithmetic_N*3_255	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -353,7 +353,7 @@ Z80	Fixture forward-equ	cases 56 arithmetic_N/3_255	3 data, symbols and layout	`
 Z80	Fixture forward-equ	cases 57 arithmetic_N/3_2147483647	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 58 arithmetic_N%3_0	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 59 arithmetic_N%3_2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture forward-equ	cases 6 division	2 expressions and instructions	division by zero in expression
+Z80	Fixture forward-equ	cases 6 division	3 data, symbols and layout	division by zero in expression
 Z80	Fixture forward-equ	cases 60 arithmetic_N%3_255	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 61 arithmetic_N%3_2147483647	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 62 arithmetic_N<<4_0	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -733,7 +733,7 @@ Z80	Fixture remainder	cases 226 original	4 device and output	`ASSERT` is not low
 Z80	Fixture remainder	cases 227 pc	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 228 symbols	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 23 signed_%_0_7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture remainder	cases 233 struct	2 expressions and instructions	Identifier expected but 'S'found
+Z80	Fixture remainder	cases 233 struct	3 data, symbols and layout	Identifier expected but 'S'found
 Z80	Fixture remainder	cases 235 forward	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 24 signed_%_1_-7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 25 signed_%_1_-2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -1456,7 +1456,6 @@ Z80	Fixture shift-widths	cases 98 matrix_<<_$ffffffff_-65	3 data, symbols and la
 Z80	Fixture shift-widths	cases 99 matrix_<<_$ffffffff_-33	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	@ escapes the module scope	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	ADD ADC SBC lone operand under abfw	3 data, symbols and layout	`OPT` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	ADD ADC SBC take a lone operand as A,operand	2 expressions and instructions	`add` has no form for these operands
 Z80	Probe	DEFINE is not module-scoped	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	DEVICE NONE is no device	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	DISPLAY emits nothing	4 device and output	`DISPLAY` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -1467,40 +1466,37 @@ Z80	Probe	DS count reaches a later EQU	2 expressions and instructions	PasmoNext 
 Z80	Probe	DS count that swings between passes	2 expressions and instructions	PasmoNext evaluates this as it reads the line, so everything it uses must be defined above
 Z80	Probe	ENDMOD closes as well as ENDMODULE	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT binds size and member offsets	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT embeds a structure and flattens its paths	2 expressions and instructions	Identifier expected but 'H'found
+Z80	Probe	STRUCT embeds a structure and flattens its paths	3 data, symbols and layout	Identifier expected but 'H'found
 Z80	Probe	STRUCT initialiser list across lines	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT initialiser nested group for an embedded member	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT initialiser values are expressions and DS takes no slot	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT initialiser values take the member width	2 expressions and instructions	Identifier expected but 'P'found
+Z80	Probe	STRUCT initialiser values take the member width	3 data, symbols and layout	Identifier expected but 'P'found
 Z80	Probe	STRUCT instance initialiser list	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT instance initialiser list without braces	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT instantiation emits defaults and binds addresses	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT is referenced before its definition	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT leaves the locals that follow it under the last label	2 expressions and instructions	Identifier expected but 'S'found
+Z80	Probe	STRUCT leaves the locals that follow it under the last label	3 data, symbols and layout	Identifier expected but 'S'found
 Z80	Probe	STRUCT member DS reaches a later EQU	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT member spellings DB DW DS and no-init	2 expressions and instructions	Identifier expected but 'B'found
-Z80	Probe	STRUCT reserves via DS times count	2 expressions and instructions	Identifier expected but 'S'found
+Z80	Probe	STRUCT member spellings DB DW DS and no-init	3 data, symbols and layout	Identifier expected but 'B'found
+Z80	Probe	STRUCT reserves via DS times count	3 data, symbols and layout	Identifier expected but 'S'found
 Z80	Probe	STRUCT sizes fold in ASSERT	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT under a module takes its prefix	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT unlabeled member reserves without a name	2 expressions and instructions	Identifier expected but 'R'found
+Z80	Probe	STRUCT unlabeled member reserves without a name	3 data, symbols and layout	Identifier expected but 'R'found
 Z80	Probe	STRUCT wide member types D24 and DWORD	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT with an initial offset	3 data, symbols and layout	End line expected
 Z80	Probe	a device changes no bytes	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	a fake index pair defaults and takes a negative displacement	2 expressions and instructions	`ld` has no form for these operands
-Z80	Probe	a fake through a macro parameter and a define	2 expressions and instructions	`ld` has no form for these operands
-Z80	Probe	a label binds to a fake's first instruction	2 expressions and instructions	`ld` has no form for these operands
+Z80	Probe	a label binds to a fake's first instruction	3 data, symbols and layout	expected an operand
 Z80	Probe	a macro expands into the invoking module	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	a module may be reopened	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	a parenthesised expression operand	2 expressions and instructions	PasmoNext reads `(` here as the start of an address, so nothing may follow its `)`
 Z80	Probe	a true assertion is silent	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	abyte adds an offset, and its two suffixed forms	3 data, symbols and layout	`ABYTE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	align defaults to 4	3 data, symbols and layout	Error ALIGN failed
-Z80	Probe	align takes a fill byte	2 expressions and instructions	bytes differ at 1: $00, not $FF
+Z80	Probe	align takes a fill byte	3 data, symbols and layout	bytes differ at 1: $00, not $FF
 Z80	Probe	an assertion sees a later label	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	bit graphics, eight characters to a byte	3 data, symbols and layout	`DG` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	block fills, with a byte and without	3 data, symbols and layout	`BLOCK` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	column-0 .end is a local label, not END	3 data, symbols and layout	`.end` is not a value
-Z80	Probe	column-0 mnemonics and directives are labels	2 expressions and instructions	`nop` is not a value
+Z80	Probe	column-0 mnemonics and directives are labels	3 data, symbols and layout	`nop` is not a value
 Z80	Probe	conditional keeps local scoping intact	3 data, symbols and layout	Duplicate label: .l
 Z80	Probe	directive byte	3 data, symbols and layout	`BYTE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	dot locals and qualified references	3 data, symbols and layout	Duplicate label: .l
@@ -1509,23 +1505,8 @@ Z80	Probe	dotted equ and define	3 data, symbols and layout	`.EQU` is not lowered
 Z80	Probe	dotted macro and repetition	3 data, symbols and layout	`.DB` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	dotted module	3 data, symbols and layout	`.MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	dz terminates and dc marks each string's last character	3 data, symbols and layout	`DZ` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	fake 16-bit arithmetic on de and hl	2 expressions and instructions	`adc` has no form for these operands
-Z80	Probe	fake instruction ld hl,de	2 expressions and instructions	`ld` has no form for these operands
-Z80	Probe	fake ld between register pairs	2 expressions and instructions	`ld` has no form for these operands
-Z80	Probe	fake ld loads a register pair	2 expressions and instructions	`ld` has no form for these operands
-Z80	Probe	fake ld stores a register pair	2 expressions and instructions	`ld` has no form for these operands
-Z80	Probe	fake ldd loads and steps	2 expressions and instructions	`ldd` has no form for these operands
-Z80	Probe	fake ldd stores and steps	2 expressions and instructions	`ldd` has no form for these operands
-Z80	Probe	fake ldi loads a register pair	2 expressions and instructions	`ldi` has no form for these operands
-Z80	Probe	fake ldi loads and steps	2 expressions and instructions	`ldi` has no form for these operands
-Z80	Probe	fake ldi stores a register pair	2 expressions and instructions	`ldi` has no form for these operands
-Z80	Probe	fake ldi stores and steps	2 expressions and instructions	`ldi` has no form for these operands
-Z80	Probe	fake shifts and rotates on register pairs	2 expressions and instructions	`rl` has no form for these operands
-Z80	Probe	fakes between colons	2 expressions and instructions	`ld` has no form for these operands
-Z80	Probe	fakes take square brackets and upper case	2 expressions and instructions	`ld` has no form for these operands
 Z80	Probe	forward reference inside a module	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	hex digit pairs, with commas and without	3 data, symbols and layout	`DH` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	index halves have four spellings	2 expressions and instructions	`ld` has no form for these operands
 Z80	Probe	locals qualify under modules	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	lowercase module spelling	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	macro local label with a parameter	3 data, symbols and layout	Duplicate label: .l
@@ -1534,9 +1515,7 @@ Z80	Probe	module qualifies its labels	3 data, symbols and layout	`MODULE` is not
 Z80	Probe	nested modules concatenate	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	qualified candidate shadows the global	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	reference falls back to the global	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	sli is sll	2 expressions and instructions	`sli` is not an instruction here
-Z80	Probe	square brackets do not spell the port	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Probe	temporary numeric labels	2 expressions and instructions	expected an operand
+Z80	Probe	temporary numeric labels	3 data, symbols and layout	expected an operand
 Z80	Probe	the CPC Plus has 32 pages	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	the Next has eight slots	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	the wider data directives	3 data, symbols and layout	`WORD` is not lowered yet (Lang198x's SjASMPlus front end)
