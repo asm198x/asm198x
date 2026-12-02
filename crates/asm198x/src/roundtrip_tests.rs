@@ -325,6 +325,45 @@ fn z8000_matches_asl_on_the_audit_gaps() {
     }
 }
 
+/// Two inputs asl refuses that used to assemble to the wrong instruction.
+/// R0 as a pointer or index put a zero in the mode field, which selects the
+/// immediate or direct mode instead: `ld r1,@r0` came out as an immediate
+/// load missing its immediate. And a byte immediate was masked, not checked,
+/// so `addb rl1,#100h` became `#0`.
+#[test]
+fn z8000_refuses_r0_pointers_and_oversized_bytes() {
+    for line in [
+        "ld r1,@r0",
+        "ld @r0,r1",
+        "clr @r0",
+        "jp @r0",
+        "ld r1,1234h(r0)",
+        "clr 1234h(r0)",
+        "addb rl1,#100h",
+        "cpb rl1,#-129",
+    ] {
+        assert!(
+            assemble_z8000(&format!("\torg 0\n\t{line}\n")).is_err(),
+            "`{line}` should be refused"
+        );
+    }
+    for line in ["ld r1,@rr0", "jp @rr0", "ldir @rr0,@rr2,r3", "push @rr0,r1"] {
+        assert!(
+            assemble_z8001(&format!("\torg 0\n\t{line}\n")).is_err(),
+            "`{line}` should be refused"
+        );
+    }
+    // The ends of the byte range still assemble, replicated, as asl writes them.
+    for (line, want) in [
+        ("addb rl1,#255", [0x00u8, 0x09, 0xFF, 0xFF]),
+        ("addb rl1,#-128", [0x00, 0x09, 0x80, 0x80]),
+    ] {
+        let got = assemble_z8000(&format!("\torg 0\n\t{line}\n"))
+            .unwrap_or_else(|e| panic!("`{line}` should assemble: {e:?}"));
+        assert_eq!(got.bytes, want, "{line}");
+    }
+}
+
 #[test]
 fn round_trips_z8000_stack_through_asl_syntax() {
     // Increment 5: PUSH/POP/PUSHL/POPL across the value operand's modes, plus
