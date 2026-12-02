@@ -33,3 +33,4 @@ thing, and link the pull request:
 
 A releasing change with nothing to tell a reader takes the `no-changelog`
 label instead.
+
