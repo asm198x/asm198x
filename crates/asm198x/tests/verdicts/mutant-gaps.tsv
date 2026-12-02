@@ -1,177 +1,315 @@
-# Mutant verdicts asm198x is known to get wrong: cpu, issue, case.
+# Mutant verdicts asm198x is known to get wrong: cpu, dialect, issue, case.
 # Replay requires each listed case to still disagree with the reference;
 # a case that starts agreeing fails until its line is deleted here.
-# Recorded by `mutant_refusals_record_from_asl` in tests/conformance.rs.
-1802	#1150	mutant: b2 65536
-1802	#1150	mutant: b4 -129
-1802	#1150	mutant: b4 256
-1802	#1150	mutant: b4 32768
-1802	#1150	mutant: bdf -1
-1802	#1150	mutant: bdf 65536
-1802	#1150	mutant: bn1 256
-1802	#1150	mutant: bn1 65536
-1802	#1150	mutant: bn2 -1
-1802	#1150	mutant: bn2 -32769
-1802	#1150	mutant: bn2 256
-1802	#1150	mutant: bn3 -129
-1802	#1150	mutant: bn3 -32769
-1802	#1150	mutant: bn4 32768
-1802	#1150	mutant: bn4 65536
-1802	#1150	mutant: bnf -1
-1802	#1150	mutant: bnf -32769
-1802	#1150	mutant: bnf 32768
-1802	#1150	mutant: bnf 65536
-1802	#1150	mutant: bq -1
-1802	#1150	mutant: bq 32768
-1802	#1150	mutant: br -32769
-1802	#1150	mutant: lbnq -1
-1802	#1150	mutant: lbnq -129
-1802	#1150	mutant: lbnz -1
-1802	#1150	mutant: lbq -1
-1802	#1150	mutant: lbr -129
-2650	#1150	mutant: andr,r3 -1
-2650	#1150	mutant: bsfr,eq -1
-2650	#1150	mutant: bsnr,r1 -1
-2650	#1150	mutant: iorr,r0 -1
-2650	#1150	mutant: iorr,r3 -1
-6800	#1151	mutant: adcb -1
-6800	#1151	mutant: adcb -1,x
-6800	#1151	mutant: adcb -129
-6800	#1151	mutant: adda -1
-6800	#1151	mutant: adda -1,x
-6800	#1151	mutant: anda -1
-6800	#1151	mutant: asl -129
-6800	#1151	mutant: asr -129
-6800	#1151	mutant: bita -129
-6800	#1151	mutant: cmpa -1
-6800	#1151	mutant: cmpb -129
-6800	#1151	mutant: com -129
-6800	#1151	mutant: eora -1
-6800	#1151	mutant: eora -129
-6800	#1151	mutant: lds -129
-6800	#1151	mutant: neg -129
-6800	#1151	mutant: sbca -1,x
-6800	#1151	mutant: stx -129
-6800	#1151	mutant: subb -129
-8048	#1150	mutant: djnz r0,32768
-8048	#1150	mutant: djnz r1,-1
-8048	#1150	mutant: djnz r4,-1
-8048	#1150	mutant: djnz r4,-129
-8048	#1150	mutant: djnz r4,256
-8048	#1150	mutant: djnz r4,65536
-8048	#1150	mutant: djnz r6,256
-8048	#1150	mutant: djnz r7,-129
-8048	#1150	mutant: jb0 -1
-8048	#1150	mutant: jb0 32768
-8048	#1150	mutant: jb1 65536
-8048	#1150	mutant: jb4 65536
-8048	#1150	mutant: jb5 -129
-8048	#1150	mutant: jb5 -32769
-8048	#1150	mutant: jc -1
-8048	#1150	mutant: jf0 65536
-8048	#1150	mutant: jf1 -1
-8048	#1150	mutant: jnc -129
-8048	#1150	mutant: jni -32769
-8048	#1150	mutant: jni 32768
-8048	#1150	mutant: jnt0 -32769
-8048	#1150	mutant: jnt0 65536
-8048	#1150	mutant: jnt1 32768
-8048	#1150	mutant: jnt1 65536
-8048	#1150	mutant: jt0 32768
-8048	#1150	mutant: jt0 65536
-8048	#1150	mutant: jtf -32769
-8048	#1150	mutant: jtf 65536
-8048	#1150	mutant: jz 32768
-F8	#1150	mutant: bf 1,-1
-F8	#1150	mutant: bf 10,-1
-F8	#1150	mutant: bf 9,-1
-F8	#1150	mutant: bt 0,-1
-F8	#1150	mutant: bt 1,-1
-F8	#1150	mutant: bt 2,-1
-F8	#1150	mutant: bt 4,-1
-F8	#1150	mutant: bt 7,-1
-F8	#1150	mutant: jmp -1
-F8	#1150	mutant: pi -1
-F8	#1150	mutant: pi -129
-PDP-11	#1155	mutant: jmp @(r0)
-SC/MP	#1151	mutant: add 255(1)
-SC/MP	#1151	mutant: add @255(1)
-SC/MP	#1151	mutant: and @255(3)
-SC/MP	#1151	mutant: cad 255(2)
-SC/MP	#1151	mutant: cad 255(3)
-SC/MP	#1151	mutant: cad @255(1)
-SC/MP	#1151	mutant: cad @255(2)
-SC/MP	#1151	mutant: cad @255(3)
-SC/MP	#1151	mutant: dld 255(3)
-SC/MP	#1151	mutant: ild 255(3)
-SC/MP	#1151	mutant: jmp 255(3)
-SC/MP	#1151	mutant: jp 255(3)
-SC/MP	#1151	mutant: ld 255(1)
-SC/MP	#1151	mutant: or 255(0)
-SC/MP	#1151	mutant: or 255(1)
-SC/MP	#1151	mutant: or 255(2)
-SC/MP	#1151	mutant: st 255(3)
-SC/MP	#1151	mutant: st @255(2)
-SC/MP	#1151	mutant: xor @255(2)
-TMS7000	#1150	mutant: djnz a,-1
-TMS7000	#1153	mutant: adc @r18,a
-TMS7000	#1153	mutant: add @r18,r18
-TMS7000	#1153	mutant: btjo #r18,a,00005H
-TMS7000	#1153	mutant: btjop %012H,@p18,00006H
-TMS7000	#1153	mutant: btjop b,@p18,00005H
-TMS7000	#1153	mutant: btjz @r18,r18,00006H
-TMS7000	#1153	mutant: btjz r18,@r18,00006H
-TMS7000	#1153	mutant: btjzp %012H,@p18,00006H
-TMS7000	#1153	mutant: cmp #r18,b
-TMS7000	#1153	mutant: cmpa r18
-TMS7000	#1153	mutant: dac @r18,a
-TMS7000	#1153	mutant: dac r18,@r18
-TMS7000	#1153	mutant: decd @r18
-TMS7000	#1153	mutant: dsb r18,@r18
-TMS7000	#1153	mutant: lda r18
-TMS7000	#1153	mutant: mov a,@r18
-TMS7000	#1153	mutant: movp a,@p18
-TMS7000	#1153	mutant: mpy #r18,b
-TMS7000	#1153	mutant: orp a,@p18
-TMS7000	#1153	mutant: rl @r18
-TMS7000	#1153	mutant: sbb @r18,b
-TMS7000	#1153	mutant: sta 03412H
-TMS7000	#1153	mutant: sub #r18,a
-TMS7000	#1153	mutant: sub @r18,r18
-TMS9900	#1151	mutant: lwpi -1
-TMS9900	#1154	mutant: bl @r0
-TMS9900	#1154	mutant: c @r0,r0
-TMS9900	#1154	mutant: czc @r0,r0
-TMS9900	#1154	mutant: dect @r0
-TMS9900	#1154	mutant: jl @01002H
-TMS9900	#1154	mutant: jmp @01002H
-TMS9900	#1154	mutant: mov @r0,r0
-TMS9900	#1154	mutant: movb @r0,r0
-TMS9900	#1154	mutant: s @r0,r0
-TMS9900	#1154	mutant: s r0,@r0
-TMS9900	#1154	mutant: sb r0,@r0
-TMS9900	#1154	mutant: soc r0,@r0
-TMS9900	#1154	mutant: socb @r0,r0
-TMS9900	#1154	mutant: socb r0,@r0
-TMS9900	#1154	mutant: swpb @r0
-TMS9900	#1154	mutant: szc r0,@r0
-TMS9900	#1154	mutant: szcb r0,@r0
-TMS9900	#1154	mutant: xor @r0,r0
-Z8000	#1151	mutant: exb rh1,-129(r1)
-Z8000	#1151	mutant: lda r1,-129(r1)
-Z8000	#1151	mutant: ldm r1,-129,#3
-Z8000	#1151	mutant: subb rh1,-1(r1)
-Z8000	#1151	mutant: subl rr2,-1
-Z8000	#1151	mutant: subl rr2,-129(r1)
-Z8000	#1152	mutant: di vi,vi
-Z8000	#1152	mutant: rr r1,##1
-Z8000	#1152	mutant: srab rh1,##1
-Z8000	#1152	mutant: trtib @r4,@r6,r1
-Z8000	#1156	mutant: ex @r1,r1
-Z8001	#1151	mutant: cpb rh1,<<0>>-129
-Z8001	#1151	mutant: ldm r1,<<0>>-129,#3
-Z8001	#1151	mutant: out -129,r1
-Z8001	#1152	mutant: setflg c,c
-Z8001	#1152	mutant: sllb rh1,##1
-Z8001	#1152	mutant: trdrb @rr4,@rr6,r1
-Z8001	#1156	mutant: ldm <<0>>02000H,r1,3
+# Recorded by the `mutant_refusals_record_from_*` tests in tests/conformance.rs.
+1802	asl	#1150	mutant: b2 65536
+1802	asl	#1150	mutant: b4 -129
+1802	asl	#1150	mutant: b4 256
+1802	asl	#1150	mutant: b4 32768
+1802	asl	#1150	mutant: bdf -1
+1802	asl	#1150	mutant: bdf 65536
+1802	asl	#1150	mutant: bn1 256
+1802	asl	#1150	mutant: bn1 65536
+1802	asl	#1150	mutant: bn2 -1
+1802	asl	#1150	mutant: bn2 -32769
+1802	asl	#1150	mutant: bn2 256
+1802	asl	#1150	mutant: bn3 -129
+1802	asl	#1150	mutant: bn3 -32769
+1802	asl	#1150	mutant: bn4 32768
+1802	asl	#1150	mutant: bn4 65536
+1802	asl	#1150	mutant: bnf -1
+1802	asl	#1150	mutant: bnf -32769
+1802	asl	#1150	mutant: bnf 32768
+1802	asl	#1150	mutant: bnf 65536
+1802	asl	#1150	mutant: bq -1
+1802	asl	#1150	mutant: bq 32768
+1802	asl	#1150	mutant: br -32769
+1802	asl	#1150	mutant: lbnq -1
+1802	asl	#1150	mutant: lbnq -129
+1802	asl	#1150	mutant: lbnz -1
+1802	asl	#1150	mutant: lbq -1
+1802	asl	#1150	mutant: lbr -129
+2650	asl	#1150	mutant: andr,r3 -1
+2650	asl	#1150	mutant: bsfr,eq -1
+2650	asl	#1150	mutant: bsnr,r1 -1
+2650	asl	#1150	mutant: iorr,r0 -1
+2650	asl	#1150	mutant: iorr,r3 -1
+45GS02	ca65	#1160	mutant: aslq 65536,x
+45GS02	ca65	#1160	mutant: deq 65536,x
+6502	acme	#1158	mutant: AND -1,X
+6502	acme	#1158	mutant: AND -129,X
+6502	acme	#1158	mutant: CPX -129
+6502	acme	#1158	mutant: CPY -1
+6502	acme	#1158	mutant: DEC -1
+6502	acme	#1158	mutant: DEC -1,X
+6502	acme	#1158	mutant: EOR -1,X
+6502	acme	#1158	mutant: EOR -129
+6502	acme	#1158	mutant: LDX -1
+6502	acme	#1158	mutant: LDX -1,Y
+6502	acme	#1158	mutant: LDX -129,Y
+6502	acme	#1158	mutant: LDY -1,X
+6502	acme	#1158	mutant: LSR -129
+6502	acme	#1158	mutant: LSR -129,X
+6502	acme	#1158	mutant: ORA -129
+6502	acme	#1158	mutant: ROL -1
+6502	acme	#1158	mutant: ROL -129
+6502	acme	#1158	mutant: ROL -129,X
+6502	acme	#1158	mutant: SBC -1
+6502	acme	#1158	mutant: SBC -1,X
+6502	acme	#1158	mutant: SBC -129,X
+6502	acme	#1158	mutant: STA -129,X
+6502	ca65	#1160	mutant: Z = -32769
+65816	ca65	#1160	mutant: eor -129,y
+65816	ca65	#1160	mutant: jmp -32769
+65816	ca65	#1160	mutant: jsr -32769
+6800	asl	#1151	mutant: adcb -1
+6800	asl	#1151	mutant: adcb -1,x
+6800	asl	#1151	mutant: adcb -129
+6800	asl	#1151	mutant: adda -1
+6800	asl	#1151	mutant: adda -1,x
+6800	asl	#1151	mutant: anda -1
+6800	asl	#1151	mutant: asl -129
+6800	asl	#1151	mutant: asr -129
+6800	asl	#1151	mutant: bita -129
+6800	asl	#1151	mutant: cmpa -1
+6800	asl	#1151	mutant: cmpb -129
+6800	asl	#1151	mutant: com -129
+6800	asl	#1151	mutant: eora -1
+6800	asl	#1151	mutant: eora -129
+6800	asl	#1151	mutant: lds -129
+6800	asl	#1151	mutant: neg -129
+6800	asl	#1151	mutant: sbca -1,x
+6800	asl	#1151	mutant: stx -129
+6800	asl	#1151	mutant: subb -129
+68000	vasm	#1165	mutant: addi.w #65536,16(a2)
+68000	vasm	#1165	mutant: addq.w #0,a2
+68000	vasm	#1165	mutant: addq.w #65536,$3000
+68000	vasm	#1165	mutant: and.w #$12(pc),d1
+68000	vasm	#1165	mutant: bclr #256,16(a2,d3.w)
+68000	vasm	#1165	mutant: bclr #3,65536.w
+68000	vasm	#1165	mutant: bset #-1,$3000
+68000	vasm	#1165	mutant: btst #-1,$14(pc)
+68000	vasm	#1165	mutant: btst #-32769,d1
+68000	vasm	#1165	mutant: cmpi.w #-32769,$3000
+68000	vasm	#1165	mutant: move.w #-32769,16(a2)
+68000	vasm	#1165	mutant: move.w #-32769,d1
+68000	vasm	#1165	mutant: move.w #65536,$20.w
+68000	vasm	#1165	mutant: move.w #65536,(a2)+
+68000	vasm	#1165	mutant: move.w @16(a2,d3.w),(a2)
+68000	vasm	#1165	mutant: move.w @16(a2,d3.w),-(a2)
+68000	vasm	#1165	mutant: movem.w -32769.w,d0/a7
+68000	vasm	#1165	mutant: rol.w #-129,d1
+68000	vasm	#1165	mutant: roxr.w #-129,d1
+68000	vasm	#1165	mutant: st.b @16(a2)
+68000	vasm	#1165	mutant: subq.w #0,$20.w
+68000	vasm	#1165	mutant: subq.w #255,(a2)
+68000	vasm	#1165	mutant: trap #-1
+6809	lwasm	#1161	mutant: addd -32769
+6809	lwasm	#1161	mutant: bcs #$0004
+6809	lwasm	#1161	mutant: bge #$0004
+6809	lwasm	#1161	mutant: bhi #$0004
+6809	lwasm	#1161	mutant: cmpu #-32769
+6809	lwasm	#1161	mutant: cmpx #65536
+6809	lwasm	#1161	mutant: cmpy -32769
+6809	lwasm	#1161	mutant: jmp -32769
+6809	lwasm	#1161	mutant: lbcc -32769
+6809	lwasm	#1161	mutant: lbgt #$0006
+6809	lwasm	#1161	mutant: lbls #$0006
+6809	lwasm	#1161	mutant: lblt -32769
+6809	lwasm	#1161	mutant: lbne 65536
+6809	lwasm	#1161	mutant: lbpl #$0006
+6809	lwasm	#1161	mutant: lbpl -32769
+6809	lwasm	#1161	mutant: lbrn -32769
+6809	lwasm	#1161	mutant: ldd #65536
+6809	lwasm	#1161	mutant: ldy #65536
+6809	lwasm	#1161	mutant: lsr -32769
+6809	lwasm	#1161	mutant: sbca -32769
+6809	lwasm	#1161	mutant: stx -32769
+8048	asl	#1150	mutant: djnz r0,32768
+8048	asl	#1150	mutant: djnz r1,-1
+8048	asl	#1150	mutant: djnz r4,-1
+8048	asl	#1150	mutant: djnz r4,-129
+8048	asl	#1150	mutant: djnz r4,256
+8048	asl	#1150	mutant: djnz r4,65536
+8048	asl	#1150	mutant: djnz r6,256
+8048	asl	#1150	mutant: djnz r7,-129
+8048	asl	#1150	mutant: jb0 -1
+8048	asl	#1150	mutant: jb0 32768
+8048	asl	#1150	mutant: jb1 65536
+8048	asl	#1150	mutant: jb4 65536
+8048	asl	#1150	mutant: jb5 -129
+8048	asl	#1150	mutant: jb5 -32769
+8048	asl	#1150	mutant: jc -1
+8048	asl	#1150	mutant: jf0 65536
+8048	asl	#1150	mutant: jf1 -1
+8048	asl	#1150	mutant: jnc -129
+8048	asl	#1150	mutant: jni -32769
+8048	asl	#1150	mutant: jni 32768
+8048	asl	#1150	mutant: jnt0 -32769
+8048	asl	#1150	mutant: jnt0 65536
+8048	asl	#1150	mutant: jnt1 32768
+8048	asl	#1150	mutant: jnt1 65536
+8048	asl	#1150	mutant: jt0 32768
+8048	asl	#1150	mutant: jt0 65536
+8048	asl	#1150	mutant: jtf -32769
+8048	asl	#1150	mutant: jtf 65536
+8048	asl	#1150	mutant: jz 32768
+F8	asl	#1150	mutant: bf 1,-1
+F8	asl	#1150	mutant: bf 10,-1
+F8	asl	#1150	mutant: bf 9,-1
+F8	asl	#1150	mutant: bt 0,-1
+F8	asl	#1150	mutant: bt 1,-1
+F8	asl	#1150	mutant: bt 2,-1
+F8	asl	#1150	mutant: bt 4,-1
+F8	asl	#1150	mutant: bt 7,-1
+F8	asl	#1150	mutant: jmp -1
+F8	asl	#1150	mutant: pi -1
+F8	asl	#1150	mutant: pi -129
+M740	ca65	#1159	mutant: bbc0 a, -1
+M740	ca65	#1159	mutant: bbc5 a, -1
+M740	ca65	#1159	mutant: bbc5 a, 0
+M740	ca65	#1159	mutant: bbc6 a, -1
+M740	ca65	#1159	mutant: bbc6 a,2
+M740	ca65	#1159	mutant: bbs1 a,2
+M740	ca65	#1159	mutant: bbs5 a,2
+M740	ca65	#1159	mutant: bbs6 a,2
+PDP-11	asl	#1155	mutant: jmp @(r0)
+SC/MP	asl	#1151	mutant: add 255(1)
+SC/MP	asl	#1151	mutant: add @255(1)
+SC/MP	asl	#1151	mutant: and @255(3)
+SC/MP	asl	#1151	mutant: cad 255(2)
+SC/MP	asl	#1151	mutant: cad 255(3)
+SC/MP	asl	#1151	mutant: cad @255(1)
+SC/MP	asl	#1151	mutant: cad @255(2)
+SC/MP	asl	#1151	mutant: cad @255(3)
+SC/MP	asl	#1151	mutant: dld 255(3)
+SC/MP	asl	#1151	mutant: ild 255(3)
+SC/MP	asl	#1151	mutant: jmp 255(3)
+SC/MP	asl	#1151	mutant: jp 255(3)
+SC/MP	asl	#1151	mutant: ld 255(1)
+SC/MP	asl	#1151	mutant: or 255(0)
+SC/MP	asl	#1151	mutant: or 255(1)
+SC/MP	asl	#1151	mutant: or 255(2)
+SC/MP	asl	#1151	mutant: st 255(3)
+SC/MP	asl	#1151	mutant: st @255(2)
+SC/MP	asl	#1151	mutant: xor @255(2)
+SWEET16	ca65	#1160	mutant: set r9,@$1234
+TMS7000	asl	#1150	mutant: djnz a,-1
+TMS7000	asl	#1153	mutant: adc @r18,a
+TMS7000	asl	#1153	mutant: add @r18,r18
+TMS7000	asl	#1153	mutant: btjo #r18,a,00005H
+TMS7000	asl	#1153	mutant: btjop %012H,@p18,00006H
+TMS7000	asl	#1153	mutant: btjop b,@p18,00005H
+TMS7000	asl	#1153	mutant: btjz @r18,r18,00006H
+TMS7000	asl	#1153	mutant: btjz r18,@r18,00006H
+TMS7000	asl	#1153	mutant: btjzp %012H,@p18,00006H
+TMS7000	asl	#1153	mutant: cmp #r18,b
+TMS7000	asl	#1153	mutant: cmpa r18
+TMS7000	asl	#1153	mutant: dac @r18,a
+TMS7000	asl	#1153	mutant: dac r18,@r18
+TMS7000	asl	#1153	mutant: decd @r18
+TMS7000	asl	#1153	mutant: dsb r18,@r18
+TMS7000	asl	#1153	mutant: lda r18
+TMS7000	asl	#1153	mutant: mov a,@r18
+TMS7000	asl	#1153	mutant: movp a,@p18
+TMS7000	asl	#1153	mutant: mpy #r18,b
+TMS7000	asl	#1153	mutant: orp a,@p18
+TMS7000	asl	#1153	mutant: rl @r18
+TMS7000	asl	#1153	mutant: sbb @r18,b
+TMS7000	asl	#1153	mutant: sta 03412H
+TMS7000	asl	#1153	mutant: sub #r18,a
+TMS7000	asl	#1153	mutant: sub @r18,r18
+TMS9900	asl	#1151	mutant: lwpi -1
+TMS9900	asl	#1154	mutant: bl @r0
+TMS9900	asl	#1154	mutant: c @r0,r0
+TMS9900	asl	#1154	mutant: czc @r0,r0
+TMS9900	asl	#1154	mutant: dect @r0
+TMS9900	asl	#1154	mutant: jl @01002H
+TMS9900	asl	#1154	mutant: jmp @01002H
+TMS9900	asl	#1154	mutant: mov @r0,r0
+TMS9900	asl	#1154	mutant: movb @r0,r0
+TMS9900	asl	#1154	mutant: s @r0,r0
+TMS9900	asl	#1154	mutant: s r0,@r0
+TMS9900	asl	#1154	mutant: sb r0,@r0
+TMS9900	asl	#1154	mutant: soc r0,@r0
+TMS9900	asl	#1154	mutant: socb @r0,r0
+TMS9900	asl	#1154	mutant: socb r0,@r0
+TMS9900	asl	#1154	mutant: swpb @r0
+TMS9900	asl	#1154	mutant: szc r0,@r0
+TMS9900	asl	#1154	mutant: szcb r0,@r0
+TMS9900	asl	#1154	mutant: xor @r0,r0
+Z80	pasmonext	#1162	mutant: JP C,#$1234
+Z80	pasmonext	#1162	mutant: LD IXL,#$12
+Z80	pasmonext	#1162	mutant: RET @P
+Z80	sjasmplus	#1164	mutant: ADC #A,IYL
+Z80	sjasmplus	#1164	mutant: ADD #A,IXH
+Z80	sjasmplus	#1164	mutant: BIT 32768,(HL)
+Z80	sjasmplus	#1164	mutant: BIT 32768,E
+Z80	sjasmplus	#1164	mutant: CALL P,$1234,$1234
+Z80	sjasmplus	#1164	mutant: CALL Z,$1234,$1234
+Z80	sjasmplus	#1164	mutant: DEC IXL,IXL
+Z80	sjasmplus	#1164	mutant: JP P,$1234,$1234
+Z80	sjasmplus	#1164	mutant: OR IXH,IXH
+Z80	sjasmplus	#1164	mutant: POP IX,IX
+Z80	sjasmplus	#1164	mutant: RES 256,B
+Z80	sjasmplus	#1164	mutant: RES 256,C
+Z80	sjasmplus	#1164	mutant: RES 32768,C
+Z80	sjasmplus	#1164	mutant: RES 32768,D
+Z80	sjasmplus	#1164	mutant: RL (HL),(HL)
+Z80	sjasmplus	#1164	mutant: RLC C,C
+Z80	sjasmplus	#1164	mutant: RR (HL),(HL)
+Z80	sjasmplus	#1164	mutant: RRC B,B
+Z80	sjasmplus	#1164	mutant: RST 65536
+Z80	sjasmplus	#1164	mutant: SLA A,A
+Z80	sjasmplus	#1164	mutant: SRA H,H
+Z80	sjasmplus	#1164	mutant: SUB IXH,IXH
+Z8000	asl	#1151	mutant: exb rh1,-129(r1)
+Z8000	asl	#1151	mutant: lda r1,-129(r1)
+Z8000	asl	#1151	mutant: ldm r1,-129,#3
+Z8000	asl	#1151	mutant: subb rh1,-1(r1)
+Z8000	asl	#1151	mutant: subl rr2,-1
+Z8000	asl	#1151	mutant: subl rr2,-129(r1)
+Z8000	asl	#1152	mutant: di vi,vi
+Z8000	asl	#1152	mutant: rr r1,##1
+Z8000	asl	#1152	mutant: srab rh1,##1
+Z8000	asl	#1152	mutant: trtib @r4,@r6,r1
+Z8000	asl	#1156	mutant: ex @r1,r1
+Z8001	asl	#1151	mutant: cpb rh1,<<0>>-129
+Z8001	asl	#1151	mutant: ldm r1,<<0>>-129,#3
+Z8001	asl	#1151	mutant: out -129,r1
+Z8001	asl	#1152	mutant: setflg c,c
+Z8001	asl	#1152	mutant: sllb rh1,##1
+Z8001	asl	#1152	mutant: trdrb @rr4,@rr6,r1
+Z8001	asl	#1156	mutant: ldm <<0>>02000H,r1,3
+Z80N	pasmonext	#1162	mutant: ADD BC,#$1234
+Z80N	pasmonext	#1162	mutant: ADD DE,#$1234
+Z80N	pasmonext	#1162	mutant: ADD HL,#$1234
+Z80N	pasmonext	#1162	mutant: ADD HL,A,A
+Z80N	pasmonext	#1162	mutant: NEXTREG #$12,$12
+Z80N	pasmonext	#1162	mutant: NEXTREG #$12,A
+Z80N	pasmonext	#1162	mutant: NEXTREG $12,#$12
+Z80N	pasmonext	#1162	mutant: PUSH #$1234
+Z80N	pasmonext	#1162	mutant: PUSH $1234,$1234
+Z80N	pasmonext	#1162	mutant: PUSH 255
+Z80N	pasmonext	#1162	mutant: PUSH 256
+Z80N	pasmonext	#1162	mutant: PUSH 32768
+Z80N	pasmonext	#1162	mutant: TEST #$12
+Z80N	sjasmplus	#1164	mutant: ADD #BC,$1234
+Z80N	sjasmplus	#1164	mutant: ADD #BC,A
+Z80N	sjasmplus	#1164	mutant: ADD #DE,$1234
+Z80N	sjasmplus	#1164	mutant: ADD #DE,A
+Z80N	sjasmplus	#1164	mutant: ADD BC,$1234,$1234
+Z80N	sjasmplus	#1164	mutant: ADD BC,A,A
+Z80N	sjasmplus	#1164	mutant: ADD DE,$1234,$1234
+Z80N	sjasmplus	#1164	mutant: ADD DE,A,A
+Z80N	sjasmplus	#1164	mutant: ADD HL,$1234,$1234
+Z80N	sjasmplus	#1164	mutant: ADD HL,A,A
+Z80N	sjasmplus	#1164	mutant: JP (C),(C)
+Z80N	sjasmplus	#1164	mutant: MIRROR
+Z80N	sjasmplus	#1164	mutant: PUSH $1234,$1234
+sm83	rgbasm	#1163	mutant: jr z,65536
+sm83	rgbasm	#1163	mutant: ld hl,sp+-32769
+sm83	rgbasm	#1163	mutant: ldh [$ff00+256],a
+sm83	rgbasm	#1163	mutant: ldh [$ff1+$12],a
+sm83	rgbasm	#1163	mutant: ldh [256+$12],a
+sm83	rgbasm	#1163	mutant: ldh a,[$ff00+256]

@@ -5,9 +5,9 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.82`
-- **Corpus hash:** `e48a638576663cc74aa4fbbd485b6117356730b39ee4027d4afebd926bcad9cf`
+- **Corpus hash:** `826d78882d7c34ada7d9213d77c7c3607fadd6e20914b34827649b548432e9c4`
 - **Pinned curriculum:** `d33e74f38e34c24f8143c372bddf5dd1bec072de` (2026-11-06)
-- **CPUs:** 33, holding 18481 verdict(s)
+- **CPUs:** 33, holding 24489 verdict(s)
 
 ## 1802
 
@@ -33,7 +33,7 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 264 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 264 |
 
 No tracked divergences.
 
@@ -41,7 +41,7 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 339 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 339 |
 
 No tracked divergences.
 
@@ -51,8 +51,8 @@ Form coverage: **151/151** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `acme` | This is ACME, release 0.97 ("Zem"), 1 Aug 2025 | curriculum 138, form 151, fuzz 100, pattern 542, probe 119 |
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | curriculum 51, form 151, fuzz 100, pattern 434, probe 524 |
+| `acme` | This is ACME, release 0.97 ("Zem"), 1 Aug 2025 | curriculum 138, form 151, fuzz 100, mutant 300, pattern 542, probe 119 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | curriculum 51, form 151, fuzz 100, mutant 300, pattern 434, probe 524 |
 
 Tracked divergences — differences we know about and check:
 
@@ -63,7 +63,7 @@ Tracked divergences — differences we know about and check:
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 190 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 190 |
 
 No tracked divergences.
 
@@ -71,7 +71,7 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 221 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 221 |
 
 No tracked divergences.
 
@@ -81,7 +81,7 @@ Form coverage: **270/270** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | form 270, probe 75 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | form 270, mutant 300, probe 75 |
 
 Tracked divergences — differences we know about and check:
 
@@ -91,7 +91,7 @@ Tracked divergences — differences we know about and check:
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 213 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 213 |
 
 No tracked divergences.
 
@@ -99,7 +99,7 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 264 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 264 |
 
 No tracked divergences.
 
@@ -107,7 +107,7 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 181 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 181 |
 
 No tracked divergences.
 
@@ -127,7 +127,7 @@ Form coverage: **838/838** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | curriculum 106, form 838, fuzz 91, pattern 442, probe 143, sweep-chunk 160 |
+| `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | curriculum 106, form 838, fuzz 91, mutant 300, pattern 442, probe 143, sweep-chunk 160 |
 
 No tracked divergences.
 
@@ -137,7 +137,7 @@ Form coverage: **277/280** (98.9%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `lwasm` | lwasm from lwtools 4.25 | form 277, fuzz 198, pattern 29, probe 50, sweep-chunk 98 |
+| `lwasm` | lwasm from lwtools 4.25 | form 277, fuzz 198, mutant 300, pattern 29, probe 50, sweep-chunk 98 |
 
 No tracked divergences.
 
@@ -195,7 +195,7 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 234 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 234 |
 
 Tracked divergences — differences we know about and check:
 
@@ -235,7 +235,7 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 253 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 253 |
 
 No tracked divergences.
 
@@ -263,7 +263,7 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | probe 215 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 215 |
 
 No tracked divergences.
 
@@ -273,8 +273,8 @@ Form coverage: **798/798** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | curriculum 161, form 798, fuzz 200, pattern 589, probe 73 |
-| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | curriculum 161, form 798, fuzz 100, probe 189 |
+| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | curriculum 161, form 798, fuzz 200, mutant 300, pattern 589, probe 73 |
+| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | curriculum 161, form 798, fuzz 100, mutant 300, probe 189 |
 
 No tracked divergences.
 
@@ -302,8 +302,8 @@ No tracked divergences.
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 31 |
-| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 31, fuzz 100, probe 10 |
+| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 31, mutant 154 |
+| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 31, fuzz 100, mutant 154, probe 10 |
 
 Tracked divergences — differences we know about and check:
 
@@ -315,7 +315,7 @@ Form coverage: **234/234** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `ca65` | ca65 V2.19 - Git 8d86ca7 | form 234, probe 3 |
+| `ca65` | ca65 V2.19 - Git 8d86ca7 | form 234, mutant 300, probe 3 |
 
 No tracked divergences.
 
@@ -325,7 +325,7 @@ Form coverage: **504/504** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `rgbasm` | rgbasm v1.0.4 | form 504, pattern 11 |
+| `rgbasm` | rgbasm v1.0.4 | form 504, mutant 300, pattern 11 |
 
 No tracked divergences.
 
