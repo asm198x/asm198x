@@ -444,34 +444,37 @@ pub struct ReplayReport {
     pub patterns_unreached: Vec<String>,
     /// Mutant verdicts we are known to get wrong, and still do.
     pub mutant_gaps_open: usize,
-    /// The known-gap entries a verdict reached, as `(cpu, case)`. An entry no
-    /// verdict reaches is stale: see [`stale_mutant_gaps`].
-    pub mutant_gaps_reached: std::collections::BTreeSet<(String, String)>,
+    /// The known-gap entries a verdict reached, as `(cpu, dialect, case)`. An
+    /// entry no verdict reaches is stale: see [`stale_mutant_gaps`].
+    pub mutant_gaps_reached: std::collections::BTreeSet<(String, String, String)>,
 }
 
-/// Mutant verdicts asm198x is known to get wrong, keyed `(cpu, case)`, with the
-/// issue that tracks each.
-pub type MutantGaps = BTreeMap<(String, String), u32>;
+/// Mutant verdicts asm198x is known to get wrong, keyed `(cpu, dialect, case)`,
+/// with the issue that tracks each. The dialect is part of the key because two
+/// reference tools can record into one CPU's corpus (PasmoNext and SjASMPlus
+/// both arbitrate the Z80), and the same mutated line can be a gap in one.
+pub type MutantGaps = BTreeMap<(String, String, String), u32>;
 
 /// The committed list of known mutant gaps.
 pub fn mutant_gaps_path() -> PathBuf {
     corpus_root().join("mutant-gaps.tsv")
 }
 
-/// Read the known mutant gaps: one `cpu<TAB>issue<TAB>case` per line, `#` for
-/// comments. A line that does not parse is an error, not a skipped line, so a
-/// typo cannot quietly drop a gap from the list.
+/// Read the known mutant gaps: one `cpu<TAB>dialect<TAB>issue<TAB>case` per
+/// line, `#` for comments. A line that does not parse is an error, not a
+/// skipped line, so a typo cannot quietly drop a gap from the list.
 pub fn read_mutant_gaps(text: &str) -> Result<MutantGaps, String> {
     let mut gaps = MutantGaps::new();
     for (n, line) in text.lines().enumerate() {
         if line.trim().is_empty() || line.starts_with('#') {
             continue;
         }
-        let mut fields = line.splitn(3, '\t');
-        let (Some(cpu), Some(issue), Some(case)) = (fields.next(), fields.next(), fields.next())
+        let mut fields = line.splitn(4, '\t');
+        let (Some(cpu), Some(dialect), Some(issue), Some(case)) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
         else {
             return Err(format!(
-                "mutant-gaps.tsv line {}: expected cpu, issue and case",
+                "mutant-gaps.tsv line {}: expected cpu, dialect, issue and case",
                 n + 1
             ));
         };
@@ -480,7 +483,10 @@ pub fn read_mutant_gaps(text: &str) -> Result<MutantGaps, String> {
             .parse()
             .map_err(|_| format!("mutant-gaps.tsv line {}: bad issue `{issue}`", n + 1))?;
         if gaps
-            .insert((cpu.to_string(), case.to_string()), issue)
+            .insert(
+                (cpu.to_string(), dialect.to_string(), case.to_string()),
+                issue,
+            )
             .is_some()
         {
             return Err(format!("mutant-gaps.tsv line {}: listed twice", n + 1));
@@ -503,7 +509,7 @@ pub fn committed_mutant_gaps() -> Result<MutantGaps, String> {
 pub fn stale_mutant_gaps(gaps: &MutantGaps, report: &ReplayReport) -> Vec<String> {
     gaps.iter()
         .filter(|(key, _)| !report.mutant_gaps_reached.contains(*key))
-        .map(|((cpu, case), issue)| format!("{cpu} #{issue} `{case}`"))
+        .map(|((cpu, dialect, case), issue)| format!("{cpu} {dialect} #{issue} `{case}`"))
         .collect()
 }
 
@@ -658,7 +664,10 @@ pub fn recorded_cpus() -> Vec<String> {
 /// entry to go, so the list only ever names open gaps.
 fn replay_mutant(verdict: &Verdict, source: &str, gaps: &MutantGaps, report: &mut ReplayReport) {
     let cpu = &verdict.cpu;
-    let Some(ours) = assemble_form(cpu, &verdict.dialect, source) else {
+    // A mutant of a probe is assembled the way its probe was.
+    let Some(ours) = assemble_form(cpu, &verdict.dialect, source)
+        .or_else(|| assemble_probe(&verdict.dialect, source))
+    else {
         report.unreplayable += 1;
         return;
     };
@@ -669,7 +678,7 @@ fn replay_mutant(verdict: &Verdict, source: &str, gaps: &MutantGaps, report: &mu
         (Outcome::Rejected { .. }, Ok(_)) | (_, Err(_)) => false,
         (outcome, Ok(bytes)) => outcome.bytes().as_deref() == Some(bytes.as_slice()),
     };
-    let key = (cpu.clone(), verdict.case.clone());
+    let key = (cpu.clone(), verdict.dialect.clone(), verdict.case.clone());
     match (gaps.get(&key), agrees) {
         (None, true) => {}
         (Some(_), false) => {
@@ -679,9 +688,9 @@ fn replay_mutant(verdict: &Verdict, source: &str, gaps: &MutantGaps, report: &mu
         (Some(issue), true) => {
             report.mutant_gaps_reached.insert(key);
             report.failures.push(format!(
-                "{cpu}: `{}` is listed as gap #{issue} but now agrees with the \
+                "{cpu} {}: `{}` is listed as gap #{issue} but now agrees with the \
                  reference; delete its line from mutant-gaps.tsv",
-                verdict.case
+                verdict.dialect, verdict.case
             ));
         }
         (None, false) => {
@@ -697,8 +706,8 @@ fn replay_mutant(verdict: &Verdict, source: &str, gaps: &MutantGaps, report: &mu
                 ),
             };
             report.failures.push(format!(
-                "{cpu}: mutant `{}`: {what}\n{source}",
-                verdict.case
+                "{cpu} {}: mutant `{}`: {what}\n{source}",
+                verdict.dialect, verdict.case
             ));
         }
     }
@@ -924,7 +933,7 @@ mod tests {
     }
 
     fn gap(line: &str) -> MutantGaps {
-        MutantGaps::from([(("8080".to_string(), line.to_string()), 1)])
+        MutantGaps::from([(("8080".to_string(), "asl".to_string(), line.to_string()), 1)])
     }
 
     /// The reference refused it and so do we: nothing to report.
@@ -1000,14 +1009,17 @@ mod tests {
     /// The list's own format: a malformed or doubled line is an error.
     #[test]
     fn the_gap_list_refuses_what_it_cannot_read() {
-        let ok = read_mutant_gaps("# comment\n8080\t#1140\tjmp -1\n").expect("parse");
+        let ok = read_mutant_gaps("# comment\n8080\tasl\t#1140\tjmp -1\n").expect("parse");
         assert_eq!(
-            ok.get(&("8080".to_string(), "jmp -1".to_string())),
+            ok.get(&("8080".to_string(), "asl".to_string(), "jmp -1".to_string())),
             Some(&1140)
         );
-        assert!(read_mutant_gaps("8080\tjmp -1\n").is_err());
-        assert!(read_mutant_gaps("8080\tx\tjmp -1\n").is_err());
-        assert!(read_mutant_gaps("8080\t1\tjmp -1\n8080\t2\tjmp -1\n").is_err());
+        assert!(read_mutant_gaps("8080\t#1\tjmp -1\n").is_err());
+        assert!(read_mutant_gaps("8080\tasl\tx\tjmp -1\n").is_err());
+        assert!(read_mutant_gaps("8080\tasl\t1\tjmp -1\n8080\tasl\t2\tjmp -1\n").is_err());
+        // The same line under two dialects is two entries.
+        let two = "Z80\tpasmonext\t1\tld a\nZ80\tsjasmplus\t1\tld a\n";
+        assert_eq!(read_mutant_gaps(two).expect("parse").len(), 2);
     }
 
     /// The ordinary case: the reference's bytes are ours too.
