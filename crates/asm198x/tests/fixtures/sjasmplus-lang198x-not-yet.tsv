@@ -386,18 +386,6 @@ Z80	Fixture logical-expressions	cases 11 assert_2	4 device and output	`ASSERT` i
 Z80	Fixture logical-expressions	cases 111 assert_27	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture logical-expressions	cases 115 assert_28	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture logical-expressions	cases 123 assert_30	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture logical-expressions	cases 124 data_31	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 125 equ_31	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 126 if_31	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 128 data_32	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 129 equ_32	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 130 if_32	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 132 data_33	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 133 equ_33	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 134 if_33	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 136 data_34	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 137 equ_34	2 expressions and instructions	accepted what SjASMPlus refuses
-Z80	Fixture logical-expressions	cases 138 if_34	2 expressions and instructions	accepted what SjASMPlus refuses
 Z80	Fixture logical-expressions	cases 143 assert_35	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture logical-expressions	cases 147 assert_36	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture logical-expressions	cases 15 assert_3	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -489,7 +477,6 @@ Z80	Fixture packed-single	cases 190 alias_word	3 data, symbols and layout	`WORD`
 Z80	Fixture packed-single	cases 191 alias_dword	3 data, symbols and layout	`DWORD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 192 alias_defd	3 data, symbols and layout	`DEFD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 193 alias_dz	3 data, symbols and layout	`DZ` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 194 control_0_db	2 expressions and instructions	accepted what SjASMPlus refuses
 Z80	Fixture packed-single	cases 197 control_1_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 199 control_2_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 20 data_dc_2	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -1459,11 +1446,7 @@ Z80	Probe	ADD ADC SBC lone operand under abfw	3 data, symbols and layout	`OPT` i
 Z80	Probe	DEFINE is not module-scoped	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	DEVICE NONE is no device	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	DISPLAY emits nothing	4 device and output	`DISPLAY` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	DS DEFS and BLOCK take a forward count and fill	2 expressions and instructions	PasmoNext evaluates this as it reads the line, so everything it uses must be defined above
-Z80	Probe	DS count in a taken branch reaches forward	2 expressions and instructions	PasmoNext evaluates this as it reads the line, so everything it uses must be defined above
-Z80	Probe	DS count on a moving label stops at pass three	2 expressions and instructions	PasmoNext evaluates this as it reads the line, so everything it uses must be defined above
-Z80	Probe	DS count reaches a later EQU	2 expressions and instructions	PasmoNext evaluates this as it reads the line, so everything it uses must be defined above
-Z80	Probe	DS count that swings between passes	2 expressions and instructions	PasmoNext evaluates this as it reads the line, so everything it uses must be defined above
+Z80	Probe	DS DEFS and BLOCK take a forward count and fill	3 data, symbols and layout	`BLOCK` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	ENDMOD closes as well as ENDMODULE	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT binds size and member offsets	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT embeds a structure and flattens its paths	3 data, symbols and layout	Identifier expected but 'H'found
