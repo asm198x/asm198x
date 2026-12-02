@@ -455,15 +455,16 @@ fn ext_long(expr: Expr) -> Piece {
 }
 
 /// A byte immediate replicated into both halves of its extension word, as `asl`
-/// lays it down: `(v & 0xFF) | ((v & 0xFF) << 8)`.
-fn byte_imm(expr: Expr) -> Piece {
-    let lo = Expr::Bin(BinOp::And, Box::new(expr), Box::new(Expr::Num(0xFF)));
-    let dup = Expr::Bin(
-        BinOp::Or,
-        Box::new(lo.clone()),
-        Box::new(Expr::Bin(BinOp::Shl, Box::new(lo), Box::new(Expr::Num(8)))),
-    );
-    ext_word(dup)
+/// lays it down. Two one-byte values rather than one masked word, so each is
+/// range-checked: asl takes -128..=255 and refuses the rest.
+fn byte_imm(expr: Expr) -> [Piece; 2] {
+    let byte = |expr| Piece::Val {
+        expr,
+        bytes: 1,
+        rel: false,
+        signed: false,
+    };
+    [byte(expr.clone()), byte(expr)]
 }
 
 /// The addressing-mode group (`MM`) for a mode bit.
@@ -478,12 +479,12 @@ fn mm(mode: u8) -> u16 {
     }
 }
 
-/// The immediate extension piece for a source of the given size.
-fn imm_piece(e: Expr, size: Size) -> Piece {
+/// The immediate extension pieces for a source of the given size.
+fn imm_piece(e: Expr, size: Size) -> Vec<Piece> {
     match size {
-        Size::Byte => byte_imm(e),
-        Size::Long => ext_long(e),
-        _ => ext_word(e),
+        Size::Byte => byte_imm(e).to_vec(),
+        Size::Long => vec![ext_long(e)],
+        _ => vec![ext_word(e)],
     }
 }
 
@@ -539,7 +540,7 @@ fn dyadic(insn: &Insn, variable: &Operand, reg: u16, line: usize) -> Result<Oper
     let (mode, field, ext): (u8, u16, Vec<Piece>) = match variable {
         Operand::Reg(s) => (isa::z8000::R, *s, vec![]),
         Operand::Ir(p) => (isa::z8000::IR, *p, vec![]),
-        Operand::Imm(e) => (isa::z8000::IM, 0, vec![imm_piece(e.clone(), insn.size)]),
+        Operand::Imm(e) => (isa::z8000::IM, 0, imm_piece(e.clone(), insn.size)),
         Operand::Da(e, sg) => (isa::z8000::DA, 0, addr_ext(e.clone(), *sg)),
         Operand::Indexed(e, i, sg) => (isa::z8000::X, *i, addr_ext(e.clone(), *sg)),
     };
@@ -890,7 +891,7 @@ fn encode_muldiv(
     let (mode, field, ext): (u8, u16, Vec<Piece>) = match operand(src_s, md.src, line, seg)? {
         Operand::Reg(s) => (R, s, vec![]),
         Operand::Ir(p) => (IR, p, vec![]),
-        Operand::Imm(e) => (IM, 0, vec![imm_piece(e, md.src)]),
+        Operand::Imm(e) => (IM, 0, imm_piece(e, md.src)),
         Operand::Da(e, sg) => (DA, 0, addr_ext(e, sg)),
         Operand::Indexed(e, i, sg) => (X, i, addr_ext(e, sg)),
     };
@@ -1295,15 +1296,11 @@ fn encode_adjust(a: &isa::z8000::Adjust, args: &str, line: usize) -> Result<Oper
     ))))
 }
 
-/// Parse an `@Rn` memory pointer — a nonzero word register (`R0` is not a legal
-/// base), or, in segmented (`seg`) mode, a long register pair (`@RRn`).
+/// Parse an `@Rn` memory pointer — a word register other than `R0` (not a legal
+/// base), or, in segmented (`seg`) mode, a long register pair other than `RR0`.
 fn ptr_reg(tok: &str, seg: bool) -> Option<u16> {
     let r = tok.trim().strip_prefix('@')?;
-    if seg {
-        long_reg(r)
-    } else {
-        word_reg(r).filter(|&v| v != 0)
-    }
+    if seg { long_reg(r) } else { word_reg(r) }.filter(|&v| v != 0)
 }
 
 /// Encode a block / string instruction (`LDx`/`CPx`/`CPSx`/`TRxB`/`TRTxB`). A
@@ -1532,13 +1529,23 @@ fn operand(tok: &str, size: Size, line: usize, seg: bool) -> Result<Operand, Asm
     if let Some(imm) = t.strip_prefix('#') {
         return Ok(Operand::Imm(value(imm, line)?));
     }
+    // A field of zero selects the immediate or direct mode, so R0 can be
+    // neither a pointer nor an index: asl refuses both.
+    let not_r0 = |n: u16| {
+        (n != 0).then_some(n).ok_or_else(|| {
+            AsmError::new(
+                line,
+                format!("`{tok}`: R0 cannot be a pointer or index register"),
+            )
+        })
+    };
     if let Some(ptr) = t.strip_prefix('@') {
         let n = if seg { long_reg(ptr) } else { word_reg(ptr) }.ok_or_else(bad)?;
-        return Ok(Operand::Ir(n));
+        return Ok(Operand::Ir(not_r0(n)?));
     }
     if let Some(open) = t.find('(') {
         let close = t.rfind(')').ok_or_else(bad)?;
-        let idx = word_reg(&t[open + 1..close]).ok_or_else(bad)?;
+        let idx = not_r0(word_reg(&t[open + 1..close]).ok_or_else(bad)?)?;
         let (off, sg) = seg_addr(&t[..open], line, seg)?;
         return Ok(Operand::Indexed(off, idx, sg));
     }
