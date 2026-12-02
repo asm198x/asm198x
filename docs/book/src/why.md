@@ -52,16 +52,16 @@ fixture somebody wrote by hand.
 **It refuses what the reference refuses.** Every check above starts from source
 the reference accepts, so 9,839 mutants of that source, changed toward the
 invalid, are recorded too; the reference refused 7,232 of them. Replay requires
-us to refuse those as well. 306 cases where we do not yet are listed, under 15
+us to refuse those as well. 298 cases where we do not yet are listed, under 14
 open issues, and a listed case that starts agreeing fails the build.
 
 **The curriculum assembles byte-identically.** 419 assembly sources from the
 Code198x curriculum, across the C64, the Amiga, the NES and the Spectrum, in 617
 comparisons. Every one matches the reference tool.
 
-**Where we differ is published.** 6 tracked differences across 22 recorded
-cases, and [the list](divergences.md) says what each one is. A tracked
-difference that silently stops being a difference fails the build.
+**Where we differ is published.** 1 tracked difference across 1 recorded case,
+and [the list](divergences.md) says what each one is. A tracked difference that
+silently stops being a difference fails the build.
 <!-- /generated -->
 
 That last one is the argument. Parity is a claim you would have to believe; a
