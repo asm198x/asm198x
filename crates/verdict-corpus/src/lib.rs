@@ -78,6 +78,10 @@ pub enum Suite {
     /// include closure, since its routines live in shared files (see
     /// [`patterns`]).
     Pattern,
+    /// A mutation of an accepted case, mostly into source the reference
+    /// refuses. Recorded so replay can require asm198x to refuse it too: no
+    /// other suite ever presents the reference with invalid input.
+    Mutant,
 }
 
 /// The tool that produced a verdict.

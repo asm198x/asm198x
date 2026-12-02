@@ -16,16 +16,26 @@
 
 mod support;
 
-use support::verdicts::{ReplayReport, recorded_cpus, replay_cpu};
+use support::verdicts::{
+    ReplayReport, committed_mutant_gaps, recorded_cpus, replay_cpu, stale_mutant_gaps,
+};
 
 /// Replay every committed verdict.
 #[test]
 fn committed_verdicts_replay_without_the_reference_tools() {
     let cpus = recorded_cpus();
+    let gaps = committed_mutant_gaps().expect("read mutant-gaps.tsv");
     let mut report = ReplayReport::default();
     for cpu in &cpus {
-        replay_cpu(cpu, &mut report);
+        replay_cpu(cpu, &gaps, &mut report);
     }
+    eprintln!("known mutant gaps still open: {}", report.mutant_gaps_open);
+    let stale = stale_mutant_gaps(&gaps, &report);
+    assert!(
+        stale.is_empty(),
+        "mutant-gaps.tsv lists cases no verdict reaches; delete them:\n  {}",
+        stale.join("\n  ")
+    );
 
     eprintln!(
         "replayed {} recorded verdict(s) across {} CPU(s), {} not replayable",

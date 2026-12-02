@@ -442,13 +442,77 @@ pub struct ReplayReport {
     /// source that has gone, or an include closure that has changed since
     /// recording.
     pub patterns_unreached: Vec<String>,
+    /// Mutant verdicts we are known to get wrong, and still do.
+    pub mutant_gaps_open: usize,
+    /// The known-gap entries a verdict reached, as `(cpu, case)`. An entry no
+    /// verdict reaches is stale: see [`stale_mutant_gaps`].
+    pub mutant_gaps_reached: std::collections::BTreeSet<(String, String)>,
 }
 
-/// Replay every committed verdict for `cpu`.
-pub fn replay_cpu(cpu: &str, report: &mut ReplayReport) {
+/// Mutant verdicts asm198x is known to get wrong, keyed `(cpu, case)`, with the
+/// issue that tracks each.
+pub type MutantGaps = BTreeMap<(String, String), u32>;
+
+/// The committed list of known mutant gaps.
+pub fn mutant_gaps_path() -> PathBuf {
+    corpus_root().join("mutant-gaps.tsv")
+}
+
+/// Read the known mutant gaps: one `cpu<TAB>issue<TAB>case` per line, `#` for
+/// comments. A line that does not parse is an error, not a skipped line, so a
+/// typo cannot quietly drop a gap from the list.
+pub fn read_mutant_gaps(text: &str) -> Result<MutantGaps, String> {
+    let mut gaps = MutantGaps::new();
+    for (n, line) in text.lines().enumerate() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let mut fields = line.splitn(3, '\t');
+        let (Some(cpu), Some(issue), Some(case)) = (fields.next(), fields.next(), fields.next())
+        else {
+            return Err(format!(
+                "mutant-gaps.tsv line {}: expected cpu, issue and case",
+                n + 1
+            ));
+        };
+        let issue = issue
+            .trim_start_matches('#')
+            .parse()
+            .map_err(|_| format!("mutant-gaps.tsv line {}: bad issue `{issue}`", n + 1))?;
+        if gaps
+            .insert((cpu.to_string(), case.to_string()), issue)
+            .is_some()
+        {
+            return Err(format!("mutant-gaps.tsv line {}: listed twice", n + 1));
+        }
+    }
+    Ok(gaps)
+}
+
+/// The committed known gaps, or an empty list when the file is absent.
+pub fn committed_mutant_gaps() -> Result<MutantGaps, String> {
+    match std::fs::read_to_string(mutant_gaps_path()) {
+        Ok(text) => read_mutant_gaps(&text),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(MutantGaps::new()),
+        Err(e) => Err(format!("mutant-gaps.tsv: {e}")),
+    }
+}
+
+/// Known-gap entries no replayed verdict reached: the verdict was dropped or
+/// renamed, so the entry tracks nothing and must go.
+pub fn stale_mutant_gaps(gaps: &MutantGaps, report: &ReplayReport) -> Vec<String> {
+    gaps.iter()
+        .filter(|(key, _)| !report.mutant_gaps_reached.contains(*key))
+        .map(|((cpu, case), issue)| format!("{cpu} #{issue} `{case}`"))
+        .collect()
+}
+
+/// Replay every committed verdict for `cpu`, against the committed known
+/// mutant gaps.
+pub fn replay_cpu(cpu: &str, gaps: &MutantGaps, report: &mut ReplayReport) {
     let path = corpus_path(cpu);
     match Corpus::read(&path) {
-        Ok(corpus) => replay_corpus(cpu, &corpus, report),
+        Ok(corpus) => replay_corpus_with(cpu, &corpus, gaps, report),
         Err(e) => report.failures.push(format!("{cpu}: {e}")),
     }
 }
@@ -456,6 +520,16 @@ pub fn replay_cpu(cpu: &str, report: &mut ReplayReport) {
 /// Replay a corpus that is already in hand, so the rules can be tested against
 /// a constructed one rather than only against what happens to be committed.
 pub fn replay_corpus(cpu: &str, corpus: &Corpus, report: &mut ReplayReport) {
+    replay_corpus_with(cpu, corpus, &MutantGaps::new(), report);
+}
+
+/// [`replay_corpus`], with the mutant gaps known for this corpus.
+pub fn replay_corpus_with(
+    cpu: &str,
+    corpus: &Corpus,
+    gaps: &MutantGaps,
+    report: &mut ReplayReport,
+) {
     for verdict in corpus.verdicts() {
         let outcome = &verdict.outcome;
         let key = verdict.key();
@@ -469,6 +543,12 @@ pub fn replay_corpus(cpu: &str, corpus: &Corpus, report: &mut ReplayReport) {
                 }
                 if verdict.suite == Suite::Pattern {
                     replay_pattern(cpu, &key.source, outcome, report);
+                    continue;
+                }
+                // A mutant's reference may have refused it, which the byte
+                // guard below would skip; refusing it too is the point.
+                if verdict.suite == Suite::Mutant {
+                    replay_mutant(verdict, &key.source, gaps, report);
                     continue;
                 }
                 let Some(reference) = outcome.bytes() else {
@@ -488,8 +568,8 @@ pub fn replay_corpus(cpu: &str, corpus: &Corpus, report: &mut ReplayReport) {
                         assemble_form(&verdict.cpu, &verdict.dialect, &key.source)
                     }
                     Suite::Probe => assemble_probe(&verdict.dialect, &key.source),
-                    // Handled above — their outcomes are digests, not bytes.
-                    Suite::Curriculum | Suite::Pattern => None,
+                    // Handled above: digests rather than bytes, or a mutant.
+                    Suite::Curriculum | Suite::Pattern | Suite::Mutant => None,
                 };
                 let Some(ours) = ours else {
                     report.unreplayable += 1;
@@ -572,6 +652,58 @@ pub fn recorded_cpus() -> Vec<String> {
 /// whose contents have changed since the fact was recorded, is not a failure:
 /// there is simply no recorded fact for what is on disk now. That is a coverage
 /// gap, counted as unreplayable, never a silent pass.
+/// Replay one mutant: refused by the reference means refused by us, and
+/// accepted means accepted with the same bytes. A case listed as a known gap
+/// must still be wrong; one that has started agreeing fails, asking for its
+/// entry to go, so the list only ever names open gaps.
+fn replay_mutant(verdict: &Verdict, source: &str, gaps: &MutantGaps, report: &mut ReplayReport) {
+    let cpu = &verdict.cpu;
+    let Some(ours) = assemble_form(cpu, &verdict.dialect, source) else {
+        report.unreplayable += 1;
+        return;
+    };
+    report.checked += 1;
+    *report.by_suite.entry("Mutant".to_string()).or_default() += 1;
+    let agrees = match (&verdict.outcome, &ours) {
+        (Outcome::Rejected { .. }, Err(_)) => true,
+        (Outcome::Rejected { .. }, Ok(_)) | (_, Err(_)) => false,
+        (outcome, Ok(bytes)) => outcome.bytes().as_deref() == Some(bytes.as_slice()),
+    };
+    let key = (cpu.clone(), verdict.case.clone());
+    match (gaps.get(&key), agrees) {
+        (None, true) => {}
+        (Some(_), false) => {
+            report.mutant_gaps_open += 1;
+            report.mutant_gaps_reached.insert(key);
+        }
+        (Some(issue), true) => {
+            report.mutant_gaps_reached.insert(key);
+            report.failures.push(format!(
+                "{cpu}: `{}` is listed as gap #{issue} but now agrees with the \
+                 reference; delete its line from mutant-gaps.tsv",
+                verdict.case
+            ));
+        }
+        (None, false) => {
+            let what = match (&verdict.outcome, &ours) {
+                (Outcome::Rejected { diagnostic }, Ok(bytes)) => format!(
+                    "the reference refuses it ({diagnostic}), but we assemble {}",
+                    encode_hex(bytes)
+                ),
+                (_, Err(e)) => format!("the reference accepts it, but we refuse it: {e}"),
+                (outcome, Ok(bytes)) => format!(
+                    "the reference assembles {:02X?}, we assemble {bytes:02X?}",
+                    outcome.bytes().unwrap_or_default()
+                ),
+            };
+            report.failures.push(format!(
+                "{cpu}: mutant `{}`: {what}\n{source}",
+                verdict.case
+            ));
+        }
+    }
+}
+
 fn replay_curriculum(
     cpu: &str,
     verdict: &Verdict,
@@ -759,6 +891,123 @@ mod tests {
         let mut report = ReplayReport::default();
         replay_corpus("8080", &one_fact(outcome), &mut report);
         report
+    }
+
+    /// One mutant verdict for the 8080: `source` is the instruction line.
+    fn mutant(line: &str, outcome: Outcome) -> Corpus {
+        let mut corpus = Corpus::default();
+        corpus.insert(Verdict {
+            suite: Suite::Mutant,
+            cpu: "8080".to_string(),
+            dialect: "asl".to_string(),
+            case: line.to_string(),
+            source: format!("\tcpu 8080\n\torg 00000H\n\t{line}\n"),
+            arbiter: Arbiter {
+                tool: "asl".to_string(),
+                identity: "test".to_string(),
+            },
+            outcome,
+        });
+        corpus
+    }
+
+    fn refused() -> Outcome {
+        Outcome::Rejected {
+            diagnostic: "range overflow".to_string(),
+        }
+    }
+
+    fn replay_mutant_with(line: &str, outcome: Outcome, gaps: &MutantGaps) -> ReplayReport {
+        let mut report = ReplayReport::default();
+        replay_corpus_with("8080", &mutant(line, outcome), gaps, &mut report);
+        report
+    }
+
+    fn gap(line: &str) -> MutantGaps {
+        MutantGaps::from([(("8080".to_string(), line.to_string()), 1)])
+    }
+
+    /// The reference refused it and so do we: nothing to report.
+    #[test]
+    fn a_mutant_both_refuse_replays_clean() {
+        let report = replay_mutant_with("mvi a,256", refused(), &MutantGaps::new());
+        assert_eq!(report.checked, 1);
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+    }
+
+    /// The class this suite exists for: the reference refuses, we assemble.
+    #[test]
+    fn a_mutant_only_the_reference_refuses_fails() {
+        let report = replay_mutant_with("mvi a,012H", refused(), &MutantGaps::new());
+        assert_eq!(report.failures.len(), 1, "{:?}", report.failures);
+        assert!(
+            report.failures[0].contains("refuses it"),
+            "{:?}",
+            report.failures
+        );
+    }
+
+    /// An accepted mutant replays like any other fact: we must accept it too.
+    #[test]
+    fn a_mutant_the_reference_accepts_must_assemble() {
+        let accepted = Outcome::Bytes {
+            hex: encode_hex(&[0x3E, 0x12]),
+        };
+        assert!(
+            replay_mutant_with("mvi a,012H", accepted, &MutantGaps::new())
+                .failures
+                .is_empty()
+        );
+        let other = Outcome::Bytes {
+            hex: encode_hex(&[0x3E, 0x12]),
+        };
+        let report = replay_mutant_with("mvi a,256", other, &MutantGaps::new());
+        assert!(
+            report.failures[0].contains("we refuse it"),
+            "{:?}",
+            report.failures
+        );
+    }
+
+    /// A listed gap that is still wrong is counted, not failed.
+    #[test]
+    fn a_listed_gap_still_open_is_counted() {
+        let report = replay_mutant_with("mvi a,012H", refused(), &gap("mvi a,012H"));
+        assert!(report.failures.is_empty(), "{:?}", report.failures);
+        assert_eq!(report.mutant_gaps_open, 1);
+    }
+
+    /// A listed gap that now agrees fails, so the list cannot outlive the fix.
+    #[test]
+    fn a_listed_gap_that_closed_fails() {
+        let report = replay_mutant_with("mvi a,256", refused(), &gap("mvi a,256"));
+        assert_eq!(report.failures.len(), 1, "{:?}", report.failures);
+        assert!(
+            report.failures[0].contains("delete its line"),
+            "{:?}",
+            report.failures
+        );
+    }
+
+    /// An entry no verdict reaches tracks nothing.
+    #[test]
+    fn a_gap_no_verdict_reaches_is_stale() {
+        let gaps = gap("nop");
+        let report = replay_mutant_with("mvi a,256", refused(), &gaps);
+        assert_eq!(stale_mutant_gaps(&gaps, &report).len(), 1);
+    }
+
+    /// The list's own format: a malformed or doubled line is an error.
+    #[test]
+    fn the_gap_list_refuses_what_it_cannot_read() {
+        let ok = read_mutant_gaps("# comment\n8080\t#1140\tjmp -1\n").expect("parse");
+        assert_eq!(
+            ok.get(&("8080".to_string(), "jmp -1".to_string())),
+            Some(&1140)
+        );
+        assert!(read_mutant_gaps("8080\tjmp -1\n").is_err());
+        assert!(read_mutant_gaps("8080\tx\tjmp -1\n").is_err());
+        assert!(read_mutant_gaps("8080\t1\tjmp -1\n8080\t2\tjmp -1\n").is_err());
     }
 
     /// The ordinary case: the reference's bytes are ours too.

@@ -244,6 +244,7 @@ fn suite_name(v: &Verdict) -> &'static str {
         Suite::Fuzz => "fuzz",
         Suite::Curriculum => "curriculum",
         Suite::Pattern => "pattern",
+        Suite::Mutant => "mutant",
     }
 }
 
