@@ -1,12 +1,6 @@
 # SjASMPlus verdicts Lang198x's path does not match yet: cpu, suite, case,
 # the plan step that covers it, and what went wrong. Written by
 # ASM198X_RECORD_NOT_YET=1; it may only shrink.
-Z80	Curriculum	meet-the-machine/unit-05/dashed-line	2 expressions and instructions	the SHA-256 of the bytes differs
-Z80	Curriculum	meet-the-machine/unit-05/screen-is-memory	2 expressions and instructions	the SHA-256 of the bytes differs
-Z80	Curriculum	meet-the-machine/unit-06/colour-block	2 expressions and instructions	the SHA-256 of the bytes differs
-Z80	Curriculum	meet-the-machine/unit-06/colour-map	2 expressions and instructions	the SHA-256 of the bytes differs
-Z80	Curriculum	meet-the-machine/unit-10/fill-pixel-row	2 expressions and instructions	the SHA-256 of the bytes differs
-Z80	Curriculum	meet-the-machine/unit-13	2 expressions and instructions	the SHA-256 of the bytes differs
 Z80	Fixture decoded-composition	cases 10 dword	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 11 triple	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 14 include	4 device and output	`data.inc` was not found
@@ -161,7 +155,6 @@ Z80	Fixture digit-separators	cases 45 operator_8	3 data, symbols and layout	`DD`
 Z80	Fixture digit-separators	cases 46 operator_9	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture digit-separators	cases 47 operator_10	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture digit-separators	cases 48 operator_11	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture digit-separators	cases 49 original	2 expressions and instructions	bytes differ at 1: $00, not $E0
 Z80	Fixture digit-separators	cases 5 literal_5	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture digit-separators	cases 50 data	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture digit-separators	cases 53 define	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -894,12 +887,12 @@ Z80	Fixture remainder	cases 179 expression_2	3 data, symbols and layout	`DD` is 
 Z80	Fixture remainder	cases 18 signed_%_0_-7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 180 expression_3	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 181 expression_4	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture remainder	cases 182 expression_5	2 expressions and instructions	modulo by zero in expression
-Z80	Fixture remainder	cases 183 expression_6	2 expressions and instructions	modulo by zero in expression
+Z80	Fixture remainder	cases 182 expression_5	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture remainder	cases 183 expression_6	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 184 expression_7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture remainder	cases 185 expression_8	2 expressions and instructions	modulo by zero in expression
-Z80	Fixture remainder	cases 186 expression_9	2 expressions and instructions	modulo by zero in expression
-Z80	Fixture remainder	cases 187 expression_10	2 expressions and instructions	modulo by zero in expression
+Z80	Fixture remainder	cases 185 expression_8	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture remainder	cases 186 expression_9	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture remainder	cases 187 expression_10	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 188 expression_11	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 189 expression_12	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 19 signed_%_0_-2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -926,7 +919,7 @@ Z80	Fixture remainder	cases 207 expression_30	3 data, symbols and layout	`DD` is
 Z80	Fixture remainder	cases 208 expression_31	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 209 expression_32	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 21 signed_%_0_1	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture remainder	cases 210 expression_33	2 expressions and instructions	modulo by zero in expression
+Z80	Fixture remainder	cases 210 expression_33	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 211 expression_34	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 212 expression_35	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 213 expression_36	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -934,12 +927,8 @@ Z80	Fixture remainder	cases 22 signed_%_0_2	3 data, symbols and layout	`DD` is n
 Z80	Fixture remainder	cases 226 original	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 227 pc	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 228 symbols	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture remainder	cases 229 define	2 expressions and instructions	modulo by zero in expression
 Z80	Fixture remainder	cases 23 signed_%_0_7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture remainder	cases 230 prefix_define	2 expressions and instructions	bytes differ at 0: $00, not $05
-Z80	Fixture remainder	cases 232 macro	2 expressions and instructions	modulo by zero in expression
 Z80	Fixture remainder	cases 233 struct	2 expressions and instructions	Identifier expected but 'S'found
-Z80	Fixture remainder	cases 234 binary	2 expressions and instructions	modulo by zero in expression
 Z80	Fixture remainder	cases 235 forward	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 24 signed_%_1_-7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 25 signed_%_1_-2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -1712,7 +1701,6 @@ Z80	Probe	abyte adds an offset, and its two suffixed forms	3 data, symbols and l
 Z80	Probe	align defaults to 4	3 data, symbols and layout	Error ALIGN failed
 Z80	Probe	align takes a fill byte	2 expressions and instructions	bytes differ at 1: $00, not $FF
 Z80	Probe	an assertion sees a later label	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	binary 0b / %	2 expressions and instructions	bytes differ at 3: $02, not $0A
 Z80	Probe	bit graphics, eight characters to a byte	3 data, symbols and layout	`DG` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	block fills, with a byte and without	3 data, symbols and layout	`BLOCK` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	column-0 .end is a local label, not END	3 data, symbols and layout	`.end` is not a value
