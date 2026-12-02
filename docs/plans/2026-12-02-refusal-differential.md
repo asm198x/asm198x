@@ -1,11 +1,21 @@
 # Refusal differential: refuse what the reference refuses
 
-**Status:** done for asl (2026-12-02). 3,831 mutants recorded across the
-thirteen asl corpora; asl refused 2,912. 173 disagree, tracked in
-`mutant-gaps.tsv` under seven issues: #1150 (branch targets out of reach),
-#1151 (out-of-range addresses and displacements), #1152 (Z8000 operand checks),
-#1153 and #1154 (TMS7000 and TMS9900 spellings asl accepts), #1155 (PDP-11
-`jmp @(r0)`), #1156 (Z8000 spellings asl accepts).
+**Status:** done for every reference tool (2026-12-02).
+
+- **asl:** 3,831 mutants across the thirteen asl corpora; asl refused 2,912.
+  173 disagree, under #1150–#1156.
+- **The other seven tools:** ACME, ca65 (thirteen CPUs, including the 65xx
+  variants seeded from its `.setcpu` opcode probes), lwasm, PasmoNext,
+  SjASMPlus, RGBDS and vasm. 6,008 mutants; the references refused 4,320. 138
+  disagree, under #1158–#1165. The two that matter most are #1165, where vasm's
+  `addq.w #0` assembles here as `addq.w #8`, and #1159, an M740 branch offset
+  that differs from ca65's by one on accepted source.
+
+Two things made the first recordings unstable, and both are fixed. Most tools
+print the full path of the file they were given, which carries the scratch
+directory's process id, so diagnostics are recorded with the scratch directory
+removed. SjASMPlus also prints a timing line, so it runs with `--msg=err`. Every
+tool's second run now records nothing new.
 
 ## Why
 
@@ -56,7 +66,4 @@ cases. No accepted mutant produced different bytes.
 
 ## Not in this plan
 
-Other reference tools (ca65, acme, PasmoNext, sjasmplus, vasm, lwasm, rgbasm).
-The generator is written to take a tool's seeds and runner, so each is a
-follow-up once asl's cases are triaged. Fixing the causes found is also
-separate work, one issue each.
+Fixing the causes found: separate work, one issue each.

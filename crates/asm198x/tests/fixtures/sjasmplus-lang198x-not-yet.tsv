@@ -1441,6 +1441,14 @@ Z80	Fixture shift-widths	cases 96 matrix_<<_$80000000_64	3 data, symbols and lay
 Z80	Fixture shift-widths	cases 97 matrix_<<_$80000000_65	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture shift-widths	cases 98 matrix_<<_$ffffffff_-65	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture shift-widths	cases 99 matrix_<<_$ffffffff_-33	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Mutant	mutant: BIT 32768,(HL)	2 expressions and instructions	the bit number must be 0 to 7
+Z80	Mutant	mutant: BIT 32768,E	2 expressions and instructions	the bit number must be 0 to 7
+Z80	Mutant	mutant: RES 256,B	2 expressions and instructions	the bit number must be 0 to 7
+Z80	Mutant	mutant: RES 256,C	2 expressions and instructions	the bit number must be 0 to 7
+Z80	Mutant	mutant: RES 32768,C	2 expressions and instructions	the bit number must be 0 to 7
+Z80	Mutant	mutant: RES 32768,D	2 expressions and instructions	the bit number must be 0 to 7
+Z80	Mutant	mutant: RST 65536	2 expressions and instructions	`rst` takes 0, 8, 10h, 18h, 20h, 28h, 30h or 38h
+Z80	Mutant	mutant: SRL (IX+$05),(IX+$05)	2 expressions and instructions	accepted what SjASMPlus refuses
 Z80	Probe	@ escapes the module scope	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	ADD ADC SBC lone operand under abfw	3 data, symbols and layout	`OPT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	DEFINE is not module-scoped	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -1503,3 +1511,27 @@ Z80	Probe	the CPC Plus has 32 pages	4 device and output	`DEVICE` is not lowered 
 Z80	Probe	the Next has eight slots	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	the wider data directives	3 data, symbols and layout	`WORD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	two pages at one address concatenate	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80N	Mutant	mutant: ADD BC,$1234,$1234	2 expressions and instructions	`add` has no form for these operands
+Z80N	Mutant	mutant: ADD BC,A,A	2 expressions and instructions	`add` has no form for these operands
+Z80N	Mutant	mutant: ADD DE,$1234,$1234	2 expressions and instructions	`add` has no form for these operands
+Z80N	Mutant	mutant: ADD DE,A,A	2 expressions and instructions	`add` has no form for these operands
+Z80N	Mutant	mutant: ADD HL,$1234,$1234	2 expressions and instructions	`add` has no form for these operands
+Z80N	Mutant	mutant: ADD HL,-32769	3 data, symbols and layout	value -32769 out of range for a 2-byte operand
+Z80N	Mutant	mutant: ADD HL,65536	3 data, symbols and layout	value 65536 out of range for a 2-byte operand
+Z80N	Mutant	mutant: ADD HL,A,A	2 expressions and instructions	`add` has no form for these operands
+Z80N	Mutant	mutant: MIRROR	2 expressions and instructions	`mirror` has no form for these operands
+Z80N	Mutant	mutant: NEXTREG $12,-1	2 expressions and instructions	PasmoNext takes `a`, a number or a name here
+Z80N	Mutant	mutant: NEXTREG $12,-129	2 expressions and instructions	PasmoNext takes `a`, a number or a name here
+Z80N	Mutant	mutant: NEXTREG $12,-32769	2 expressions and instructions	PasmoNext takes `a`, a number or a name here
+Z80N	Mutant	mutant: NEXTREG -1,$12	2 expressions and instructions	PasmoNext takes a number or a name after `nextreg`
+Z80N	Mutant	mutant: NEXTREG -1,A	2 expressions and instructions	PasmoNext takes a number or a name after `nextreg`
+Z80N	Mutant	mutant: NEXTREG -129,$12	2 expressions and instructions	PasmoNext takes a number or a name after `nextreg`
+Z80N	Mutant	mutant: NEXTREG -129,A	2 expressions and instructions	PasmoNext takes a number or a name after `nextreg`
+Z80N	Mutant	mutant: NEXTREG -32769,$12	2 expressions and instructions	PasmoNext takes a number or a name after `nextreg`
+Z80N	Mutant	mutant: NEXTREG -32769,A	2 expressions and instructions	PasmoNext takes a number or a name after `nextreg`
+Z80N	Mutant	mutant: PUSH -1	2 expressions and instructions	PasmoNext takes a register pair here, or a number on the Next
+Z80N	Mutant	mutant: PUSH -129	2 expressions and instructions	PasmoNext takes a register pair here, or a number on the Next
+Z80N	Mutant	mutant: PUSH -32769	2 expressions and instructions	PasmoNext takes a register pair here, or a number on the Next
+Z80N	Mutant	mutant: TEST -1	2 expressions and instructions	PasmoNext takes only a number after `test`
+Z80N	Mutant	mutant: TEST -129	2 expressions and instructions	PasmoNext takes only a number after `test`
+Z80N	Mutant	mutant: TEST -32769	2 expressions and instructions	PasmoNext takes only a number after `test`

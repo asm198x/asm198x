@@ -21,7 +21,10 @@ use verdict_corpus::{Corpus, Outcome, Suite};
 
 /// The cases the walk does not match yet: a case's name, and the step of
 /// the plan that covers it.
-const NOT_YET: &[(&str, &str)] = &[];
+const NOT_YET: &[(&str, &str)] = &[(
+    "mutant: Z = -32769",
+    "#1160: ca65 sizes the constant -32769 as far, and both readers as zero page",
+)];
 
 #[test]
 fn the_walk_gives_ca65s_verdicts() {
