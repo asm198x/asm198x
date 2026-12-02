@@ -560,24 +560,20 @@ fn parse_ea(tok: &str, line: usize) -> Result<Ea, AsmError> {
         });
     }
 
-    // Parenthesised: (Rn) or (Rn)+.
+    // Parenthesised: (Rn), (Rn)+, or @(Rn), which ASL treats as @0(Rn).
     if body.starts_with('(') {
         let close = body.find(')').ok_or_else(bad)?;
         let reg = parse_reg(&body[1..close]).ok_or_else(bad)?;
-        let mode = match body[close + 1..].trim() {
-            "+" => {
-                if deferred {
-                    3
-                } else {
-                    2
-                }
-            }
-            "" if !deferred => 1,
+        let (mode, ext) = match (body[close + 1..].trim(), deferred) {
+            ("+", true) => (3, None),
+            ("+", false) => (2, None),
+            ("", true) => (7, Some((Expr::Num(0), false))),
+            ("", false) => (1, None),
             _ => return Err(bad()),
         };
         return Ok(Ea {
             field: (mode << 3) | reg,
-            ext: None,
+            ext,
         });
     }
 
