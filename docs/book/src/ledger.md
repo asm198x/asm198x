@@ -5,7 +5,7 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.83`
-- **Corpus hash:** `d1cd90c187514808ea2ee3989c2a292b2eb553757f9e04243a7f5b3aadc077ae`
+- **Corpus hash:** `066cecf7119c677ec48e095ef0b01179f837d9004ce48d9d58480a621dbe597e`
 - **Pinned curriculum:** `d33e74f38e34c24f8143c372bddf5dd1bec072de` (2026-11-06)
 - **CPUs:** 33, holding 24489 verdict(s)
 
@@ -56,7 +56,6 @@ Form coverage: **151/151** (100.0%)
 
 Tracked divergences — differences we know about and check:
 
-- `scrcode-cbm-expression` — 1 case(s)
 - `sprintf-raw-flags` — 1 case(s)
 
 ## 6502DTV
@@ -83,9 +82,7 @@ Form coverage: **270/270** (100.0%)
 |---|---|---|
 | `ca65` | ca65 V2.19 - Git 8d86ca7 | form 270, mutant 300, probe 75 |
 
-Tracked divergences — differences we know about and check:
-
-- `cop-signature` — 1 case(s)
+No tracked divergences.
 
 ## 65C02
 
@@ -197,11 +194,7 @@ No tracked divergences.
 |---|---|---|
 | `ca65` | ca65 V2.19 - Git 8d86ca7 | mutant 300, probe 234 |
 
-Tracked divergences — differences we know about and check:
-
-- `m740-bit-branch-a` — 16 case(s)
-- `m740-inc-dec-a` — 2 case(s)
-- `m740-ldm-order` — 1 case(s)
+No tracked divergences.
 
 ## PDP-11
 

@@ -13,15 +13,10 @@ instead. If you are deciding whether to move a project that already builds, what
 you need is not reassurance — it is to know what will change.
 
 <!-- generated: xtask divergences --markdown -->
-6 tracked differences across 22 recorded cases.
+1 tracked difference across 1 recorded case.
 
 | Difference | CPU | Dialect | Reference tool | Cases |
 |---|---|---|---|---|
-| `cop-signature` | 65816 | ca65 | ca65 | 1 |
-| `m740-bit-branch-a` | M740 | ca65 | ca65 | 16 |
-| `m740-inc-dec-a` | M740 | ca65 | ca65 | 2 |
-| `m740-ldm-order` | M740 | ca65 | ca65 | 1 |
-| `scrcode-cbm-expression` | 6502 | ca65 | ca65 | 1 |
 | `sprintf-raw-flags` | 6502 | ca65 | ca65 | 1 |
 <!-- /generated -->
 
