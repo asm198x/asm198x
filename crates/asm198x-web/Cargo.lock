@@ -197,15 +197,15 @@ dependencies = [
 
 [[package]]
 name = "lang198x-syntax"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5780994ca02456eaf367db1ad2b150715f2cfbf8f33bd43c627daf0ebe8f3be4"
+checksum = "f6dfc509f8f68d839e7bd6f095b2d02751926b922c409729033d0c7f4820af33"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.3.0"
+version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6e42b02eebfebf5d0ca6caa3b3e0e60480cf37444199d27ec1698db749f4fa7e"
+checksum = "dcb56aea40d774ec9ac9d4da9164107c29b174e1dee65bf6f33fa375c6dc3ccc"
 dependencies = [
  "asm198x-ir",
  "isa198x",

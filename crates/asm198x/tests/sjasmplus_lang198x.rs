@@ -1,0 +1,409 @@
+//! The migration gate's second path for SjASMPlus: source read by Lang198x's
+//! front end (`lang198x-z80-asm`) and laid out by the SjASMPlus walk.
+//!
+//! Every committed `sjasmplus` verdict is replayed through it, as
+//! `verdict_replay.rs` replays them through the shared Z80 core, including
+//! the curriculum digests when code-samples is checked out, and so is every
+//! case of the SjASMPlus 1.24.0 fixtures the `sjasmplus_*` suites record,
+//! whether it was refused and what it wrote. `sjasmplus-savenex.json` is not:
+//! its cases record NEX files, which this gate does not read. Neither
+//! messages, warnings nor `DISPLAY` output are compared. A case may
+//! differ only if `fixtures/sjasmplus-lang198x-not-yet.tsv` names it, with
+//! the step of Lang198x's SjASMPlus plan that covers it, and a named verdict
+//! that matches fails the test, so the list only shrinks. The new path
+//! becomes the default once it is empty (step 6 of
+//! `docs/plans/2026-12-01-sjasmplus-lowering-and-walk.md` in
+//! `lang198x/z80-asm`).
+//!
+//! The Gloaming, The Long Night and Shadowkeep programs are left out: those
+//! courses are defunct, and the listing fixtures in `lang198x/z80-asm` leave
+//! them out too.
+//!
+//! `ASM198X_RECORD_NOT_YET=1` rewrites the list from what differs now. The
+//! difference in review shows whether it shrank.
+
+mod support;
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::PathBuf;
+
+use support::verdicts::{code_samples_root, corpus_path, parse_curriculum_key, sha256_hex};
+use verdict_corpus::{Corpus, Outcome};
+
+const NOT_YET: &str = "tests/fixtures/sjasmplus-lang198x-not-yet.tsv";
+
+/// Defunct curriculum courses, which the gate does not hold the new path to.
+const LEFT_OUT: [&str; 3] = ["gloaming/", "the-long-night/", "shadowkeep/"];
+
+/// A verdict, as the list names it.
+type Case = (String, String, String);
+
+/// What the new path made of `source`: its bytes, or its error.
+fn assemble(source: &str, z80n: bool) -> Result<Vec<u8>, String> {
+    asm198x::assemble_sjasmplus_lang198x(source, z80n)
+        .map(|result| result.bytes)
+        .map_err(|error| error.message)
+}
+
+/// The recorded fixtures replayed, each read for its `cases` and, in the
+/// escape fixture, its `directives`.
+const FIXTURES: [(&str, &str); 12] = [
+    (
+        "decoded-composition",
+        include_str!("fixtures/sjasmplus-decoded-composition.json"),
+    ),
+    (
+        "define-numbers",
+        include_str!("fixtures/sjasmplus-define-numbers.json"),
+    ),
+    (
+        "digit-separators",
+        include_str!("fixtures/sjasmplus-digit-separators.json"),
+    ),
+    (
+        "display-format",
+        include_str!("fixtures/sjasmplus-display-format.json"),
+    ),
+    (
+        "escape-boundaries",
+        include_str!("fixtures/sjasmplus-escape-boundaries.json"),
+    ),
+    (
+        "forward-equ",
+        include_str!("fixtures/sjasmplus-forward-equ.json"),
+    ),
+    (
+        "logical-expressions",
+        include_str!("fixtures/sjasmplus-logical-expressions.json"),
+    ),
+    (
+        "packed-single",
+        include_str!("fixtures/sjasmplus-packed-single.json"),
+    ),
+    (
+        "quoted-comments",
+        include_str!("fixtures/sjasmplus-quoted-comments.json"),
+    ),
+    (
+        "remainder",
+        include_str!("fixtures/sjasmplus-remainder.json"),
+    ),
+    (
+        "shift-widths",
+        include_str!("fixtures/sjasmplus-shift-widths.json"),
+    ),
+    (
+        "word-operators",
+        include_str!("fixtures/sjasmplus-word-operators.json"),
+    ),
+];
+
+/// Every fixture but packed-single was recorded with SjASMPlus 1.21.0. Each
+/// case was run again on 1.24.0 on 2026-12-02 and 1,703 of 1,707 answered
+/// the same; these are the four that did not, with what 1.24.0 wrote where
+/// 1.21.0 refused. 1.24.0 is the authority.
+const REMEASURED: [(&str, &str, &str); 4] = [
+    ("define-numbers", "number_14_X", "82000000"),
+    ("define-numbers", "number_16_X", "0d000000"),
+    ("define-numbers", "chain_21", "07000000"),
+    ("define-numbers", "chain_22", "07000000"),
+];
+
+/// What a fixture case records SjASMPlus doing: its name, source, whether
+/// it ran for the Next, and its bytes, or `None` where it refused.
+struct Recorded {
+    name: String,
+    source: String,
+    z80n: bool,
+    hex: Option<String>,
+}
+
+/// The cases of one fixture, with 1.24.0's answers in place of 1.21.0's
+/// where they differ. packed-single keeps its run under `native`.
+fn recorded(fixture: &str, text: &str) -> Vec<Recorded> {
+    let facts: serde_json::Value = serde_json::from_str(text).expect("the fixture reads");
+    let mut cases = Vec::new();
+    for key in ["cases", "directives"] {
+        for case in facts[key].as_array().into_iter().flatten() {
+            let run = case["native"].get(0).unwrap_or(case);
+            let name = ["name", "escape", "word"]
+                .iter()
+                .find_map(|field| case[field].as_str())
+                .expect("a case is named");
+            let argv = run["argv"].as_array().into_iter().flatten();
+            let z80n = argv
+                .filter_map(|arg| arg.as_str())
+                .any(|arg| arg == "--zxnext");
+            let exit = run["exit"].as_i64().expect("a case records its exit");
+            let remeasured = REMEASURED
+                .iter()
+                .find(|(file, case, _)| *file == fixture && *case == name)
+                .map(|(_, _, hex)| (*hex).to_owned());
+            let hex = remeasured.or_else(|| {
+                (exit == 0).then(|| {
+                    case["hex"]
+                        .as_str()
+                        .or_else(|| case["native_hex"].as_str())
+                        .expect("an accepted case records its bytes")
+                        .to_ascii_lowercase()
+                })
+            });
+            let source = case["source"].as_str().expect("a case has its source");
+            cases.push(Recorded {
+                name: format!("{key} {} {name}", cases.len()),
+                source: source.to_owned(),
+                z80n,
+                hex,
+            });
+        }
+    }
+    cases
+}
+
+/// The listed verdicts, each with its step and reason.
+fn not_yet() -> BTreeMap<Case, (String, String)> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(NOT_YET);
+    let text = std::fs::read_to_string(path).unwrap_or_default();
+    text.lines()
+        .filter(|line| !line.starts_with('#') && !line.is_empty())
+        .filter_map(|line| {
+            let fields: Vec<&str> = line.split('\t').collect();
+            let [cpu, suite, case, step, reason] = fields.as_slice() else {
+                return None;
+            };
+            Some((
+                ((*cpu).to_owned(), (*suite).to_owned(), (*case).to_owned()),
+                ((*step).to_owned(), (*reason).to_owned()),
+            ))
+        })
+        .collect()
+}
+
+/// The first difference between what the new path wrote and what SjASMPlus
+/// wrote.
+fn bytes_differ(made: &[u8], expected: &[u8]) -> String {
+    match made.iter().zip(expected).position(|(a, b)| a != b) {
+        Some(at) => format!(
+            "bytes differ at {at}: ${:02X}, not ${:02X}",
+            made[at], expected[at]
+        ),
+        None => format!("{} bytes, not {}", made.len(), expected.len()),
+    }
+}
+
+/// The step that will cover a difference, judged from the words of what went
+/// wrong; a step already given in the list is kept over this guess.
+fn step_for(reason: &str) -> &'static str {
+    let lower = reason.to_ascii_lowercase();
+    let words: BTreeSet<&str> = lower
+        .split(|c: char| !(c.is_ascii_alphanumeric() || c == '.'))
+        .collect();
+    let any = |names: &[&str]| names.iter().any(|name| words.contains(name));
+    if any(&["lua", "endlua"]) {
+        "5 Lua"
+    } else if any(&[
+        "device",
+        "slot",
+        "page",
+        "savebin",
+        "savetap",
+        "savenex",
+        "savecpr",
+        "cspectmap",
+        "labelslist",
+        "assert",
+        "display",
+        "incbin",
+        "include",
+        "file",
+        "files",
+        "output",
+        "mmu",
+    ]) || lower.contains("was not found")
+    {
+        "4 device and output"
+    } else if words
+        .iter()
+        .any(|word| word.starts_with('.') && word.len() > 1)
+        || lower.contains("not assembled yet")
+        || any(&[
+            "struct", "ends", "module", "align", "equ", "defl", "label", "ds", "block", "org",
+            "end", "db", "dw", "dz", "dc", "dh", "dg", "byte", "word", "opt",
+        ])
+    {
+        "3 data, symbols and layout"
+    } else {
+        "2 expressions and instructions"
+    }
+}
+
+#[test]
+fn every_sjasmplus_verdict_matches_through_lang198x() {
+    let listed = not_yet();
+    let mut checked = 0;
+    let mut curriculum_skipped = 0;
+    let mut left_out = 0;
+    let mut differ: BTreeMap<Case, String> = BTreeMap::new();
+    for cpu in ["z80", "z80n"] {
+        let corpus = Corpus::read(&corpus_path(cpu)).expect("the corpus reads");
+        for verdict in corpus.verdicts() {
+            if verdict.dialect != "sjasmplus" {
+                continue;
+            }
+            let z80n = verdict.cpu == "Z80N";
+            let case = (
+                verdict.cpu.clone(),
+                format!("{:?}", verdict.suite),
+                verdict.case.replace(['\t', '\n'], " "),
+            );
+            let difference = match &verdict.outcome {
+                Outcome::Bytes { .. } => {
+                    let expected = verdict.outcome.bytes();
+                    match assemble(&verdict.source, z80n) {
+                        Ok(bytes) if Some(&bytes) == expected.as_ref() => None,
+                        Ok(bytes) => Some(bytes_differ(&bytes, expected.as_deref().unwrap_or(&[]))),
+                        Err(message) => Some(message),
+                    }
+                }
+                Outcome::Rejected { .. } => match assemble(&verdict.source, z80n) {
+                    Ok(_) => Some("accepted what SjASMPlus refuses".to_owned()),
+                    Err(_) => None,
+                },
+                Outcome::Digest { digest } => {
+                    if LEFT_OUT
+                        .iter()
+                        .any(|course| verdict.case.starts_with(course))
+                    {
+                        left_out += 1;
+                        continue;
+                    }
+                    let Some(source) = curriculum(&verdict.source) else {
+                        curriculum_skipped += 1;
+                        continue;
+                    };
+                    match assemble(&source, z80n) {
+                        Ok(bytes) if sha256_hex(&bytes) == *digest => None,
+                        Ok(_) => Some("the SHA-256 of the bytes differs".to_owned()),
+                        Err(message) => Some(message),
+                    }
+                }
+                Outcome::Divergence { .. } => continue,
+            };
+            checked += 1;
+            if let Some(reason) = difference {
+                differ.entry(case).or_insert(reason);
+            }
+        }
+    }
+    for (fixture, text) in FIXTURES {
+        for case in recorded(fixture, text) {
+            let key = (
+                if case.z80n { "Z80N" } else { "Z80" }.to_owned(),
+                format!("Fixture {fixture}"),
+                case.name.replace(['\t', '\n'], " "),
+            );
+            let made = assemble(&case.source, case.z80n);
+            let difference = match (&case.hex, made) {
+                (None, Ok(_)) => Some("accepted what SjASMPlus refuses".to_owned()),
+                (None, Err(_)) => None,
+                (Some(hex), Ok(bytes)) => {
+                    let made: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+                    (made != *hex).then(|| {
+                        let expected = verdict_corpus::decode_hex(hex).unwrap_or_default();
+                        bytes_differ(&bytes, &expected)
+                    })
+                }
+                (Some(_), Err(message)) => Some(message),
+            };
+            checked += 1;
+            if let Some(reason) = difference {
+                differ.entry(key).or_insert(reason);
+            }
+        }
+    }
+    eprintln!(
+        "sjasmplus verdicts and fixtures through Lang198x: {checked} checked, {} differ, \
+         {curriculum_skipped} curriculum programs skipped without code-samples, \
+         {left_out} left out from defunct courses",
+        differ.len()
+    );
+    if std::env::var_os("ASM198X_RECORD_NOT_YET").is_some() {
+        record(&differ, &listed);
+        return;
+    }
+    assert!(checked > 3000, "only {checked} cases were checked");
+    // Where `ASM198X_CODE_SAMPLES` names a checkout, as in CI's replay job,
+    // every curriculum program must be reached: a missing checkout, or a
+    // source that does not match its key, would otherwise pass unchecked.
+    assert!(
+        std::env::var_os("ASM198X_CODE_SAMPLES").is_none() || curriculum_skipped == 0,
+        "{curriculum_skipped} curriculum programs were not checked, though \
+         ASM198X_CODE_SAMPLES is set"
+    );
+    let unnamed: Vec<_> = differ
+        .iter()
+        .filter(|(case, _)| !listed.contains_key(*case))
+        .collect();
+    // A curriculum program skipped without code-samples is neither.
+    let named_now_match: BTreeSet<_> = listed
+        .keys()
+        .filter(|case| !differ.contains_key(*case))
+        .filter(|(_, suite, _)| curriculum_skipped == 0 || suite != "Curriculum")
+        .collect();
+    assert!(
+        unnamed.is_empty(),
+        "differ from SjASMPlus through Lang198x, and are not named in {NOT_YET}: {unnamed:#?}"
+    );
+    assert!(
+        named_now_match.is_empty(),
+        "now match, so take them off {NOT_YET}: {named_now_match:#?}"
+    );
+}
+
+#[test]
+fn every_remeasured_case_is_in_its_fixture() {
+    for (fixture, name, hex) in REMEASURED {
+        let (_, text) = FIXTURES
+            .iter()
+            .find(|(file, _)| *file == fixture)
+            .expect("the fixture is replayed");
+        let cases = recorded(fixture, text);
+        let case = cases
+            .iter()
+            .find(|case| case.name.ends_with(&format!(" {name}")))
+            .unwrap_or_else(|| panic!("{fixture} has no case {name}"));
+        assert_eq!(case.hex.as_deref(), Some(hex), "{fixture} {name}");
+    }
+}
+
+/// Rewrites the list from `differ`, keeping each step already given.
+fn record(differ: &BTreeMap<Case, String>, listed: &BTreeMap<Case, (String, String)>) {
+    let mut text = String::from(
+        "# SjASMPlus verdicts Lang198x's path does not match yet: cpu, suite, case,\n\
+         # the plan step that covers it, and what went wrong. Written by\n\
+         # ASM198X_RECORD_NOT_YET=1; it may only shrink.\n",
+    );
+    for (case, reason) in differ {
+        let reason: String = reason
+            .replace(['\t', '\n'], " ")
+            .chars()
+            .take(120)
+            .collect();
+        let step = listed
+            .get(case)
+            .map_or_else(|| step_for(&reason).to_owned(), |(step, _)| step.clone());
+        let (cpu, suite, name) = case;
+        text.push_str(&format!("{cpu}\t{suite}\t{name}\t{step}\t{reason}\n"));
+    }
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(NOT_YET);
+    std::fs::write(path, text).expect("the list is written");
+}
+
+/// A curriculum verdict's program, if code-samples is checked out at the
+/// recorded source. SjASMPlus's curriculum programs read no other file.
+fn curriculum(key: &str) -> Option<String> {
+    let root = code_samples_root()?;
+    let (relpath, _, source_digest) = parse_curriculum_key(key)?;
+    let source = std::fs::read_to_string(root.join(relpath)).ok()?;
+    (sha256_hex(source.as_bytes()) == source_digest).then_some(source)
+}

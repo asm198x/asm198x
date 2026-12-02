@@ -1789,7 +1789,14 @@ pub fn assemble_pasmo_files_with(
 /// Returns an [`AsmError`] (with source line) on any parse, range, or
 /// symbol-resolution failure.
 pub fn assemble_sjasmplus(source: &str) -> Result<AssemblyResult, AsmError> {
-    engine::assemble(source, &dialects::Sjasmplus { z80n: false }).map(AssemblyResult::from)
+    engine::assemble(
+        source,
+        &dialects::Sjasmplus {
+            z80n: false,
+            lang198x: false,
+        },
+    )
+    .map(AssemblyResult::from)
 }
 
 /// The failure shape of the include-capable entry points (language-surface
@@ -1867,7 +1874,10 @@ pub fn assemble_sjasmplus_files(
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
     assemble_files(
-        &dialects::Sjasmplus { z80n: false },
+        &dialects::Sjasmplus {
+            z80n: false,
+            lang198x: false,
+        },
         source,
         input_path,
         loader,
@@ -1884,7 +1894,10 @@ pub fn assemble_sjasmplus_next_files(
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
     assemble_files(
-        &dialects::Sjasmplus { z80n: true },
+        &dialects::Sjasmplus {
+            z80n: true,
+            lang198x: false,
+        },
         source,
         input_path,
         loader,
@@ -1943,7 +1956,38 @@ pub fn assemble_pasmonext_files(
 /// Returns an [`AsmError`] (with source line) on any parse, range, or
 /// symbol-resolution failure.
 pub fn assemble_sjasmplus_next(source: &str) -> Result<AssemblyResult, AsmError> {
-    engine::assemble(source, &dialects::Sjasmplus { z80n: true }).map(AssemblyResult::from)
+    engine::assemble(
+        source,
+        &dialects::Sjasmplus {
+            z80n: true,
+            lang198x: false,
+        },
+    )
+    .map(AssemblyResult::from)
+}
+
+/// Assemble SjASMPlus source through Lang198x's front end
+/// (`lang198x-z80-asm`) and the SjASMPlus walk, rather than the shared Z80
+/// core: the second path the migration gate compares against every verdict.
+/// `z80n` selects the Spectrum Next's instructions, as
+/// [`assemble_sjasmplus_next`] does.
+///
+/// Not a stable interface: it goes once the gate holds and the new path is
+/// the default.
+///
+/// # Errors
+/// Returns an [`AsmError`] on anything SjASMPlus 1.24.0 rejects, or that the
+/// new front end does not assemble yet.
+#[doc(hidden)]
+pub fn assemble_sjasmplus_lang198x(source: &str, z80n: bool) -> Result<AssemblyResult, AsmError> {
+    engine::assemble(
+        source,
+        &dialects::Sjasmplus {
+            z80n,
+            lang198x: true,
+        },
+    )
+    .map(AssemblyResult::from)
 }
 
 /// Format PasmoNext 0.1.3 source (`asm198x fmt`), with Lang198x's
@@ -1975,7 +2019,13 @@ pub fn format_pasmonext(source: &str) -> Result<String, AsmError> {
 /// # Errors
 /// Returns an [`AsmError`] on any parse failure.
 pub fn format_sjasmplus(source: &str) -> Result<String, AsmError> {
-    format_ast(&dialects::Sjasmplus { z80n: false }, source)
+    format_ast(
+        &dialects::Sjasmplus {
+            z80n: false,
+            lang198x: false,
+        },
+        source,
+    )
 }
 
 /// Format sjasmplus-syntax (Z80N) source — see [`format_pasmo`].
@@ -1983,7 +2033,13 @@ pub fn format_sjasmplus(source: &str) -> Result<String, AsmError> {
 /// # Errors
 /// Returns an [`AsmError`] on any parse failure.
 pub fn format_sjasmplus_next(source: &str) -> Result<String, AsmError> {
-    format_ast(&dialects::Sjasmplus { z80n: true }, source)
+    format_ast(
+        &dialects::Sjasmplus {
+            z80n: true,
+            lang198x: false,
+        },
+        source,
+    )
 }
 
 /// Format Intel-syntax 8080 source (`asm198x fmt --cpu 8080`): parse into the

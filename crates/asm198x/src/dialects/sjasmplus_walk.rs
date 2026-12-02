@@ -1,0 +1,423 @@
+//! SjASMPlus 1.24.0 through Lang198x's Z80 front end, as a second path.
+//!
+//! `lang198x-z80-asm`'s SjASMPlus runner reads the source a piece at a time,
+//! as SjASMPlus does, and runs its defines, conditionals, macros and repeats;
+//! its lowering turns each line into statements. This walk does what that
+//! crate leaves to an assembler: SjASMPlus's three passes, its symbols and
+//! the address, kept with [`next_pc`] so sizes have one source. The engine
+//! then assembles the last pass's statements.
+//!
+//! This is step 5 of Lang198x's SjASMPlus plan
+//! (`docs/plans/2026-12-01-sjasmplus-lowering-and-walk.md` in
+//! `lang198x/z80-asm`). Lowering is still PasmoNext's, so much of SjASMPlus
+//! stops here with an error that names this path; the gate in
+//! `tests/sjasmplus_lang198x.rs` names each verdict that differs, and each
+//! later step shrinks that list. The shared Z80 core stays the default.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use lang198x_z80_asm::Profile;
+use lang198x_z80_asm::ast::Expr as SourceExpr;
+use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, Host, Runner};
+use lang198x_z80_asm::expand::{ActiveLine, Location};
+use lang198x_z80_asm::lower::{self, Cpu, Known};
+use lang198x_z80_asm::syntax::{self, DiagnosticKind};
+
+use crate::engine::{AsmError, Expr, Operation, Statement, Warning, next_pc};
+use crate::span::{ExpansionFrame, FileId, Span};
+
+/// The name the root file has in the front end's own table.
+const ROOT: &str = "<source>";
+
+/// SjASMPlus always makes three passes, and the last one's output is the
+/// program: `decisions/forward-conditions-and-passes.md`.
+const PASSES: u8 = 3;
+
+/// What this path says where it has not caught up with SjASMPlus.
+const NOT_YET: &str = "(Lang198x's SjASMPlus front end)";
+
+/// Statements for a single source, with no includes.
+pub(crate) fn statements(
+    source: &str,
+    z80n: bool,
+) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
+    Walk::new(z80n).run(source)
+}
+
+/// How a symbol was defined.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    /// A label or `EQU`: once a pass.
+    Fixed,
+    /// `DEFL` or `=`: again and again.
+    Defl,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Symbol {
+    value: i64,
+    kind: Kind,
+    /// The pass that last defined it.
+    pass: u8,
+}
+
+struct Walk {
+    profile: Profile,
+    cpu: Cpu,
+    set: &'static isa::InstructionSet,
+    ext: Option<&'static isa::InstructionSet>,
+    pass: u8,
+    /// Every name defined so far, kept from pass to pass as SjASMPlus keeps
+    /// its label table.
+    symbols: HashMap<String, Symbol>,
+    /// The address, which SjASMPlus keeps in 16 bits.
+    pc: i64,
+}
+
+impl Walk {
+    fn new(z80n: bool) -> Self {
+        let profile = if z80n {
+            Profile::SJASMPLUS_1_24_0.with_zxnext()
+        } else {
+            Profile::SJASMPLUS_1_24_0
+        };
+        Self {
+            profile,
+            cpu: if z80n { Cpu::Z80N } else { Cpu::Z80 },
+            set: &isa::z80::SET,
+            ext: z80n.then_some(&isa::z80::NEXT),
+            pass: 1,
+            symbols: HashMap::new(),
+            pc: 0,
+        }
+    }
+
+    /// The three passes; the last one's statements are the program.
+    fn run(mut self, source: &str) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
+        let mut out = (Vec::new(), Vec::new());
+        for pass in 1..=PASSES {
+            self.pass = pass;
+            let last = pass == PASSES;
+            self.pass_over(source, last.then_some(&mut out))?;
+        }
+        Ok(out)
+    }
+
+    fn last(&self) -> bool {
+        self.pass == PASSES
+    }
+
+    /// One pass over `source`. `out` collects the statements on the last.
+    fn pass_over(
+        &mut self,
+        source: &str,
+        mut out: Option<&mut (Vec<Statement>, Vec<Warning>)>,
+    ) -> Result<(), AsmError> {
+        self.pc = 0;
+        let mut runner = Runner::new(
+            ROOT,
+            source,
+            Vec::new(),
+            |_: &str| None,
+            self.profile,
+            Defines::predefined(u32::from(self.pass), 0, 0),
+        )
+        .map_err(|error| AsmError::new(0, error.to_string()))?;
+        loop {
+            let line = runner.next_line(self);
+            self.check(&runner)?;
+            let Some(line) = line else {
+                return Ok(());
+            };
+            let at = place(&runner, &line);
+            let lowered = lower::line(&line, &self.profile, self.cpu, self, &mut |_| None)
+                .map_err(|diagnostic| {
+                    let span = syntax::Span::new(line.text(), diagnostic.range());
+                    let message = match diagnostic.kind() {
+                        DiagnosticKind::Unsupported => {
+                            format!("{} {NOT_YET}", diagnostic.message())
+                        }
+                        _ => diagnostic.message().to_owned(),
+                    };
+                    let mut error = AsmError::at(locate(&runner, span), message);
+                    if let Some(span) = error.span.as_mut() {
+                        span.expansion_frames = frames(&runner, &line);
+                    }
+                    error
+                })?;
+            if lowered.scope.is_some() || lowered.definition.is_some() || lowered.message.is_some()
+            {
+                return Err(AsmError::at(
+                    at,
+                    format!("this line is not assembled yet {NOT_YET}"),
+                ));
+            }
+            let messages: Vec<String> = lowered.warnings().collect();
+            for item in lowered.items {
+                let value = self
+                    .apply(item.label.as_deref(), item.op.as_ref())
+                    .map_err(|message| AsmError::at(at.clone(), message))?;
+                if let Some((statements, _)) = out.as_deref_mut() {
+                    // The engine reads an `EQU` or `DEFL` value where it
+                    // stands, so one defined from a name further on would
+                    // fail there. The walk has SjASMPlus's value, so the
+                    // engine is given it.
+                    let op = match (item.op, value) {
+                        (Some(Operation::Equ(_)), Some(value)) => {
+                            Some(Operation::Equ(Expr::Num(value)))
+                        }
+                        (Some(Operation::Set(_)), Some(value)) => {
+                            Some(Operation::Set(Expr::Num(value)))
+                        }
+                        (op, _) => op,
+                    };
+                    statements.push(statement(&at, item.label, op));
+                }
+            }
+            if let Some((_, warnings)) = out.as_deref_mut() {
+                for message in messages {
+                    let mut warning = Warning::new(at.line as usize, message);
+                    warning.file = at.file;
+                    warnings.push(warning);
+                }
+            }
+        }
+    }
+
+    /// Stops at the runner's first problem: SjASMPlus refuses the program.
+    fn check<L>(&self, runner: &Runner<L>) -> Result<(), AsmError>
+    where
+        L: FnMut(&str) -> Option<String>,
+    {
+        let Some((text, diagnostic)) = runner.diagnostics().into_iter().next() else {
+            return Ok(());
+        };
+        let span = syntax::Span::new(text, diagnostic.range());
+        let message = match diagnostic.kind() {
+            DiagnosticKind::Unsupported => format!("{} {NOT_YET}", diagnostic.message()),
+            _ => diagnostic.message().to_owned(),
+        };
+        Err(AsmError::at(locate(runner, span), message))
+    }
+
+    /// Applies a statement to the symbols and the address. Returns the
+    /// value an `EQU` or `DEFL` gave its name.
+    fn apply(
+        &mut self,
+        label: Option<&str>,
+        op: Option<&Operation>,
+    ) -> Result<Option<i64>, String> {
+        match op {
+            Some(Operation::Equ(value)) => {
+                let value = self.read(value)?;
+                self.define(label.unwrap_or_default(), value, Kind::Fixed)?;
+                Ok(Some(value))
+            }
+            Some(Operation::Set(value)) => {
+                let value = self.read(value)?;
+                self.define(label.unwrap_or_default(), value, Kind::Defl)?;
+                Ok(Some(value))
+            }
+            Some(Operation::Org(address)) => {
+                self.pc = self.read(address)? & 0xFFFF;
+                Ok(None)
+            }
+            _ => {
+                if let Some(label) = label {
+                    self.define(label, self.pc, Kind::Fixed)?;
+                }
+                let Some(op) = op else {
+                    return Ok(None);
+                };
+                let next = next_pc(op, self.pc, self.set, self.ext, 1, 0)
+                    .map_err(|error| error.message)?;
+                self.pc = next & 0xFFFF;
+                Ok(None)
+            }
+        }
+    }
+
+    /// A value: a name not defined yet reads as 0 before the last pass, and
+    /// is an error in it.
+    fn read(&self, expr: &Expr) -> Result<i64, String> {
+        let missing = RefCell::new(None);
+        let resolve = |name: &str| match self.symbols.get(name) {
+            Some(symbol) => Some(symbol.value),
+            None if !self.last() => Some(0),
+            None => {
+                missing.borrow_mut().get_or_insert_with(|| name.to_owned());
+                None
+            }
+        };
+        expr.eval_with(&resolve, Some(self.pc), 0)
+            .map_err(|error| match missing.into_inner() {
+                Some(name) => format!("Label not found: {name}"),
+                None => error.message,
+            })
+    }
+
+    /// Defines `name`. A label or `EQU` is defined once a pass, and a
+    /// `DEFL` name may be set again, but neither becomes the other.
+    fn define(&mut self, name: &str, value: i64, kind: Kind) -> Result<(), String> {
+        if let Some(old) = self.symbols.get(name) {
+            match (old.kind, kind) {
+                (Kind::Fixed, Kind::Fixed) if old.pass == self.pass => {
+                    return Err(format!("Duplicate label: {name}"));
+                }
+                (Kind::Fixed, Kind::Defl) | (Kind::Defl, Kind::Fixed) => {
+                    return Err(format!("Label already defined differently: {name}"));
+                }
+                _ => {}
+            }
+        }
+        self.symbols.insert(
+            name.to_owned(),
+            Symbol {
+                value,
+                kind,
+                pass: self.pass,
+            },
+        );
+        Ok(())
+    }
+
+    /// Whether `expr`, lowered, reads a name not defined yet.
+    fn forward(&self, expr: &Expr) -> bool {
+        let forward = RefCell::new(false);
+        let resolve = |name: &str| {
+            let value = self.symbols.get(name).map(|symbol| symbol.value);
+            if value.is_none() {
+                *forward.borrow_mut() = true;
+            }
+            Some(value.unwrap_or(0))
+        };
+        let _ = expr.eval_with(&resolve, Some(self.pc), 0);
+        forward.into_inner()
+    }
+
+    /// Evaluates an expression the runner needs now.
+    fn now(&self, expr: &SourceExpr) -> Result<(i64, bool), String> {
+        let ir = lower::expression(expr, &self.profile, self)
+            .map_err(|diagnostic| diagnostic.message().to_owned())?;
+        let forward = self.forward(&ir);
+        self.read(&ir).map(|value| (value, forward))
+    }
+}
+
+impl Known for Walk {
+    fn defined(&self, name: &str) -> bool {
+        self.symbols.contains_key(name)
+    }
+
+    fn value(&self, name: &str) -> Option<i64> {
+        self.symbols.get(name).map(|symbol| symbol.value)
+    }
+
+    fn pc(&self) -> Option<i64> {
+        Some(self.pc)
+    }
+}
+
+impl Host for Walk {
+    fn evaluate(&mut self, expr: &SourceExpr) -> Result<i64, String> {
+        self.now(expr).map(|(value, _)| value)
+    }
+
+    /// Which labels the program uses is not tracked yet.
+    fn is_used(&mut self, _: Option<&str>) -> bool {
+        false
+    }
+
+    fn evaluate_repeat(&mut self, expr: &SourceExpr) -> Result<Evaluated, String> {
+        self.now(expr)
+            .map(|(value, forward)| Evaluated::new(value, forward))
+    }
+
+    /// A `DUP` index is a `DEFL` name.
+    fn set_index(&mut self, name: &str, value: i64) -> Result<(), String> {
+        self.define(name, value, Kind::Defl)
+    }
+}
+
+/// Where `line` was written, with the calls that ran it.
+fn place<L>(runner: &Runner<L>, line: &ActiveLine) -> Span
+where
+    L: FnMut(&str) -> Option<String>,
+{
+    let mut span = locate(runner, line.span());
+    span.expansion_frames = frames(runner, line);
+    span
+}
+
+/// The macro calls and repeats running `line`, innermost first.
+fn frames<L>(runner: &Runner<L>, line: &ActiveLine) -> Vec<ExpansionFrame>
+where
+    L: FnMut(&str) -> Option<String>,
+{
+    runner
+        .calls(line)
+        .into_iter()
+        .map(|call| ExpansionFrame::new(call.name, call.defined.map(in_file), in_file(call.at)))
+        .collect()
+}
+
+fn locate<L>(runner: &Runner<L>, span: syntax::Span) -> Span
+where
+    L: FnMut(&str) -> Option<String>,
+{
+    runner
+        .locate(span)
+        .map_or_else(|| Span::in_file(FileId(0), 0, 0), in_file)
+}
+
+/// A place in the one file a single source has.
+fn in_file(at: Location) -> Span {
+    Span::in_file(FileId(0), at.line, at.column)
+}
+
+fn statement(at: &Span, label: Option<String>, op: Option<Operation>) -> Statement {
+    Statement {
+        line: at.line as usize,
+        file: at.file,
+        label,
+        op,
+        operand_span: Some(at.clone()),
+        xor_mask: 0,
+        instruction_set: None,
+        extension_set: None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_label_is_defined_once_a_pass_and_a_defl_again_and_again() {
+        let mut walk = Walk::new(false);
+        walk.define("x", 1, Kind::Fixed).expect("first");
+        assert_eq!(
+            walk.define("x", 1, Kind::Fixed),
+            Err("Duplicate label: x".to_owned())
+        );
+        walk.pass = 2;
+        walk.define("x", 2, Kind::Fixed).expect("again in pass 2");
+        walk.define("n", 1, Kind::Defl).expect("defl");
+        walk.define("n", 2, Kind::Defl).expect("defl again");
+        assert!(walk.define("n", 3, Kind::Fixed).is_err());
+        assert!(walk.define("x", 3, Kind::Defl).is_err());
+    }
+
+    #[test]
+    fn a_name_not_defined_yet_is_zero_until_the_last_pass() {
+        let mut walk = Walk::new(false);
+        assert_eq!(walk.read(&Expr::Sym("later".into())), Ok(0));
+        assert!(walk.forward(&Expr::Sym("later".into())));
+        walk.pass = PASSES;
+        assert_eq!(
+            walk.read(&Expr::Sym("later".into())),
+            Err("Label not found: later".to_owned())
+        );
+    }
+}
