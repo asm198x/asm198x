@@ -210,6 +210,7 @@ fn suite_of(v: &Verdict) -> String {
         Suite::Fuzz => "fuzz",
         Suite::Curriculum => "curriculum",
         Suite::Pattern => "pattern",
+        Suite::Mutant => "mutant",
     }
     .to_string()
 }

@@ -404,6 +404,8 @@ fn parse_suite(s: &str) -> Option<verdict_corpus::Suite> {
         "probe" => Suite::Probe,
         "fuzz" => Suite::Fuzz,
         "curriculum" => Suite::Curriculum,
+        "pattern" => Suite::Pattern,
+        "mutant" => Suite::Mutant,
         _ => return None,
     })
 }
