@@ -19,10 +19,10 @@
 //! ops, `asl` needing `supmode on`), the **CPU-control** group (increment 11:
 //! `NOP`/`HALT`/`EI`/`DI`/`IRET`/`LDCTL`/`LDPS`/`MSET`/`SETFLG`/`SC`/…), the
 //! **cleanup** one-offs (`TCC`/`TCCB`, `LDK`, `RLDB`/`RRDB`, the PC-relative
-//! `LDR`/`LDRB`/`LDRL`/`LDAR`), and the dynamic shifts `SDA`/`SDL` (+ byte +
-//! long), `LDM`, `DAB` and `TESTL`. Not yet covered: the base-address
-//! (`Rs(#disp)`) and base-indexed (`Rs(Rx)`) operands of `LD`/`LDB`/`LDL`/`LDA`
-//! (#1131).
+//! `LDR`/`LDRB`/`LDRL`/`LDAR`), the dynamic shifts `SDA`/`SDL` (+ byte +
+//! long), `LDM`, `DAB` and `TESTL`, the based loads and stores (`Rs(#disp)`,
+//! `Rs(Rx)`), and immediates loaded into or compared with memory. isa198x's
+//! `z8000_reach` test checks that every form in Zilog's manual is covered.
 //!
 //! The [`seg`](Z8000::seg) flag selects the **segmented Z8001** target-extension
 //! (increment 12): the same opcodes, but a direct / indexed address is a
@@ -508,8 +508,23 @@ fn encode(mn: &str, args: &str, line: usize, seg: bool) -> Result<Operation, Asm
     } else {
         insn.size
     };
+    // A based operand (`Rs(#disp)`, `Rs(Rx)`) has its own encoding family.
+    if let Some(b) = based_operand(src_s, line, seg)? {
+        return encode_based(mn, false, dst_s, b, dest_size, line);
+    }
+    if let Some(b) = based_operand(dst_s, line, seg)? {
+        return encode_based(mn, true, src_s, b, dest_size, line);
+    }
+
     let dst = operand(dst_s, dest_size, line, seg)?;
     let src = operand(src_s, insn.size, line, seg)?;
+
+    // An immediate into memory (`LD @R1,#5`, `CP addr,#5`) is its own family.
+    if let (Operand::Imm(e), false) = (&src, matches!(dst, Operand::Reg(_)))
+        && let Some(m) = isa::z8000::memory_immediate_lookup(mn)
+    {
+        return memory_immediate(m, &dst, e.clone(), line);
+    }
 
     // A store-capable load with a memory destination is a store.
     if let (Some(store), false) = (isa::z8000::store_entry(mn), matches!(dst, Operand::Reg(_))) {
@@ -530,6 +545,135 @@ fn encode(mn: &str, args: &str, line: usize, seg: bool) -> Result<Operation, Asm
         ));
     };
     dyadic(insn, &src, dstreg, line)
+}
+
+/// Encode an immediate loaded into or compared with memory: the single-operand
+/// first word (`MM base6 | field << 4 | subop`), any address, then the
+/// immediate, a byte one replicated into both halves.
+fn memory_immediate(
+    m: &isa::z8000::MemoryImmediate,
+    memory: &Operand,
+    imm: Expr,
+    line: usize,
+) -> Result<Operation, AsmError> {
+    use isa::z8000::{DA, IR, X};
+    let (mode, field, ext): (u8, u16, Vec<Piece>) = match memory {
+        Operand::Ir(p) => (IR, *p, vec![]),
+        Operand::Da(e, sg) => (DA, 0, addr_ext(e.clone(), *sg)),
+        Operand::Indexed(e, i, sg) => (X, *i, addr_ext(e.clone(), *sg)),
+        Operand::Reg(_) | Operand::Imm(_) => {
+            return Err(AsmError::new(
+                line,
+                format!("`{}` needs a memory destination", m.mnemonic),
+            ));
+        }
+    };
+    if isa::z8000::MEMORY_IMMEDIATE_MODES & mode == 0 {
+        return Err(AsmError::new(
+            line,
+            format!("`{}` does not allow that addressing mode", m.mnemonic),
+        ));
+    }
+    let top = (mm(mode) << 6) | u16::from(m.base6);
+    let mut pieces = Vec::from(word_lit((top << 8) | (field << 4) | u16::from(m.subop)));
+    pieces.extend(ext);
+    pieces.extend(imm_piece(imm, m.size));
+    Ok(Operation::ComputedInstruction(pieces))
+}
+
+/// A memory operand reached through a base register.
+enum Based {
+    /// `Rs(#disp)`: the base, and a 16-bit displacement.
+    Address(u16, Expr),
+    /// `Rs(Rx)`: the base, and a word index register.
+    Indexed(u16, u16),
+}
+
+/// Parse `Rs(#disp)` or `Rs(Rx)`, or `None` when the part before the bracket
+/// is not a register (`addr(Rn)` is the indexed mode, not this). The base is
+/// never `R0`, and in segmented mode it is a register pair; the index is
+/// always a word register other than `R0`.
+fn based_operand(tok: &str, line: usize, seg: bool) -> Result<Option<Based>, AsmError> {
+    let t = tok.trim();
+    let (Some(open), true) = (t.find('('), t.ends_with(')')) else {
+        return Ok(None);
+    };
+    let base_s = t[..open].trim();
+    let (word, pair) = (word_reg(base_s), long_reg(base_s));
+    if word.is_none() && pair.is_none() {
+        return Ok(None);
+    }
+    let base = if seg { pair } else { word }
+        .filter(|&r| r != 0)
+        .ok_or_else(|| {
+            AsmError::new(
+                line,
+                if seg {
+                    "a segmented base register is a pair other than `RR0`"
+                } else {
+                    "the base register must be a word register other than `R0`"
+                },
+            )
+        })?;
+    let inner = t[open + 1..t.len() - 1].trim();
+    if let Some(disp) = inner.strip_prefix('#') {
+        return Ok(Some(Based::Address(base, value(disp, line)?)));
+    }
+    let index = word_reg(inner).filter(|&r| r != 0).ok_or_else(|| {
+        AsmError::new(
+            line,
+            "the index register must be a word register other than `R0`",
+        )
+    })?;
+    Ok(Some(Based::Indexed(base, index)))
+}
+
+/// Encode a based load (`store` false: `mn reg, based`) or store (`mn based,
+/// reg`). `size` is the register's, already widened for a segmented `LDA`.
+fn encode_based(
+    mn: &str,
+    store: bool,
+    reg_s: &str,
+    based: Based,
+    size: Size,
+    line: usize,
+) -> Result<Operation, AsmError> {
+    let entry = isa::z8000::based_lookup(mn, store).ok_or_else(|| {
+        AsmError::new(line, format!("`{mn}` does not allow a based operand there"))
+    })?;
+    let reg = size_reg(reg_s, size).ok_or_else(|| {
+        AsmError::new(
+            line,
+            format!("`{mn}` needs a register with a based operand"),
+        )
+    })?;
+    let (group, base, second) = match based {
+        // asl takes the displacement as signed or unsigned 16-bit.
+        Based::Address(b, disp) => (
+            0,
+            b,
+            Piece::Packed {
+                expr: disp,
+                bytes: 2,
+                scale: 1,
+                min: -0x8000,
+                max: 0xFFFF,
+                mask: 0xFFFF,
+                or_bits: 0,
+                what: "displacement",
+            },
+        ),
+        // The index register sits alone in the second word's third nibble.
+        Based::Indexed(b, x) => (
+            isa::z8000::BASE_INDEXED,
+            b,
+            ext_word(Expr::Num(i64::from(x) << 8)),
+        ),
+    };
+    let top = u16::from(entry.top | group);
+    let mut pieces = Vec::from(word_lit((top << 8) | (base << 4) | reg));
+    pieces.push(second);
+    Ok(Operation::ComputedInstruction(pieces))
 }
 
 /// Encode one dyadic form: `variable` is the memory/immediate/register operand

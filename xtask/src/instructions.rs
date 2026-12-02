@@ -504,16 +504,16 @@ fn opcode_or_blank(opcode: &[u8]) -> String {
     )
 }
 
-/// The Z8000, whose spec is sixteen tables — one per instruction family, each
+/// The Z8000, whose spec is eighteen tables — one per instruction family, each
 /// with its own element type.
 ///
-/// So the page is sixteen tables too. That is not a workaround: the families
+/// So the page is eighteen tables too. That is not a workaround: the families
 /// are the CPU's own distinction, and each has fields the others do not — a
 /// block move has a shape and a control nibble, an I/O instruction has a
 /// direction. Flattening them into one table would mean a row of mostly empty
 /// columns and would lose exactly the information a reader came for.
 ///
-/// All sixteen types share `mnemonic` and `summary`, so every row is
+/// All eighteen types share `mnemonic` and `summary`, so every row is
 /// described. The columns beyond those are whatever the family actually has.
 fn render_z8000() -> String {
     use isa::z8000;
@@ -536,6 +536,8 @@ fn render_z8000() -> String {
         + z8000::DYNAMIC_SHIFTS.len()
         + z8000::MULTIPLE.len()
         + z8000::ADJUSTS.len()
+        + z8000::BASED.len()
+        + z8000::MEMORY_IMMEDIATE.len()
         + z8000::INSTRUCTIONS.len();
 
     let _ = write!(
@@ -654,6 +656,37 @@ fn render_z8000() -> String {
             i.subop,
             if i.store { "store" } else { "load" },
             cell(&z8000::mode_names(i.modes)),
+            cell(i.summary)
+        );
+    }
+
+    out.push_str(
+        "\n## Based load and store\n\nThrough a base register: `Rs(#disp)`, or `Rs(Rx)` at the top byte plus `40`. A displacement or index word follows.\n\n| Mnemonic | Top | Size | Direction | Summary |\n|---|---|---|---|---|\n",
+    );
+    for i in z8000::BASED {
+        let _ = writeln!(
+            out,
+            "| {} | `{:02X}` | {} | {} | {} |",
+            i.mnemonic,
+            i.top,
+            i.size.suffix(),
+            if i.store { "store" } else { "load" },
+            cell(i.summary)
+        );
+    }
+
+    out.push_str(
+        "\n## Immediate to memory\n\nAny address comes first, then the immediate.\n\n| Mnemonic | Base | Sub-op | Size | Modes | Summary |\n|---|---|---|---|---|---|\n",
+    );
+    for i in z8000::MEMORY_IMMEDIATE {
+        let _ = writeln!(
+            out,
+            "| {} | `{:02X}` | `{:X}` | {} | {} | {} |",
+            i.mnemonic,
+            i.base6,
+            i.subop,
+            i.size.suffix(),
+            cell(&z8000::mode_names(z8000::MEMORY_IMMEDIATE_MODES)),
             cell(i.summary)
         );
     }

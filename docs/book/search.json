@@ -476,13 +476,13 @@
       "slug": "ledger"
     },
     {
-      "context": "Form coverage: 286/286 (100.0%)",
+      "context": "Form coverage: 312/312 (100.0%)",
       "heading": "Z8000",
       "page": "Conformance ledger",
       "slug": "ledger"
     },
     {
-      "context": "Form coverage: 286/286 (100.0%)",
+      "context": "Form coverage: 312/312 (100.0%)",
       "heading": "Z8001",
       "page": "Conformance ledger",
       "slug": "ledger"
@@ -7747,7 +7747,7 @@
       "slug": "reference/instructions/z80"
     },
     {
-      "context": "193 instructions, words big-endian. Generated from `crates/isa/src/z8000.rs`.",
+      "context": "204 instructions, words big-endian. Generated from `crates/isa/src/z8000.rs`.",
       "page": "Zilog Z8000",
       "slug": "reference/instructions/z8000"
     },
@@ -7766,6 +7766,18 @@
     {
       "context": "A second word names the first register and the count less one; an address follows it.",
       "heading": "Load multiple",
+      "page": "Zilog Z8000",
+      "slug": "reference/instructions/z8000"
+    },
+    {
+      "context": "Through a base register: Rs(#disp), or Rs(Rx) at the top byte plus 40. A displacement or index word follows.",
+      "heading": "Based load and store",
+      "page": "Zilog Z8000",
+      "slug": "reference/instructions/z8000"
+    },
+    {
+      "context": "Any address comes first, then the immediate.",
+      "heading": "Immediate to memory",
       "page": "Zilog Z8000",
       "slug": "reference/instructions/z8000"
     },

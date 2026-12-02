@@ -364,6 +364,65 @@ fn z8000_refuses_r0_pointers_and_oversized_bytes() {
     }
 }
 
+/// Based loads and stores (#1131) and immediates into memory (#1142),
+/// pinned to `asl -L` bytes, Z8002 then Z8001.
+#[test]
+fn z8000_matches_asl_on_based_and_memory_immediate_forms() {
+    let z8002: &[(&str, &[u8])] = &[
+        ("ld r1,r2(#4)", &[0x31, 0x21, 0x00, 0x04]),
+        ("ld r2(#4),r1", &[0x33, 0x21, 0x00, 0x04]),
+        ("ldb rl1,r2(#-4)", &[0x30, 0x29, 0xFF, 0xFC]),
+        ("ldl r2(#4),rr2", &[0x37, 0x22, 0x00, 0x04]),
+        ("lda r1,r2(#4)", &[0x34, 0x21, 0x00, 0x04]),
+        ("ld r1,r2(r3)", &[0x71, 0x21, 0x03, 0x00]),
+        ("ldb r2(r3),rl1", &[0x72, 0x29, 0x03, 0x00]),
+        ("lda r1,r2(r3)", &[0x74, 0x21, 0x03, 0x00]),
+        ("ld @r1,#5", &[0x0D, 0x15, 0x00, 0x05]),
+        ("ldb @r1,#5", &[0x0C, 0x15, 0x05, 0x05]),
+        ("ld 1234h,#5", &[0x4D, 0x05, 0x12, 0x34, 0x00, 0x05]),
+        ("cpb 1234h(r1),#5", &[0x4C, 0x11, 0x12, 0x34, 0x05, 0x05]),
+    ];
+    for (line, want) in z8002 {
+        let got = assemble_z8000(&format!("\torg 0\n\t{line}\n"))
+            .unwrap_or_else(|e| panic!("`{line}` should assemble: {e:?}"));
+        assert_eq!(got.bytes, *want, "{line}");
+    }
+    let z8001: &[(&str, &[u8])] = &[
+        ("lda rr4,rr2(#4)", &[0x34, 0x24, 0x00, 0x04]),
+        ("ld r1,rr2(r3)", &[0x71, 0x21, 0x03, 0x00]),
+        (
+            "ld <<3>>1234h,#5",
+            &[0x4D, 0x05, 0x83, 0x00, 0x12, 0x34, 0x00, 0x05],
+        ),
+    ];
+    for (line, want) in z8001 {
+        let got = assemble_z8001(&format!("\torg 0\n\t{line}\n"))
+            .unwrap_or_else(|e| panic!("`{line}` should assemble: {e:?}"));
+        assert_eq!(got.bytes, *want, "{line}");
+    }
+    // `asl` refuses each of these, so must we.
+    for line in [
+        "ld r1,r0(#4)",      // R0 is not a base
+        "ld r1,r2(r0)",      // nor an index
+        "ldl rr1,r2(#4)",    // a long register is an even pair
+        "ld r1,r2(#10000h)", // the displacement is 16-bit
+        "lda r2(#4),r1",     // `LDA` has no store
+        "add r1,r2(#4)",     // only loads take a based operand
+        "ldl @r1,#5",        // no long immediate into memory
+        "add @r1,#5",        // nor any other operation
+        "ldb @r1,#100h",     // the byte range
+    ] {
+        assert!(
+            assemble_z8000(&format!("\torg 0\n\t{line}\n")).is_err(),
+            "`{line}` should be refused"
+        );
+    }
+    assert!(
+        assemble_z8001("\torg 0\n\tld r1,r2(#4)\n").is_err(),
+        "a segmented base is a pair"
+    );
+}
+
 #[test]
 fn round_trips_z8000_stack_through_asl_syntax() {
     // Increment 5: PUSH/POP/PUSHL/POPL across the value operand's modes, plus
