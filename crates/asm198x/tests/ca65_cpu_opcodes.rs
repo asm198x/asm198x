@@ -12,9 +12,9 @@
 //! theirs come from their primary sources: every code of the 740 family
 //! manual's opcode map, and every SWEET 16 instruction with every register,
 //! in `fixtures/ca65-manual-forms.json`. Where ca65 contradicts the M740
-//! manual, the line names the divergence and the verdict records ca65's
-//! bytes beside it; where ca65 does not know an instruction the manual has,
-//! the verdict records its refusal.
+//! manual, the verdict records ca65's bytes, which Asm198x copies; a line
+//! that names a divergence records them beside it. Where ca65 does not
+//! know an instruction the manual has, the verdict records its refusal.
 //!
 //! `fixtures/ca65-measured-lines.json` holds lines that each check one rule
 //! measured since: `BRK`'s signature byte and `.cpu` on every CPU, and on

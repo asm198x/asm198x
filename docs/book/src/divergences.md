@@ -35,22 +35,6 @@ separator form.
 `IF` against a label defined later in the file, which needs more passes than we
 currently make.
 
-**`m740-inc-dec-a`, `m740-ldm-order` and `m740-bit-branch-a` (ca65's M740) —
-the 740 family manual decides.** Mitsubishi's and Renesas's *740 Family
-Software Manual*, in both its 1997 and 2006 editions, disagrees with ca65
-V2.19 in three places, and Asm198x follows the manual:
-
-- `INC A` is `$3A` and `DEC A` is `$1A`, the reverse of the 65C02's codes,
-  which ca65 uses;
-- `LDM #$nn,$zz` is `$3C nn zz`, the value before the address, where ca65
-  lays the address first;
-- an accumulator bit branch, `BBSn a,target` or `BBCn a,target`, is two bytes
-  and counts its displacement from the byte after it; ca65 counts from one
-  byte further, so its branches land a byte early.
-
-MAME's M740 core agrees with the manual on the first two. The manual is held
-in the reference library's `by-topic/cpu-m740/`.
-
 **`sprintf-raw-flags` (ca65) — what `.sprintf` converts stays raw.** ca65
 keeps, for each character of a string, whether the source wrote it, and its
 character map translates only those. What a `.sprintf` conversion writes is
@@ -61,20 +45,6 @@ usually zero, so the conversions stay raw; memory reused from an earlier
 `.sprintf` is not, so `.byte .sprintf("%c", $41), .sprintf("%d", 1)` maps
 the `1` while `.byte .sprintf("%d", 1)` on its own does not. That is a read
 of uninitialised memory, a bug, so Asm198x leaves every conversion raw.
-
-**`cop-signature` (ca65's 65816) — `COP` takes its signature byte.** ca65
-V2.19 writes a lone `$02` for `COP` with no operand. The 65816 reads the byte
-after `COP` as its signature whatever it is, so that `COP` runs into the next
-instruction. Asm198x refuses it and asks for the signature.
-
-**`scrcode-cbm-expression` (ca65) — a screen code is the value's.** The
-`cbm` macro package's `scrcode` turns each argument into a C64 screen code.
-For a single number, character or name, ca65 V2.19 and Asm198x agree on all
-256 values. For some expressions, ca65's own package does not: `scrcode 1+1`
-writes `$02`, though `scrcode 2` writes `$82`, and `scrcode $41+0` is a range
-error, though `scrcode $41` writes `$01`. Asm198x's packages are written for
-it rather than copied from cc65, and they work out the screen code from the
-value of the whole expression.
 
 **`canonicalisation-68000-*` — three encodings with more than one spelling.**
 The 68000 encodes some operations more than one way, so assembling, then
