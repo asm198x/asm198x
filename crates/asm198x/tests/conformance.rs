@@ -3251,6 +3251,28 @@ fn z8000_form_audit(cpu: &str, seg: bool) {
                     .iter()
                     .find(|i| i.mnemonic == m)
                     .map(|i| (i.exemplar(), None))
+            })
+            .or_else(|| {
+                isa::z8000::DYNAMIC_SHIFTS
+                    .iter()
+                    .find(|i| i.mnemonic == m)
+                    .map(|i| {
+                        let (a, b) = i.exemplar();
+                        (a, Some(b))
+                    })
+            })
+            .or_else(|| {
+                isa::z8000::MULTIPLE
+                    .iter()
+                    .find(|i| i.mnemonic == m && i.store == wants_store)
+                    .and_then(|i| i.exemplar(&row.mode, seg))
+                    .map(|(a, b)| (a, Some(b)))
+            })
+            .or_else(|| {
+                isa::z8000::ADJUSTS
+                    .iter()
+                    .find(|i| i.mnemonic == m)
+                    .map(|i| (i.exemplar(), None))
             });
         let Some((word, operand)) = placed else {
             unplaced += 1;

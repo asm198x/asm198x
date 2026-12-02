@@ -504,16 +504,16 @@ fn opcode_or_blank(opcode: &[u8]) -> String {
     )
 }
 
-/// The Z8000, whose spec is thirteen tables — one per instruction family, each
+/// The Z8000, whose spec is sixteen tables — one per instruction family, each
 /// with its own element type.
 ///
-/// So the page is thirteen tables too. That is not a workaround: the families
+/// So the page is sixteen tables too. That is not a workaround: the families
 /// are the CPU's own distinction, and each has fields the others do not — a
 /// block move has a shape and a control nibble, an I/O instruction has a
 /// direction. Flattening them into one table would mean a row of mostly empty
 /// columns and would lose exactly the information a reader came for.
 ///
-/// All thirteen types share `mnemonic` and `summary`, so every row is
+/// All sixteen types share `mnemonic` and `summary`, so every row is
 /// described. The columns beyond those are whatever the family actually has.
 fn render_z8000() -> String {
     use isa::z8000;
@@ -533,6 +533,9 @@ fn render_z8000() -> String {
         + z8000::BLOCK_IO.len()
         + z8000::CONTROLS.len()
         + z8000::MISC.len()
+        + z8000::DYNAMIC_SHIFTS.len()
+        + z8000::MULTIPLE.len()
+        + z8000::ADJUSTS.len()
         + z8000::INSTRUCTIONS.len();
 
     let _ = write!(
@@ -620,6 +623,49 @@ fn render_z8000() -> String {
             i.base6,
             i.size.suffix(),
             cell(i.kind.describe()),
+            cell(i.summary)
+        );
+    }
+
+    out.push_str(
+        "\n## Dynamic shift\n\nThe count is a word register, named in a second word.\n\n| Mnemonic | Base | Sub-op | Size | Summary |\n|---|---|---|---|---|\n",
+    );
+    for i in z8000::DYNAMIC_SHIFTS {
+        let _ = writeln!(
+            out,
+            "| {} | `{:02X}` | `{:X}` | {} | {} |",
+            i.mnemonic,
+            i.base6,
+            i.sel,
+            i.size.suffix(),
+            cell(i.summary)
+        );
+    }
+
+    out.push_str(
+        "\n## Load multiple\n\nA second word names the first register and the count less one; an address follows it.\n\n| Mnemonic | Base | Sub-op | Direction | Modes | Summary |\n|---|---|---|---|---|---|\n",
+    );
+    for i in z8000::MULTIPLE {
+        let _ = writeln!(
+            out,
+            "| {} | `{:02X}` | `{:X}` | {} | {} | {} |",
+            i.mnemonic,
+            i.base6,
+            i.subop,
+            if i.store { "store" } else { "load" },
+            cell(&z8000::mode_names(i.modes)),
+            cell(i.summary)
+        );
+    }
+
+    out.push_str("\n## Decimal adjust\n\n| Mnemonic | Top | Size | Summary |\n|---|---|---|---|\n");
+    for i in z8000::ADJUSTS {
+        let _ = writeln!(
+            out,
+            "| {} | `{:02X}` | {} | {} |",
+            i.mnemonic,
+            i.top,
+            i.size.suffix(),
             cell(i.summary)
         );
     }

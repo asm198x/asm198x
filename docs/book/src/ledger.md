@@ -5,9 +5,9 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.82`
-- **Corpus hash:** `7c23606b8e3e2cd5c076413b85433d6b569f4ad769e80573ccfc32313da25bc6`
+- **Corpus hash:** `ad4fe39aae930702434f2ee8ba1f80157ce195898a045eacce97dbb319d84a6a`
 - **Pinned curriculum:** `d33e74f38e34c24f8143c372bddf5dd1bec072de` (2026-11-06)
-- **CPUs:** 33, holding 14568 verdict(s)
+- **CPUs:** 33, holding 14598 verdict(s)
 
 ## 1802
 
@@ -280,21 +280,21 @@ No tracked divergences.
 
 ## Z8000
 
-Form coverage: **271/271** (100.0%)
+Form coverage: **286/286** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 271, sweep-chunk 96 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 286, sweep-chunk 96 |
 
 No tracked divergences.
 
 ## Z8001
 
-Form coverage: **271/271** (100.0%)
+Form coverage: **286/286** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 271, sweep-chunk 96 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 286, sweep-chunk 96 |
 
 No tracked divergences.
 
