@@ -2483,6 +2483,42 @@ mod comment_scanning {
 }
 
 #[cfg(test)]
+mod operand_parsing {
+    use crate::assemble_vasm;
+
+    #[test]
+    fn quoted_delimiters_do_not_split_operands() {
+        let src = " move.b #',',(a3)+\n move.b #'(',0(a1,d0.w)\n rts\n";
+        assert_eq!(
+            assemble_vasm(src).expect("quoted operand values").bytes,
+            [
+                0x16, 0xFC, 0x00, 0x2C, 0x13, 0xBC, 0x00, 0x28, 0x00, 0x00, 0x4E, 0x75
+            ],
+        );
+    }
+
+    #[test]
+    fn branches_resolve_dot_labels_named_like_size_suffixes() {
+        for suffix in ["w", "l", "b", "s", "W", "L"] {
+            let src = format!("x:\n.{suffix}: nop\n dbf d2,.{suffix}\n rts\n");
+            assert_eq!(
+                assemble_vasm(&src).expect(suffix).bytes,
+                [0x4E, 0x71, 0x51, 0xCA, 0xFF, 0xFC, 0x4E, 0x75],
+            );
+        }
+    }
+
+    #[test]
+    fn absolute_address_suffixes_still_force_the_size() {
+        let src = " move.w $1234.w,d0\n move.w $1234.l,d0\n";
+        assert_eq!(
+            assemble_vasm(src).expect("absolute size suffixes").bytes,
+            [0x30, 0x38, 0x12, 0x34, 0x30, 0x39, 0x00, 0x00, 0x12, 0x34],
+        );
+    }
+}
+
+#[cfg(test)]
 mod end_directive {
     #[test]
     fn bare_end_and_its_ignored_operand_stop_output() {
@@ -3504,10 +3540,15 @@ fn parse_ea(t: &str, line: usize) -> Result<Opnd, AsmError> {
         });
     }
     // An absolute address with an explicit size force: `expr.w` / `expr.l`.
-    if let Some(base) = t.strip_suffix(".w").or_else(|| t.strip_suffix(".W")) {
+    // Without a preceding expression, `.w` and `.l` are local labels.
+    if let Some(base) = t.strip_suffix(".w").or_else(|| t.strip_suffix(".W"))
+        && !base.is_empty()
+    {
         return Ok(Opnd::AbsW(parse_value(base, line)?));
     }
-    if let Some(base) = t.strip_suffix(".l").or_else(|| t.strip_suffix(".L")) {
+    if let Some(base) = t.strip_suffix(".l").or_else(|| t.strip_suffix(".L"))
+        && !base.is_empty()
+    {
         return Ok(Opnd::AbsL(parse_value(base, line)?));
     }
     Ok(Opnd::Abs(parse_value(t, line)?))
@@ -3573,13 +3614,24 @@ fn parse_data_list(rest: &str, line: usize) -> Result<Vec<Expr>, AsmError> {
     Ok(out)
 }
 
-/// Split operand text on top-level commas (commas inside parentheses are kept).
+/// Split on commas outside parentheses and quoted literals.
 fn split_operands(args: &str) -> Vec<&str> {
     let mut out = Vec::new();
     let mut depth: i32 = 0;
     let mut start = 0;
-    for (i, ch) in args.char_indices() {
+    let mut quote = None;
+    let mut chars = args.char_indices();
+    while let Some((i, ch)) = chars.next() {
+        if let Some(delimiter) = quote {
+            if ch == delimiter {
+                quote = None;
+            } else if delimiter == '"' && ch == '\\' {
+                chars.next();
+            }
+            continue;
+        }
         match ch {
+            '\'' | '"' => quote = Some(ch),
             '(' => depth += 1,
             ')' => depth -= 1,
             ',' if depth == 0 => {
