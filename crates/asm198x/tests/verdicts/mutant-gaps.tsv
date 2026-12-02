@@ -165,14 +165,6 @@ F8	asl	#1150	mutant: bt 7,-1
 F8	asl	#1150	mutant: jmp -1
 F8	asl	#1150	mutant: pi -1
 F8	asl	#1150	mutant: pi -129
-M740	ca65	#1159	mutant: bbc0 a, -1
-M740	ca65	#1159	mutant: bbc5 a, -1
-M740	ca65	#1159	mutant: bbc5 a, 0
-M740	ca65	#1159	mutant: bbc6 a, -1
-M740	ca65	#1159	mutant: bbc6 a,2
-M740	ca65	#1159	mutant: bbs1 a,2
-M740	ca65	#1159	mutant: bbs5 a,2
-M740	ca65	#1159	mutant: bbs6 a,2
 PDP-11	asl	#1155	mutant: jmp @(r0)
 SC/MP	asl	#1151	mutant: add 255(1)
 SC/MP	asl	#1151	mutant: add @255(1)

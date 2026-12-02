@@ -25,10 +25,25 @@ const CPUS: [Cpu; 10] = [
     Cpu::Sweet16,
 ];
 
+/// Whether ca65 V2.19 writes `mnemonic` in `mode` on `cpu` other than the
+/// CPU's manual does, which the ca65 dialect copies. The listing says what
+/// the CPU does, so these cannot come back the same, as ca65's own output
+/// would not either: the M740's bit branches on A, which ca65 counts a byte
+/// too far, `INC A` and `DEC A`, which it gives the 65C02's codes, and `LDM`,
+/// which it lays down address first.
+fn ca65_writes_otherwise(cpu: Cpu, mnemonic: &str, mode: &str) -> bool {
+    cpu == Cpu::M740
+        && ((mode == "accumulator,relative"
+            && (mnemonic.starts_with("BBS") || mnemonic.starts_with("BBC")))
+            || (matches!(mnemonic, "INC" | "DEC") && mode == "accumulator")
+            || mnemonic == "LDM")
+}
+
 #[test]
 fn every_form_reassembles_to_its_bytes() {
     let mut checked = 0;
     let mut failures = Vec::new();
+    let mut otherwise = 0;
     for cpu in CPUS {
         let (base, extension) = lang198x_ca65::lower::sets(cpu);
         for set in extension.into_iter().chain([base]) {
@@ -56,6 +71,18 @@ fn every_form_reassembles_to_its_bytes() {
                         Some(FLAT_CFG),
                     );
                     checked += 1;
+                    if ca65_writes_otherwise(cpu, insn.mnemonic, form.mode) {
+                        otherwise += 1;
+                        let same = matches!(&assembled, Ok((result, _)) if result.bytes == bytes);
+                        if same {
+                            failures.push(format!(
+                                "{name} {} {}: comes back the same, so ca65 no longer writes \
+                                 it otherwise",
+                                insn.mnemonic, form.mode
+                            ));
+                        }
+                        continue;
+                    }
                     match assembled {
                         Ok((result, _)) if result.bytes == bytes => {}
                         Ok((result, _)) => failures.push(format!(
@@ -78,6 +105,7 @@ fn every_form_reassembles_to_its_bytes() {
         failures.join("\n")
     );
     assert!(checked > 1000, "only {checked} forms checked");
+    assert_eq!(otherwise, 19, "the M740 forms ca65 writes otherwise");
 }
 
 /// The DTV's undocumented instructions that ca65 V2.19 leaves out of its DTV

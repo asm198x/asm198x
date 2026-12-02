@@ -368,7 +368,9 @@ const FLAT_CFG: &str = "MEMORY { ROM: start = $0000, size = $1000, fill = no, fi
 /// the debug sidecar's header names it.
 #[test]
 fn ca65_starts_on_the_cpu_named() {
-    // `INC A` is $3A on the M740, where the 6502 has no such instruction.
+    // `INC A` is ca65's $1A on the M740, where the 6502 has no such
+    // instruction, and `LDM` is laid down address first, as ca65 V2.19
+    // writes both (measured: 1A 3C 34 12).
     let scratch = Scratch::new(" inc a\n ldm $34,#$12\n");
     std::fs::write(scratch.0.join("flat.cfg"), FLAT_CFG).expect("write config");
     let run = |args: &[&str]| {
@@ -385,7 +387,7 @@ fn ca65_starts_on_the_cpu_named() {
         let out = run(args);
         assert!(out.status.success(), "{args:?}: {out:?}");
         let bytes = std::fs::read(scratch.0.join("out.bin")).expect("read image");
-        assert_eq!(bytes, [0x3A, 0x3C, 0x12, 0x34], "{args:?}");
+        assert_eq!(bytes, [0x1A, 0x3C, 0x34, 0x12], "{args:?}");
         let debug = std::fs::read_to_string(scratch.0.join("input.debug198x")).expect("sidecar");
         assert!(debug.contains(r#""cpu":"m740""#), "{debug}");
     }
@@ -396,7 +398,7 @@ fn ca65_starts_on_the_cpu_named() {
     let out = run(&["--cpu", "m740", "--message-format=json"]);
     assert!(out.status.success(), "{out:?}");
     let value: serde_json::Value = serde_json::from_slice(&out.stdout).expect("result JSON");
-    assert_eq!(value["bytes"], serde_json::json!([0x3A, 0x3C, 0x12, 0x34]));
+    assert_eq!(value["bytes"], serde_json::json!([0x1A, 0x3C, 0x34, 0x12]));
 }
 
 /// SWEET 16 reads `@` as its indirect mark, so formatting needs the CPU too,

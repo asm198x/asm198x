@@ -1,5 +1,5 @@
 {
- "source": "M740: every code of the opcode map in Appendix 3 of the Renesas 740 Family Software Manual, Rev.2.00 (2006), written in ca65's syntax (reference/by-topic/cpu-m740/ in the umbrella library). SWEET16: every instruction of Wozniak's opcode summary with every register (reference/by-topic/cpu-sweet16/). Each line is read under `.setcpu` and `.org 0`. A line marked with a divergence is one where ca65 V2.19 contradicts the manual and Asm198x follows the manual.",
+ "source": "M740: every code of the opcode map in Appendix 3 of the Renesas 740 Family Software Manual, Rev.2.00 (2006), written in ca65's syntax (reference/by-topic/cpu-m740/ in the umbrella library). SWEET16: every instruction of Wozniak's opcode summary with every register (reference/by-topic/cpu-sweet16/). Each line is read under `.setcpu` and `.org 0`. Where ca65 V2.19 contradicts the manual, Asm198x gives ca65's bytes, which it copies, bugs included.",
  "cpus": {
   "M740": [
    {
@@ -12,8 +12,7 @@
     "line": "jsr ($12)"
    },
    {
-    "line": "bbs0 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbs0 a, 2"
    },
    {
     "line": "ora $12"
@@ -55,8 +54,7 @@
     "line": "clt"
    },
    {
-    "line": "bbc0 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbc0 a, 2"
    },
    {
     "line": "ora $12,x"
@@ -74,8 +72,7 @@
     "line": "ora $3456,y"
    },
    {
-    "line": "dec a",
-    "divergence": "m740-inc-dec-a"
+    "line": "dec a"
    },
    {
     "line": "clb0 a"
@@ -99,8 +96,7 @@
     "line": "jsr $FF12"
    },
    {
-    "line": "bbs1 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbs1 a, 2"
    },
    {
     "line": "bit $12"
@@ -148,8 +144,7 @@
     "line": "set"
    },
    {
-    "line": "bbc1 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbc1 a, 2"
    },
    {
     "line": "and $12,x"
@@ -167,15 +162,13 @@
     "line": "and $3456,y"
    },
    {
-    "line": "inc a",
-    "divergence": "m740-inc-dec-a"
+    "line": "inc a"
    },
    {
     "line": "clb1 a"
    },
    {
-    "line": "ldm $12, #$34",
-    "divergence": "m740-ldm-order"
+    "line": "ldm $12, #$34"
    },
    {
     "line": "and $3456,x"
@@ -196,8 +189,7 @@
     "line": "stp"
    },
    {
-    "line": "bbs2 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbs2 a, 2"
    },
    {
     "line": "com $12"
@@ -242,8 +234,7 @@
     "line": "eor ($12),y"
    },
    {
-    "line": "bbc2 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbc2 a, 2"
    },
    {
     "line": "eor $12,x"
@@ -282,8 +273,7 @@
     "line": "mul $12,x"
    },
    {
-    "line": "bbs3 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbs3 a, 2"
    },
    {
     "line": "tst $12"
@@ -328,8 +318,7 @@
     "line": "adc ($12),y"
    },
    {
-    "line": "bbc3 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbc3 a, 2"
    },
    {
     "line": "adc $12,x"
@@ -368,8 +357,7 @@
     "line": "rrf $12"
    },
    {
-    "line": "bbs4 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbs4 a, 2"
    },
    {
     "line": "sty $12"
@@ -411,8 +399,7 @@
     "line": "sta ($12),y"
    },
    {
-    "line": "bbc4 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbc4 a, 2"
    },
    {
     "line": "sty $12,x"
@@ -454,8 +441,7 @@
     "line": "ldx #$12"
    },
    {
-    "line": "bbs5 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbs5 a, 2"
    },
    {
     "line": "ldy $12"
@@ -503,8 +489,7 @@
     "line": "jmp ($12)"
    },
    {
-    "line": "bbc5 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbc5 a, 2"
    },
    {
     "line": "ldy $12,x"
@@ -552,8 +537,7 @@
     "line": "wit"
    },
    {
-    "line": "bbs6 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbs6 a, 2"
    },
    {
     "line": "cpy $12"
@@ -598,8 +582,7 @@
     "line": "cmp ($12),y"
    },
    {
-    "line": "bbc6 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbc6 a, 2"
    },
    {
     "line": "cmp $12,x"
@@ -638,8 +621,7 @@
     "line": "div $12,x"
    },
    {
-    "line": "bbs7 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbs7 a, 2"
    },
    {
     "line": "cpx $12"
@@ -684,8 +666,7 @@
     "line": "sbc ($12),y"
    },
    {
-    "line": "bbc7 a, 2",
-    "divergence": "m740-bit-branch-a"
+    "line": "bbc7 a, 2"
    },
    {
     "line": "sbc $12,x"
