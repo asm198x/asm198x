@@ -240,7 +240,6 @@ TMS9900	asl	#1154	mutant: szcb r0,@r0
 TMS9900	asl	#1154	mutant: xor @r0,r0
 Z80	pasmonext	#1162	mutant: JP C,#$1234
 Z80	pasmonext	#1162	mutant: LD IXL,#$12
-Z80	pasmonext	#1162	mutant: RET @P
 Z80	sjasmplus	#1164	mutant: ADC #A,IYL
 Z80	sjasmplus	#1164	mutant: ADD #A,IXH
 Z80	sjasmplus	#1164	mutant: BIT 32768,(HL)
@@ -289,10 +288,6 @@ Z80N	pasmonext	#1162	mutant: NEXTREG #$12,$12
 Z80N	pasmonext	#1162	mutant: NEXTREG #$12,A
 Z80N	pasmonext	#1162	mutant: NEXTREG $12,#$12
 Z80N	pasmonext	#1162	mutant: PUSH #$1234
-Z80N	pasmonext	#1162	mutant: PUSH $1234,$1234
-Z80N	pasmonext	#1162	mutant: PUSH 255
-Z80N	pasmonext	#1162	mutant: PUSH 256
-Z80N	pasmonext	#1162	mutant: PUSH 32768
 Z80N	pasmonext	#1162	mutant: TEST #$12
 Z80N	sjasmplus	#1164	mutant: ADD #BC,$1234
 Z80N	sjasmplus	#1164	mutant: ADD #BC,A
