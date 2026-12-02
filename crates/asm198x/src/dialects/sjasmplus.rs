@@ -362,6 +362,10 @@ pub const DIRECTIVES: &[Directive] = &[
 
 pub(crate) struct Sjasmplus {
     pub(crate) z80n: bool,
+    /// Whether to read the source with Lang198x's front end and the
+    /// SjASMPlus walk, rather than the shared Z80 core: the second path the
+    /// migration gate measures.
+    pub(crate) lang198x: bool,
 }
 
 impl Dialect for Sjasmplus {
@@ -402,6 +406,9 @@ impl Dialect for Sjasmplus {
         &self,
         source: &str,
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
+        if self.lang198x {
+            return super::sjasmplus_walk::statements(source, self.z80n);
+        }
         z80::assemble_keyword_warned(
             &SjasmplusSyntax,
             self.instruction_set(),
@@ -437,6 +444,12 @@ impl Dialect for Sjasmplus {
         map: &mut SourceMap,
         loader: &dyn SourceLoader,
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
+        if self.lang198x {
+            return Err(AsmError::new(
+                0,
+                "a program of several files is not assembled yet (Lang198x's SjASMPlus front end)",
+            ));
+        }
         z80::parse_program_multi_keyword_warned(
             &SjasmplusSyntax,
             self.instruction_set(),

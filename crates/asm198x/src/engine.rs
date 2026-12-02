@@ -793,7 +793,14 @@ pub(crate) fn lua_memory_snapshot(
         instruction_set: None,
         extension_set: None,
     });
-    let result = assemble_statements(prefix, Vec::new(), &crate::dialects::Sjasmplus { z80n })?;
+    let result = assemble_statements(
+        prefix,
+        Vec::new(),
+        &crate::dialects::Sjasmplus {
+            z80n,
+            lang198x: false,
+        },
+    )?;
     result
         .artifacts
         .into_iter()

@@ -40,8 +40,9 @@ format198x-tzx = { workspace = true }
 # each bump. Local builds use the path; the version is only for packaging.
 isa = { package = "isa198x", version = "0.1.20" }
 # PasmoNext 0.1.3's front end: parser, expander and line lowering. The walk in
-# `dialects/pasmo_walk.rs` drives it.
-lang198x-z80-asm = { version = "0.3.0", features = ["ir"] }
+# `dialects/pasmo_walk.rs` drives it. 0.3.10 adds SjASMPlus 1.24.0's runner,
+# which `dialects/sjasmplus_walk.rs` drives behind a hidden entry point.
+lang198x-z80-asm = { version = "0.3.10", features = ["ir"] }
 lang198x-ca65 = { version = "0.0.36", features = ["ir"] }
 isa-disasm = { package = "isa198x-disasm", version = "0.1.20" }
 # Machine facts shared with Emu198x: per-region memory wait states, which
