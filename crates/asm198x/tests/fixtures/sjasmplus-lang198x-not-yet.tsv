@@ -4,16 +4,6 @@
 Z80	Fixture decoded-composition	cases 10 dword	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 11 triple	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 14 include	4 device and output	`data.inc` was not found
-Z80	Fixture decoded-composition	cases 2 unknown_then_quote	2 expressions and instructions	bytes differ at 1: $71, not $5C
-Z80	Fixture decoded-composition	cases 27 packing_db_é	2 expressions and instructions	bytes differ at 0: $E9, not $C3
-Z80	Fixture decoded-composition	cases 29 packing_dw_	2 expressions and instructions	"" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture decoded-composition	cases 31 packing_dw_ab	2 expressions and instructions	"ab" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture decoded-composition	cases 32 packing_dw_abc	2 expressions and instructions	"abc" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture decoded-composition	cases 33 packing_dw_abcd	2 expressions and instructions	"abcd" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture decoded-composition	cases 34 packing_dw_abcde	2 expressions and instructions	"abcde" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture decoded-composition	cases 35 packing_dw_abcdef	2 expressions and instructions	"abcdef" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end
-Z80	Fixture decoded-composition	cases 36 packing_dw_é	2 expressions and instructions	bytes differ at 0: $E9, not $A9
-Z80	Fixture decoded-composition	cases 37 packing_dw_a\n	2 expressions and instructions	"a\n" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 38 packing_dd_	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 39 packing_dd_a	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 40 packing_dd_ab	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -36,7 +26,6 @@ Z80	Fixture decoded-composition	cases 55 packing_d24_a\n	3 data, symbols and lay
 Z80	Fixture decoded-composition	cases 6 terminated	3 data, symbols and layout	`DZ` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 7 offset_marked	3 data, symbols and layout	`ABYTEC` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture decoded-composition	cases 8 offset_terminated	3 data, symbols and layout	`ABYTEZ` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture decoded-composition	cases 9 word	2 expressions and instructions	"a\n" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 0 number_0_FF	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 1 number_0_F	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 10 number_0_X	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -57,7 +46,6 @@ Z80	Fixture define-numbers	cases 112 chain_22	3 data, symbols and layout	`DD` is
 Z80	Fixture define-numbers	cases 115 quoted	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 116 quotes_after_numeric	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 12 number_0_AA	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture define-numbers	cases 120 utf8	2 expressions and instructions	bytes differ at 0: $E9, not $C3
 Z80	Fixture define-numbers	cases 13 number_0__X	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 130 chained_quotes	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture define-numbers	cases 132 struct	2 expressions and instructions	Identifier expected but 'S'found
@@ -284,92 +272,6 @@ Z80	Fixture display-format	cases 94 args_14	4 device and output	`DISPLAY` is not
 Z80	Fixture display-format	cases 95 args_15	4 device and output	`DISPLAY` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture display-format	cases 96 args_16	4 device and output	`DISPLAY` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture display-format	cases 97 args_17	4 device and output	`DISPLAY` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture escape-boundaries	cases 0 \ 	2 expressions and instructions	bytes differ at 1: $20, not $5C
-Z80	Fixture escape-boundaries	cases 1 \!	2 expressions and instructions	bytes differ at 1: $21, not $5C
-Z80	Fixture escape-boundaries	cases 10 \*	2 expressions and instructions	bytes differ at 1: $2A, not $5C
-Z80	Fixture escape-boundaries	cases 11 \+	2 expressions and instructions	bytes differ at 1: $2B, not $5C
-Z80	Fixture escape-boundaries	cases 12 \,	2 expressions and instructions	bytes differ at 1: $2C, not $5C
-Z80	Fixture escape-boundaries	cases 13 \-	2 expressions and instructions	bytes differ at 1: $2D, not $5C
-Z80	Fixture escape-boundaries	cases 14 \.	2 expressions and instructions	bytes differ at 1: $2E, not $5C
-Z80	Fixture escape-boundaries	cases 15 \/	2 expressions and instructions	bytes differ at 1: $2F, not $5C
-Z80	Fixture escape-boundaries	cases 17 \1	2 expressions and instructions	bytes differ at 1: $01, not $5C
-Z80	Fixture escape-boundaries	cases 18 \2	2 expressions and instructions	bytes differ at 1: $02, not $5C
-Z80	Fixture escape-boundaries	cases 19 \3	2 expressions and instructions	bytes differ at 1: $03, not $5C
-Z80	Fixture escape-boundaries	cases 20 \4	2 expressions and instructions	bytes differ at 1: $04, not $5C
-Z80	Fixture escape-boundaries	cases 21 \5	2 expressions and instructions	bytes differ at 1: $05, not $5C
-Z80	Fixture escape-boundaries	cases 22 \6	2 expressions and instructions	bytes differ at 1: $06, not $5C
-Z80	Fixture escape-boundaries	cases 23 \7	2 expressions and instructions	bytes differ at 1: $07, not $5C
-Z80	Fixture escape-boundaries	cases 24 \8	2 expressions and instructions	bytes differ at 1: $38, not $5C
-Z80	Fixture escape-boundaries	cases 25 \9	2 expressions and instructions	bytes differ at 1: $39, not $5C
-Z80	Fixture escape-boundaries	cases 26 \:	2 expressions and instructions	bytes differ at 1: $3A, not $5C
-Z80	Fixture escape-boundaries	cases 27 \;	2 expressions and instructions	bytes differ at 1: $3B, not $5C
-Z80	Fixture escape-boundaries	cases 28 \<	2 expressions and instructions	bytes differ at 1: $3C, not $5C
-Z80	Fixture escape-boundaries	cases 29 \=	2 expressions and instructions	bytes differ at 1: $3D, not $5C
-Z80	Fixture escape-boundaries	cases 3 \#	2 expressions and instructions	bytes differ at 1: $23, not $5C
-Z80	Fixture escape-boundaries	cases 30 \>	2 expressions and instructions	bytes differ at 1: $3E, not $5C
-Z80	Fixture escape-boundaries	cases 32 \@	2 expressions and instructions	bytes differ at 1: $40, not $5C
-Z80	Fixture escape-boundaries	cases 33 \A	2 expressions and instructions	bytes differ at 1: $41, not $07
-Z80	Fixture escape-boundaries	cases 34 \B	2 expressions and instructions	bytes differ at 1: $42, not $08
-Z80	Fixture escape-boundaries	cases 35 \C	2 expressions and instructions	bytes differ at 1: $43, not $5C
-Z80	Fixture escape-boundaries	cases 36 \D	2 expressions and instructions	bytes differ at 1: $44, not $7F
-Z80	Fixture escape-boundaries	cases 37 \E	2 expressions and instructions	bytes differ at 1: $45, not $1B
-Z80	Fixture escape-boundaries	cases 38 \F	2 expressions and instructions	bytes differ at 1: $46, not $0C
-Z80	Fixture escape-boundaries	cases 39 \G	2 expressions and instructions	bytes differ at 1: $47, not $5C
-Z80	Fixture escape-boundaries	cases 4 \$	2 expressions and instructions	bytes differ at 1: $24, not $5C
-Z80	Fixture escape-boundaries	cases 40 \H	2 expressions and instructions	bytes differ at 1: $48, not $5C
-Z80	Fixture escape-boundaries	cases 41 \I	2 expressions and instructions	bytes differ at 1: $49, not $5C
-Z80	Fixture escape-boundaries	cases 42 \J	2 expressions and instructions	bytes differ at 1: $4A, not $5C
-Z80	Fixture escape-boundaries	cases 43 \K	2 expressions and instructions	bytes differ at 1: $4B, not $5C
-Z80	Fixture escape-boundaries	cases 44 \L	2 expressions and instructions	bytes differ at 1: $4C, not $5C
-Z80	Fixture escape-boundaries	cases 45 \M	2 expressions and instructions	bytes differ at 1: $4D, not $5C
-Z80	Fixture escape-boundaries	cases 46 \N	2 expressions and instructions	bytes differ at 1: $4E, not $0A
-Z80	Fixture escape-boundaries	cases 47 \O	2 expressions and instructions	bytes differ at 1: $4F, not $5C
-Z80	Fixture escape-boundaries	cases 48 \P	2 expressions and instructions	bytes differ at 1: $50, not $5C
-Z80	Fixture escape-boundaries	cases 49 \Q	2 expressions and instructions	bytes differ at 1: $51, not $5C
-Z80	Fixture escape-boundaries	cases 5 \%	2 expressions and instructions	bytes differ at 1: $25, not $5C
-Z80	Fixture escape-boundaries	cases 50 \R	2 expressions and instructions	bytes differ at 1: $52, not $0D
-Z80	Fixture escape-boundaries	cases 51 \S	2 expressions and instructions	bytes differ at 1: $53, not $5C
-Z80	Fixture escape-boundaries	cases 52 \T	2 expressions and instructions	bytes differ at 1: $54, not $09
-Z80	Fixture escape-boundaries	cases 53 \U	2 expressions and instructions	bytes differ at 1: $55, not $5C
-Z80	Fixture escape-boundaries	cases 54 \V	2 expressions and instructions	bytes differ at 1: $56, not $0B
-Z80	Fixture escape-boundaries	cases 55 \W	2 expressions and instructions	bytes differ at 1: $57, not $5C
-Z80	Fixture escape-boundaries	cases 56 \X	2 expressions and instructions	bytes differ at 1: $00, not $5C
-Z80	Fixture escape-boundaries	cases 57 \Y	2 expressions and instructions	bytes differ at 1: $59, not $5C
-Z80	Fixture escape-boundaries	cases 58 \Z	2 expressions and instructions	bytes differ at 1: $5A, not $5C
-Z80	Fixture escape-boundaries	cases 59 \[	2 expressions and instructions	bytes differ at 1: $5B, not $5C
-Z80	Fixture escape-boundaries	cases 6 \&	2 expressions and instructions	bytes differ at 1: $26, not $5C
-Z80	Fixture escape-boundaries	cases 61 \]	2 expressions and instructions	bytes differ at 1: $5D, not $5C
-Z80	Fixture escape-boundaries	cases 62 \^	2 expressions and instructions	bytes differ at 1: $5E, not $5C
-Z80	Fixture escape-boundaries	cases 63 \_	2 expressions and instructions	bytes differ at 1: $5F, not $5C
-Z80	Fixture escape-boundaries	cases 64 \`	2 expressions and instructions	bytes differ at 1: $60, not $5C
-Z80	Fixture escape-boundaries	cases 66 \b	2 expressions and instructions	bytes differ at 1: $62, not $08
-Z80	Fixture escape-boundaries	cases 67 \c	2 expressions and instructions	bytes differ at 1: $63, not $5C
-Z80	Fixture escape-boundaries	cases 68 \d	2 expressions and instructions	bytes differ at 1: $64, not $7F
-Z80	Fixture escape-boundaries	cases 69 \e	2 expressions and instructions	bytes differ at 1: $65, not $1B
-Z80	Fixture escape-boundaries	cases 70 \f	2 expressions and instructions	bytes differ at 1: $66, not $0C
-Z80	Fixture escape-boundaries	cases 71 \g	2 expressions and instructions	bytes differ at 1: $67, not $5C
-Z80	Fixture escape-boundaries	cases 72 \h	2 expressions and instructions	bytes differ at 1: $68, not $5C
-Z80	Fixture escape-boundaries	cases 73 \i	2 expressions and instructions	bytes differ at 1: $69, not $5C
-Z80	Fixture escape-boundaries	cases 74 \j	2 expressions and instructions	bytes differ at 1: $6A, not $5C
-Z80	Fixture escape-boundaries	cases 75 \k	2 expressions and instructions	bytes differ at 1: $6B, not $5C
-Z80	Fixture escape-boundaries	cases 76 \l	2 expressions and instructions	bytes differ at 1: $6C, not $5C
-Z80	Fixture escape-boundaries	cases 77 \m	2 expressions and instructions	bytes differ at 1: $6D, not $5C
-Z80	Fixture escape-boundaries	cases 79 \o	2 expressions and instructions	bytes differ at 1: $6F, not $5C
-Z80	Fixture escape-boundaries	cases 8 \(	2 expressions and instructions	bytes differ at 1: $28, not $5C
-Z80	Fixture escape-boundaries	cases 80 \p	2 expressions and instructions	bytes differ at 1: $70, not $5C
-Z80	Fixture escape-boundaries	cases 81 \q	2 expressions and instructions	bytes differ at 1: $71, not $5C
-Z80	Fixture escape-boundaries	cases 83 \s	2 expressions and instructions	bytes differ at 1: $73, not $5C
-Z80	Fixture escape-boundaries	cases 85 \u	2 expressions and instructions	bytes differ at 1: $75, not $5C
-Z80	Fixture escape-boundaries	cases 86 \v	2 expressions and instructions	bytes differ at 1: $76, not $0B
-Z80	Fixture escape-boundaries	cases 87 \w	2 expressions and instructions	bytes differ at 1: $77, not $5C
-Z80	Fixture escape-boundaries	cases 88 \x	2 expressions and instructions	bytes differ at 1: $00, not $5C
-Z80	Fixture escape-boundaries	cases 89 \y	2 expressions and instructions	bytes differ at 1: $79, not $5C
-Z80	Fixture escape-boundaries	cases 9 \)	2 expressions and instructions	bytes differ at 1: $29, not $5C
-Z80	Fixture escape-boundaries	cases 90 \z	2 expressions and instructions	bytes differ at 1: $7A, not $5C
-Z80	Fixture escape-boundaries	cases 91 \{	2 expressions and instructions	bytes differ at 1: $7B, not $5C
-Z80	Fixture escape-boundaries	cases 92 \|	2 expressions and instructions	bytes differ at 1: $7C, not $5C
-Z80	Fixture escape-boundaries	cases 93 \}	2 expressions and instructions	bytes differ at 1: $7D, not $5C
-Z80	Fixture escape-boundaries	cases 94 \~	2 expressions and instructions	bytes differ at 1: $7E, not $5C
 Z80	Fixture escape-boundaries	directives 102 .defm	3 data, symbols and layout	`.DEFM` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 104 dm	3 data, symbols and layout	`DM` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 105 .dm	3 data, symbols and layout	`.DM` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -377,12 +279,8 @@ Z80	Fixture escape-boundaries	directives 106 DM	3 data, symbols and layout	`DM` 
 Z80	Fixture escape-boundaries	directives 107 byte	3 data, symbols and layout	`BYTE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 108 .byte	3 data, symbols and layout	`.BYTE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 109 BYTE	3 data, symbols and layout	`BYTE` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture escape-boundaries	directives 110 dw	2 expressions and instructions	"a\n;b" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 111 .dw	3 data, symbols and layout	`.DW` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture escape-boundaries	directives 112 DW	2 expressions and instructions	"a\n;b" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture escape-boundaries	directives 113 defw	2 expressions and instructions	"a\n;b" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 114 .defw	3 data, symbols and layout	`.DEFW` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture escape-boundaries	directives 115 DEFW	2 expressions and instructions	"a\n;b" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 116 word	3 data, symbols and layout	`WORD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 117 .word	3 data, symbols and layout	`.WORD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture escape-boundaries	directives 118 WORD	3 data, symbols and layout	`WORD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -525,13 +423,10 @@ Z80	Fixture logical-expressions	cases 91 assert_22	4 device and output	`ASSERT` 
 Z80	Fixture logical-expressions	cases 95 assert_23	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture logical-expressions	cases 99 assert_24	4 device and output	`ASSERT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 0 data_dd_2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 1 data_db_0	2 expressions and instructions	accepted what SjASMPlus refuses
 Z80	Fixture packed-single	cases 100 data_dc_12	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 101 scalar_12	2 expressions and instructions	'éé' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 102 arithmetic_12	2 expressions and instructions	'éé' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 101 scalar_12	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 102 arithmetic_12	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 103 parenthesized_12	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 104 data_db_13	2 expressions and instructions	bytes differ at 0: $00, not $F0
-Z80	Fixture packed-single	cases 105 data_dw_13	2 expressions and instructions	bytes differ at 0: $00, not $80
 Z80	Fixture packed-single	cases 106 data_d24_13	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 107 data_dd_13	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 108 data_dc_13	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -546,12 +441,11 @@ Z80	Fixture packed-single	cases 117 scalar_14	3 data, symbols and layout	`DD` is
 Z80	Fixture packed-single	cases 118 arithmetic_14	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 119 parenthesized_14	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 12 data_dd_1	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 121 data_dw_15	2 expressions and instructions	'//' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 122 data_d24_15	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 123 data_dd_15	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 124 data_dc_15	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 125 scalar_15	2 expressions and instructions	'//' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 126 arithmetic_15	2 expressions and instructions	'//' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 125 scalar_15	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 126 arithmetic_15	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 127 parenthesized_15	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 13 data_dc_1	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 130 data_d24_16	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -560,13 +454,12 @@ Z80	Fixture packed-single	cases 132 data_dc_16	3 data, symbols and layout	`DC` i
 Z80	Fixture packed-single	cases 133 scalar_16	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 134 arithmetic_16	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 135 parenthesized_16	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 137 data_dw_17	2 expressions and instructions	'a:b' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 138 data_d24_17	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 139 data_dd_17	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 14 scalar_1	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 140 data_dc_17	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 141 scalar_17	2 expressions and instructions	'a:b' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 142 arithmetic_17	2 expressions and instructions	'a:b' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 141 scalar_17	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 142 arithmetic_17	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 143 parenthesized_17	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 146 data_d24_18	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 147 data_dd_18	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -577,28 +470,20 @@ Z80	Fixture packed-single	cases 150 arithmetic_18	3 data, symbols and layout	`DD
 Z80	Fixture packed-single	cases 151 parenthesized_18	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 156 tail_dd_0_'F'+1	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 157 tail_dd_0_('F'+1)	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 159 tail_db_1_('AB'+1)	2 expressions and instructions	'AB' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 16 parenthesized_1	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 160 tail_dw_1_'AB'+1	2 expressions and instructions	'AB' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 161 tail_dw_1_('AB'+1)	2 expressions and instructions	'AB' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 162 tail_dd_1_'AB'+1	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 163 tail_dd_1_('AB'+1)	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 168 tail_dd_2_''''+1	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 169 tail_dd_2_(''''+1)	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 171 tail_db_3_('éé'+1)	2 expressions and instructions	'éé' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 172 tail_dw_3_'éé'+1	2 expressions and instructions	'éé' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 173 tail_dw_3_('éé'+1)	2 expressions and instructions	'éé' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 174 tail_dd_3_'éé'+1	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 175 tail_dd_3_('éé'+1)	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 176 apostrophes_2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 178 apostrophes_4	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 18 data_dw_2	2 expressions and instructions	'FF' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 180 apostrophes_6	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 182 apostrophes_8	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 184 apostrophes_10	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 186 alias_byte	3 data, symbols and layout	`BYTE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 188 alias_dm	3 data, symbols and layout	`DM` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 189 alias_defw	2 expressions and instructions	'AB' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 19 data_d24_2	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 190 alias_word	3 data, symbols and layout	`WORD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 191 alias_dword	3 data, symbols and layout	`DWORD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -607,19 +492,18 @@ Z80	Fixture packed-single	cases 193 alias_dz	3 data, symbols and layout	`DZ` is 
 Z80	Fixture packed-single	cases 194 control_0_db	2 expressions and instructions	accepted what SjASMPlus refuses
 Z80	Fixture packed-single	cases 197 control_1_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 199 control_2_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 2 data_dw_0	2 expressions and instructions	'' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 20 data_dc_2	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 201 control_3_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 203 control_4_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 205 control_5_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 207 control_6_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 209 control_7_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 21 scalar_2	2 expressions and instructions	'FF' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 21 scalar_2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 211 control_8_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 213 control_9_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 217 control_11_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 219 control_12_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 22 arithmetic_2	2 expressions and instructions	'FF' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 22 arithmetic_2	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 223 control_14_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 225 control_15_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 227 control_16_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -635,26 +519,20 @@ Z80	Fixture packed-single	cases 243 control_24_dd	3 data, symbols and layout	`DD
 Z80	Fixture packed-single	cases 245 control_25_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 247 control_26_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 249 control_27_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 25 data_dw_3	2 expressions and instructions	'ABC' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 251 control_28_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 253 control_29_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 255 control_30_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 257 control_31_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 259 control_127_dd	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 26 data_d24_3	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 260 empty_data_0	2 expressions and instructions	accepted what SjASMPlus refuses
 Z80	Fixture packed-single	cases 263 empty_data_3	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 265 empty_data_5	2 expressions and instructions	accepted what SjASMPlus refuses
 Z80	Fixture packed-single	cases 269 abyte_spaced	3 data, symbols and layout	`ABYTE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 27 data_dd_3	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 270 abytec_spaced	3 data, symbols and layout	`ABYTEC` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 271 abytez_spaced	3 data, symbols and layout	`ABYTEZ` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 272 abytec_single	3 data, symbols and layout	`ABYTEC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 273 byte_empty_parenthesized	2 expressions and instructions	'' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 275 dword_empty_plus	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 276 if_value	2 expressions and instructions	'AB' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 277 shift_sign	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 278 instruction	2 expressions and instructions	'AB' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 279 define_literal	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 28 data_dc_3	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 280 define_numeric	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -663,46 +541,42 @@ Z80	Fixture packed-single	cases 282 macro_argument	3 data, symbols and layout	`D
 Z80	Fixture packed-single	cases 283 repeat	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 284 delimiter_comment	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 287 malformed_adjacent	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 29 scalar_3	2 expressions and instructions	'ABC' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 29 scalar_3	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 3 data_d24_0	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 30 arithmetic_3	2 expressions and instructions	'ABC' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 30 arithmetic_3	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 31 parenthesized_3	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 33 data_dw_4	2 expressions and instructions	'ABCD' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 34 data_d24_4	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 35 data_dd_4	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 36 data_dc_4	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 37 scalar_4	2 expressions and instructions	'ABCD' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 38 arithmetic_4	2 expressions and instructions	'ABCD' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 37 scalar_4	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 38 arithmetic_4	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 39 parenthesized_4	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 4 data_dd_0	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 41 data_dw_5	2 expressions and instructions	'ABCDE' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 42 data_d24_5	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 43 data_dd_5	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 44 data_dc_5	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 45 scalar_5	2 expressions and instructions	'ABCDE' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 46 arithmetic_5	2 expressions and instructions	'ABCDE' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 45 scalar_5	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 46 arithmetic_5	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 47 parenthesized_5	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 49 data_dw_6	2 expressions and instructions	'ABCDEFGH' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front e
 Z80	Fixture packed-single	cases 50 data_d24_6	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 51 data_dd_6	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 52 data_dc_6	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 53 scalar_6	2 expressions and instructions	'ABCDEFGH' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front e
-Z80	Fixture packed-single	cases 54 arithmetic_6	2 expressions and instructions	'ABCDEFGH' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front e
+Z80	Fixture packed-single	cases 53 scalar_6	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 54 arithmetic_6	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 55 parenthesized_6	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 58 data_d24_7	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 59 data_dd_7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 6 scalar_0	2 expressions and instructions	'' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 6 scalar_0	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 60 data_dc_7	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 61 scalar_7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 62 arithmetic_7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 63 parenthesized_7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 65 data_dw_8	2 expressions and instructions	'a''b' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 66 data_d24_8	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 67 data_dd_8	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 68 data_dc_8	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 69 scalar_8	2 expressions and instructions	'a''b' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 7 arithmetic_0	2 expressions and instructions	'' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 70 arithmetic_8	2 expressions and instructions	'a''b' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 69 scalar_8	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 7 arithmetic_0	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 70 arithmetic_8	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 71 parenthesized_8	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 74 data_d24_9	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 75 data_dd_9	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -711,23 +585,18 @@ Z80	Fixture packed-single	cases 77 scalar_9	3 data, symbols and layout	`DD` is n
 Z80	Fixture packed-single	cases 78 arithmetic_9	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 79 parenthesized_9	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 8 parenthesized_0	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 81 data_dw_10	2 expressions and instructions	'\n' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 82 data_d24_10	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 83 data_dd_10	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 84 data_dc_10	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 85 scalar_10	2 expressions and instructions	'\n' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 86 arithmetic_10	2 expressions and instructions	'\n' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 85 scalar_10	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
+Z80	Fixture packed-single	cases 86 arithmetic_10	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 87 parenthesized_10	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 88 data_db_11	2 expressions and instructions	bytes differ at 0: $E9, not $C3
-Z80	Fixture packed-single	cases 89 data_dw_11	2 expressions and instructions	bytes differ at 0: $E9, not $A9
 Z80	Fixture packed-single	cases 90 data_d24_11	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 91 data_dd_11	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 92 data_dc_11	3 data, symbols and layout	`DC` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 93 scalar_11	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 94 arithmetic_11	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 95 parenthesized_11	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Fixture packed-single	cases 96 data_db_12	2 expressions and instructions	bytes differ at 0: $E9, not $C3
-Z80	Fixture packed-single	cases 97 data_dw_12	2 expressions and instructions	'éé' is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 98 data_d24_12	3 data, symbols and layout	`D24` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture packed-single	cases 99 data_dd_12	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 0 signed_%_-7_-7	3 data, symbols and layout	`DD` is not lowered yet (Lang198x's SjASMPlus front end)
@@ -1617,11 +1486,9 @@ Z80	Probe	STRUCT unlabeled member reserves without a name	2 expressions and inst
 Z80	Probe	STRUCT wide member types D24 and DWORD	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Probe	STRUCT with an initial offset	3 data, symbols and layout	End line expected
 Z80	Probe	a device changes no bytes	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	a double-quoted value packs high byte first	2 expressions and instructions	"ab" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Probe	a fake index pair defaults and takes a negative displacement	2 expressions and instructions	`ld` has no form for these operands
 Z80	Probe	a fake through a macro parameter and a define	2 expressions and instructions	`ld` has no form for these operands
 Z80	Probe	a label binds to a fake's first instruction	2 expressions and instructions	`ld` has no form for these operands
-Z80	Probe	a longer string truncates to its last byte	2 expressions and instructions	"ab" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Probe	a macro expands into the invoking module	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	a module may be reopened	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	a parenthesised expression operand	2 expressions and instructions	PasmoNext reads `(` here as the start of an address, so nothing may follow its `)`
@@ -1665,7 +1532,6 @@ Z80	Probe	macro local label with a parameter	3 data, symbols and layout	Duplicat
 Z80	Probe	macro local label, invoked twice	3 data, symbols and layout	Duplicate label: .loc
 Z80	Probe	module qualifies its labels	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	nested modules concatenate	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	one character and an operator is a value in data	2 expressions and instructions	"ab" is not one character, which is not lowered yet (Lang198x's SjASMPlus front end) (Lang198x's SjASMPlus front end)
 Z80	Probe	qualified candidate shadows the global	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	reference falls back to the global	3 data, symbols and layout	`MODULE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	sli is sll	2 expressions and instructions	`sli` is not an instruction here
