@@ -37,6 +37,10 @@ the 280,371 swept lines deviate:
 | the word after `ret` ignored | 30 |
 | the Next's `push nn` low byte first | 8 |
 
+The 8080 warning (`--w8080`) is in the same step: PasmoNext warns about the
+8080's own `OUT (n),A` and not about the Next's `JP (C)`
+(`WARNING_DEVIATIONS`, five swept lines).
+
 **z80-asm, PasmoNext 0.1.3's lines and directives**, measured as programs in
 Asm198x's `tests/pasmonext_measured.rs` (`PROGRAMS_DEVIATING`, 35 programs):
 
@@ -80,7 +84,8 @@ naming a deviation to holding the reference's verdict.
    a quirk, carrying the warning. `SWEPT_DEVIATIONS` and its bracket twin
    become empty, so the sweep holds all 280,371 lines to PasmoNext's bytes.
    New quirk kinds must stay unit variants of `Quirk`, or go in `Warning`;
-   `cargo semver-checks` against the last release must pass.
+   `cargo semver-checks` against the last release must pass. The 8080
+   warning copies PasmoNext's two mistakes.
 2. **z80-asm: PasmoNext's lines and directives.** The expander and directive
    lowering copy each bug in the second list, with a quirk and warning each.
    Verified first by measuring each program on PasmoNext 0.1.3 in z80-asm's
