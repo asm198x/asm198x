@@ -27,7 +27,7 @@ jobs:
   # are built and qualified when a release is cut, by asm198x-release.yml.
   rust:
     name: Rust
-    uses: stevehill1981/198x-workflows/.github/workflows/rust-ci.yml@v1
+    uses: stevehill1981/198x-workflows/.github/workflows/rust-ci.yml@macos-cross-check
     with:
       coverage-floor: 60
       platform-build: false
