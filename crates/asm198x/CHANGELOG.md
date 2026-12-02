@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.83](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.82...asm198x-v0.0.83) - 2026-12-02
+
+### Added
+
+- *(z8000)* assemble based operands and immediates into memory
+- *(z8000)* assemble the dynamic shifts, LDM, DAB, LDAR and TESTL
+
+### Dependencies
+
+- *(deps)* take lang198x-z80-asm 0.3.15, clearing step 2 of the SjASMPlus gate
+- *(deps)* take lang198x-z80-asm 0.3.14, clearing 21 SjASMPlus cases
+- *(deps)* take lang198x-z80-asm 0.3.13, clearing 134 SjASMPlus cases
+- *(deps)* take lang198x-z80-asm 0.3.12, clearing 75 SjASMPlus cases
+- *(deps)* take lang198x-z80-asm 0.3.11, clearing twelve SjASMPlus cases
+
+### Fixed
+
+- *(sjasmplus)* let a value needed now reach forward on the new path
+- *(z8000)* refuse R0 pointers and indexes, and oversized byte immediates
+- *(asl)* read `$` as the location counter where asl does
+
 ## [0.0.82](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.81...asm198x-v0.0.82) - 2026-12-02
 
 SjASMPlus source can now be read by Lang198x's front end, on a second path
