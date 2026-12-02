@@ -3133,6 +3133,9 @@ fn z8000_form_audit(cpu: &str, seg: bool) {
     // the segment in bits 14-8, low byte zero. `asl` writes that form even for
     // an offset small enough for the short one, so it is what these rows get.
     let seg_filler = [0x80u8, 0x00, 0x20, 0x00, 0x30, 0x00];
+    // An immediate stored to a byte in memory follows any address, and a byte
+    // immediate must fill both halves of its word.
+    let seg_byte_filler = [0x80u8, 0x00, 0x05, 0x05, 0x05, 0x05];
 
     // Rows this method cannot arbitrate, each with the reason and the issue
     // that will retire the entry. Named rather than folded into the anonymous
@@ -3155,8 +3158,21 @@ fn z8000_form_audit(cpu: &str, seg: bool) {
         let dyadic = isa::z8000::INSTRUCTIONS
             .iter()
             .find(|i| i.mnemonic == m && i.store == wants_store);
-        let filler = match dyadic {
-            Some(i) if i.size == isa::z8000::Size::Byte && row.mode == "immediate" => &byte_filler,
+        let memory_immediate = isa::z8000::MEMORY_IMMEDIATE
+            .iter()
+            .find(|i| i.mnemonic == m && i.exemplar(&row.mode, seg).is_some());
+        let filler = match (dyadic, memory_immediate) {
+            (Some(i), _) if i.size == isa::z8000::Size::Byte && row.mode == "immediate" => {
+                &byte_filler
+            }
+            (_, Some(i)) if i.size == isa::z8000::Size::Byte => {
+                if seg && row.mode != "immediate to indirect register" {
+                    &seg_byte_filler
+                } else {
+                    &byte_filler
+                }
+            }
+            (_, Some(_)) if seg && row.mode != "immediate to indirect register" => &seg_filler,
             _ if seg
                 && matches!(
                     row.mode.strip_suffix(", store").unwrap_or(&row.mode),
@@ -3273,6 +3289,18 @@ fn z8000_form_audit(cpu: &str, seg: bool) {
                     .iter()
                     .find(|i| i.mnemonic == m)
                     .map(|i| (i.exemplar(), None))
+            })
+            .or_else(|| {
+                isa::z8000::BASED
+                    .iter()
+                    .find(|i| i.mnemonic == m && i.store == wants_store)
+                    .and_then(|i| i.exemplar(&row.mode, seg))
+                    .map(|(a, b)| (a, Some(b)))
+            })
+            .or_else(|| {
+                memory_immediate
+                    .and_then(|i| i.exemplar(&row.mode, seg))
+                    .map(|w| (w, None))
             });
         let Some((word, operand)) = placed else {
             unplaced += 1;

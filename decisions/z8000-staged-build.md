@@ -1,13 +1,15 @@
 # Z8000 — a staged, field-based build
 
-**Status:** 🟡 **Incomplete: one addressing-mode gap open.** The Z8000 landed
-across 13 sweep-verified increments (dyadic → segmented Z8001) on 2026-07-03,
-for both the non-segmented Z8002 and the segmented Z8001, byte-identical to
-`asl`. That was recorded as every instruction, and it was not: ten mnemonics
-were missing (added 2026-12-02, #1123), and the base-address and base-indexed
-operands of `LD`/`LDB`/`LDL`/`LDA` still are (#1131). See
-[Gaps found later](#gaps-found-later). Built as verified increments from a
-sourced manual + decoded encoding model.
+**Status:** ✅ **Complete, and measured (2026-12-02).** The Z8000 landed across
+13 sweep-verified increments (dyadic → segmented Z8001) on 2026-07-03, for both
+the non-segmented Z8002 and the segmented Z8001, byte-identical to `asl`. That
+was recorded as every instruction, and it was not: three gaps were found and
+fixed on 2026-12-02 (#1123, #1131, #1142; see
+[Gaps found later](#gaps-found-later)). Completeness is now a test rather than
+a claim: isa198x's `z8000_reach` disassembles the whole first-word space in both
+models and requires every one of the 420 forms in chapter 6 of Zilog's manual
+to come out. Built as verified increments from a sourced manual + decoded
+encoding model.
 
 ## Why staged, when the other CPUs were one-shot
 
@@ -258,8 +260,9 @@ commit.
 ## Gaps found later
 
 The sweep proves that what decodes is right. It cannot show that a group is
-missing, because a missing group decodes to `word` data and is skipped. Two
-gaps got through that way.
+missing, because a missing group decodes to `word` data and is skipped. Three
+gaps got through that way, each invisible to the check that found the one
+before it.
 
 - **Ten mnemonics (#1123), fixed 2026-12-02.** Transcribing the CPU manual's
   cycle tables tried every chapter 6 mnemonic against the dialect, and ten were
@@ -270,12 +273,23 @@ gaps got through that way.
   shape at top `0x34`, load only, a long pair on the Z8001) and `TESTL` (`base6`
   0x1C, sub-op 8). Every source form of the ten, 4,359 lines on the Z8002 and
   3,559 on the Z8001, is byte-identical to `asl`.
-- **Base-address and base-indexed operands (#1131), open.** `LD`/`LDB`/`LDL`
-  load and store and `LDA` take `Rs(#disp)` (top bytes `0x30`–`0x37`, a
-  non-zero high nibble naming the base) and `Rs(Rx)` (`0x70`–`0x77`). These are
-  addressing modes of mnemonics the dialect knows, so a mnemonic-by-mnemonic
-  check passes them too. A check for this kind of gap has to come from the
-  manual's own list of forms, not from what the tables already cover.
+- **Base-address and base-indexed operands (#1131), fixed 2026-12-02.**
+  `LD`/`LDB`/`LDL` load and store and `LDA` take `Rs(#disp)` (top bytes
+  `0x30`–`0x37`, a non-zero high nibble naming the base; a zero one is the
+  relative form) and `Rs(Rx)` (`0x70`–`0x77`, the index alone in the second
+  word's third nibble). The base is never R0, and on the Z8001 it is a pair.
+  These are modes of mnemonics the dialect knew, so a mnemonic check passed
+  them.
+- **Immediates into memory (#1142), fixed 2026-12-02.** `LD`/`LDB`/`CP`/`CPB`
+  with an IR / DA / X destination and an immediate source take the
+  single-operand layout (`base6` 0x0D / 0x0C, sub-op 5 for `LD`, 1 for `CP`),
+  any address first, then the immediate. These are modes the mnemonics already
+  had, as a source; a mode check per mnemonic passed them.
+
+The check that found the last of these came from the manual rather than from
+the tables: `timing::ROWS` transcribes all 420 forms of chapter 6, and every
+one must be reachable by disassembly. That check is now isa198x's
+`z8000_reach` test, so a future gap fails CI instead of waiting to be noticed.
 
 ## Increment 6 — shifts / rotates, encoding pre-decoded (2026-07-03)
 
