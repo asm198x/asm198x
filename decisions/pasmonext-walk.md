@@ -70,11 +70,16 @@ Read from its `asm.cpp` (`processfile`, `dopass`, `setequorlabel`, `setdefl`,
   pass and reaches the engine as `Operation::SaveImage`, which saves memory
   as PasmoNext's stands at the line: what each address last held at or
   before it, or else what it ends holding, or else 0.
-- **PasmoNext's obvious bugs are fixed, not copied,** under the umbrella's
-  [`reference-bugs-are-fixed-not-copied.md`](../../../decisions/reference-bugs-are-fixed-not-copied.md).
-  z80-asm rejects the miscompiles and corrects the Next's `push nn`; the walk's
-  gate names each measured program that deviates, such as `org 5 junk`, and
-  fails if one stops deviating.
+- **PasmoNext's bugs are copied,** under the umbrella's
+  [`reference-behaviour-is-copied.md`](../../../decisions/reference-behaviour-is-copied.md)
+  (2026-12-02), which reverses the earlier rule to fix them. z80-asm
+  assembles the miscompiles, `org 5 junk` and the Next's `push nn` as
+  PasmoNext does, each with a warning. The walk keeps the bytes an earlier
+  pass wrote where the last pass writes nothing, reads a name only an
+  earlier pass defined at that pass's value, and never resets the `RB`
+  counter, as PasmoNext does not. The gate names the one measured program
+  it cannot copy, `hex_non_hex`, whose byte PasmoNext never sets, and fails
+  if it stops deviating.
 - **A `REPT` counter** is a `DEFL` local to its repeat.
 - **Scopes, PasmoNext's `LocalLevel`s.** Every macro call, `REPT` and `IRP` is
   a scope, as is `PROC`…`ENDP`. z80-asm reports `LOCAL`, `PROC`, `ENDP` and

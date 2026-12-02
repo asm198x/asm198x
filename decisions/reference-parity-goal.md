@@ -28,6 +28,15 @@ the umbrella's
 [`reference-bugs-are-fixed-not-copied.md`](../../../decisions/reference-bugs-are-fixed-not-copied.md).
 It never widens what we accept: a reference's rejection stays a rejection.
 
+### Amended 2026-12-02: the reference's bugs are copied
+
+The 2026-10-25 amendment is reversed. Byte identity holds for real source,
+bugs included: a reference's miscompile or dropped text is reproduced, with a
+quirk and an Asm198x warning saying what the reference does. Only behaviour
+whose result is not fixed, such as a read of uninitialised memory, stays a
+named deviation. The binding rule is the umbrella's
+[`reference-behaviour-is-copied.md`](../../../decisions/reference-behaviour-is-copied.md).
+
 ## Why this needed writing down
 
 It did not exist. Six parity issues have cited
