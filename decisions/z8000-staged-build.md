@@ -5,10 +5,14 @@
 the non-segmented Z8002 and the segmented Z8001, byte-identical to `asl`. That
 was recorded as every instruction, and it was not: three gaps were found and
 fixed on 2026-12-02 (#1123, #1131, #1142; see
-[Gaps found later](#gaps-found-later)). Completeness is now a test rather than
-a claim: isa198x's `z8000_reach` disassembles the whole first-word space in both
-models and requires every one of the 420 forms in chapter 6 of Zilog's manual
-to come out. Built as verified increments from a sourced manual + decoded
+[Gaps found later](#gaps-found-later)). Completeness is now tested against three
+sources rather than claimed. isa198x's `z8000_reach` requires every one of the
+420 forms we transcribed from chapter 6 of Zilog's manual to disassemble.
+Because that list is our own transcription, `mame_knows_no_instruction_we_do_not`
+also holds the decoder to MAME's opcode table: every handler must decode, except
+those Zilog's opcode map (Appendix C) marks as EPU templates or reserved. And
+every one of the 189 mnemonics in asl's own Z8000 table is known to this
+dialect (checked against `codez8000.c` on 2026-12-02). Built as verified increments from a sourced manual + decoded
 encoding model.
 
 ## Why staged, when the other CPUs were one-shot
@@ -290,6 +294,10 @@ The check that found the last of these came from the manual rather than from
 the tables: `timing::ROWS` transcribes all 420 forms of chapter 6, and every
 one must be reachable by disassembly. That check is now isa198x's
 `z8000_reach` test, so a future gap fails CI instead of waiting to be noticed.
+A form missing from that transcription would still pass it, so MAME's opcode
+table is checked as well (`mame_knows_no_instruction_we_do_not`). Removing the
+immediate-to-memory decoder makes that test name exactly the #1142 forms, so it
+would have found that gap on its own.
 
 ## Increment 6 — shifts / rotates, encoding pre-decoded (2026-07-03)
 
