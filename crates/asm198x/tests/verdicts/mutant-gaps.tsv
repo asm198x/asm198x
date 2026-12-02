@@ -165,7 +165,6 @@ F8	asl	#1150	mutant: bt 7,-1
 F8	asl	#1150	mutant: jmp -1
 F8	asl	#1150	mutant: pi -1
 F8	asl	#1150	mutant: pi -129
-PDP-11	asl	#1155	mutant: jmp @(r0)
 SC/MP	asl	#1151	mutant: add 255(1)
 SC/MP	asl	#1151	mutant: add @255(1)
 SC/MP	asl	#1151	mutant: and @255(3)
