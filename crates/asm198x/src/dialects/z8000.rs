@@ -537,6 +537,15 @@ fn encode(mn: &str, args: &str, line: usize, seg: bool) -> Result<Operation, Asm
         return dyadic(store, &dst, srcreg, line);
     }
 
+    // ASL accepts memory on either side of EX and EXB. Keep the
+    // written order for register-to-register encodings.
+    if matches!(mn, "EX" | "EXB")
+        && !matches!(dst, Operand::Reg(_))
+        && let Operand::Reg(srcreg) = src
+    {
+        return dyadic(insn, &dst, srcreg, line);
+    }
+
     // Otherwise the destination is a register; the source is the varying operand.
     let Operand::Reg(dstreg) = dst else {
         return Err(AsmError::new(
@@ -1390,7 +1399,7 @@ fn encode_multiple(mn: &str, args: &str, line: usize, seg: bool) -> Result<Opera
         .collect();
     let err = |t: &str| AsmError::new(line, format!("`{mn}` {t}"));
     let [a, b, n] = ops.as_slice() else {
-        return Err(err("takes a register, a memory operand and #n"));
+        return Err(err("takes a register, a memory operand and a count"));
     };
     // A leading register is a load; a trailing one, a store.
     let (reg, memory, store) = match word_reg(a) {
@@ -1403,10 +1412,7 @@ fn encode_multiple(mn: &str, args: &str, line: usize, seg: bool) -> Result<Opera
     };
     let entry = isa::z8000::multiple_lookup(mn, store).ok_or_else(|| err("has no such form"))?;
     let count = fold_const(
-        &value(
-            n.strip_prefix('#').ok_or_else(|| err("count must be #n"))?,
-            line,
-        )?,
+        &value(n.strip_prefix('#').unwrap_or(n), line)?,
         &BTreeMap::new(),
         line,
     )?;
