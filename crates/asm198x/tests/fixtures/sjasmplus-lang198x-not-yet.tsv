@@ -2,41 +2,12 @@
 # the plan step that covers it, and what went wrong. Written by
 # ASM198X_RECORD_NOT_YET=1; it may only shrink.
 Z80	Fixture decoded-composition	cases 14 include	4 device and output	`data.inc` was not found
-Z80	Fixture define-numbers	cases 132 struct	3 data, symbols and layout	Identifier expected but 'S'found
-Z80	Fixture digit-separators	cases 54 struct	3 data, symbols and layout	Identifier expected but 'S'found
-Z80	Fixture digit-separators	cases 55 struct_multiline	3 data, symbols and layout	Identifier expected but 'S'found
-Z80	Fixture display-format	cases 116 forward_division	4 device and output	division by zero in expression
-Z80	Fixture forward-equ	cases 28 struct_pc	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Fixture forward-equ	cases 29 struct_label	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Fixture forward-equ	cases 30 struct_forward_pc	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Fixture forward-equ	cases 31 struct_repeat_pc	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Fixture forward-equ	cases 32 incbin_pc	4 device and output	Expected a file name
 Z80	Fixture forward-equ	cases 33 incbin_label	4 device and output	Expected a file name
 Z80	Fixture forward-equ	cases 34 include_forward_equ	4 device and output	`values.inc` was not found
-Z80	Fixture forward-equ	cases 35 include_after_struct	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Fixture logical-expressions	cases 184 struct_assert	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Fixture remainder	cases 233 struct	3 data, symbols and layout	Identifier expected but 'S'found
+Z80	Fixture forward-equ	cases 35 include_after_struct	3 data, symbols and layout	`values.inc` was not found
 Z80	Probe	ADD ADC SBC lone operand under abfw	3 data, symbols and layout	`OPT` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	DEVICE NONE is no device	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT binds size and member offsets	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT embeds a structure and flattens its paths	3 data, symbols and layout	Identifier expected but 'H'found
-Z80	Probe	STRUCT initialiser list across lines	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT initialiser nested group for an embedded member	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT initialiser values are expressions and DS takes no slot	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT initialiser values take the member width	3 data, symbols and layout	Identifier expected but 'P'found
-Z80	Probe	STRUCT instance initialiser list	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT instance initialiser list without braces	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT instantiation emits defaults and binds addresses	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT is referenced before its definition	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT leaves the locals that follow it under the last label	3 data, symbols and layout	Identifier expected but 'S'found
-Z80	Probe	STRUCT member DS reaches a later EQU	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT member spellings DB DW DS and no-init	3 data, symbols and layout	Identifier expected but 'B'found
-Z80	Probe	STRUCT reserves via DS times count	3 data, symbols and layout	Identifier expected but 'S'found
-Z80	Probe	STRUCT sizes fold in ASSERT	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT under a module takes its prefix	3 data, symbols and layout	Identifier expected but 'S'found
-Z80	Probe	STRUCT unlabeled member reserves without a name	3 data, symbols and layout	Identifier expected but 'R'found
-Z80	Probe	STRUCT wide member types D24 and DWORD	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Probe	STRUCT with an initial offset	3 data, symbols and layout	End line expected
 Z80	Probe	a device changes no bytes	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	the CPC Plus has 32 pages	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
 Z80	Probe	the Next has eight slots	4 device and output	`DEVICE` is not lowered yet (Lang198x's SjASMPlus front end)
