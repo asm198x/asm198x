@@ -445,10 +445,7 @@ impl Dialect for Sjasmplus {
         loader: &dyn SourceLoader,
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
-            return Err(AsmError::new(
-                0,
-                "a program of several files is not assembled yet (Lang198x's SjASMPlus front end)",
-            ));
+            return super::sjasmplus_walk::statements_multi(map, loader, self.z80n);
         }
         z80::parse_program_multi_keyword_warned(
             &SjasmplusSyntax,
