@@ -11,30 +11,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* write NEX V1.3 files
-- *(sjasmplus)* write SjASMPlus's saved files through Lang198x
-- *(sjasmplus)* assemble SjASMPlus devices and OPT through Lang198x
-- *(sjasmplus)* read included files on the Lang198x path
-- *(sjasmplus)* assemble SjASMPlus structures through Lang198x
-- *(sjasmplus)* make a division by zero 0 until the last pass
-- *(sjasmplus)* assemble SjASMPlus names, modules and DISPLAY through Lang198x
+- **SjASMPlus's NEX V1.3 files.** `SAVENEX OPEN` with file version 3 now
+  writes a V1.3 file, as SjASMPlus 1.24.0 does, where Asm198x refused it
+  as not implemented. With `OPEN`, `CORE`, `AUTO` and `CLOSE`, a V1.3 file
+  differs from V1.2 only in its version and the offset of its first bank;
+  the checksum comes with `SAVENEX CFG3`, which is not written yet
+  ([#1205](https://github.com/asm198x/asm198x/pull/1205)).
 
 ### Fixed
 
-- *(ca65)* match native operand verdicts with the published frontend
-- *(asl)* reject out-of-range address and displacement operands
-- *(asl)* validate relative branch targets before encoding
-- *(asl)* reject unreachable 1802 and 8048 branch targets
-- *(vasm)* accept octal literals and trailing immediate suffixes
-- *(vasm)* reject out-of-range 68000 operands
-- *(lwasm)* match branch prefixes and word truncation
-- *(acme)* reject negative addresses with ambiguous widths
-- *(z8000)* reject operands ASL rejects
-- *(rgbasm)* match relative operand truncation
-- *(rgbasm)* reject LDH addresses outside the high page
-- *(scmp)* assemble bare PC-relative targets
-- *(tms7000)* accept ASL register and address spellings
-- *(tms9900)* accept ASL symbolic operands
+- Accept ASL's TMS9900 symbolic operands such as `BL @R1` and `JMP @label`.
+- Accept ASL's TMS7000 immediate, register-file, peripheral and direct-address spellings, including `#R18`, `@P18` and `STA 03412H`.
+- Assemble bare SC/MP jump and memory targets as PC-relative addresses, including labels, with ASL's displacement and page limits.
+- Reject RGBDS `LDH` operands that resolve outside `$FF00`–`$FFFF`, including addresses resolved during section placement.
+- Match RGBDS 1.0.4's wrapped `JR` targets and signed stack displacement truncation warnings.
+- Match ASL's Z8000 validation for duplicate flag and interrupt operands,
+  shift or rotate counts with two `#` prefixes, and `R1` as the count in
+  block translate instructions.
+- Reject negative ACME addresses when the operand leaves more than one addressing width available, as native ACME does.
+- Accept `#` before 6809 branch targets and match lwasm's 16-bit truncation of long branches, immediates and explicitly sized memory operands.
+- Reject 68000 immediates, quick counts, trap vectors and absolute short addresses outside the ranges vasm accepts.
+- Accept vasm octal literals and warn when a parenthesised suffix follows a complete immediate expression.
+- Reject unreachable RCA 1802 and Intel 8048 page branches and out-of-range 1802 long branch addresses, as native ASL does.
+- Reject invalid F8, Signetics 2650 and TMS7000 branch addresses and match native ASL's 2650 page wrapping.
+- Match native ASL's range checks for 6800 addresses and offsets, SC/MP pointer displacements, TMS9900 control words, and Z8000 addresses and I/O ports.
+- Match native ca65 on 65816 near addresses, constant address sizes and SWEET16 SET checks. Preserve and warn about native ca65's far indexed 45GS02 Q encodings.
 
 ## [0.0.85](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.84...asm198x-v0.0.85) - 2026-12-03
 

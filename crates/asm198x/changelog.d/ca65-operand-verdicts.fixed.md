@@ -1,1 +1,0 @@
-- Match native ca65 on 65816 near addresses, constant address sizes and SWEET16 SET checks. Preserve and warn about native ca65's far indexed 45GS02 Q encodings.
