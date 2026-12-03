@@ -11,9 +11,10 @@
 # Release workflow succeeds for an asm198x-vX.Y.Z tag, and builds from that
 # tag, so a site only ever pins a build that passed release qualification. A
 # manual dispatch names a tag, for the first publish of a new package or to
-# reconcile one that failed. Every package carries the crate's
-# [package.metadata.npm] version, and publishing a version npm already has is
-# a no-op, so a release that doesn't bump it republishes nothing.
+# reconcile one that failed. Every package takes the release's version, offset
+# so it sorts above the 0.4.0 npm already had: asm198x-v0.0.84 publishes
+# 0.4.84 (scripts/build-npm.sh has the rule). Publishing a version npm already
+# has is a no-op, so a rerun republishes nothing.
 name: Publish to npm
 
 on:
@@ -133,8 +134,17 @@ jobs:
         run: npm install -g npm@11
 
       - name: Build and publish
+        env:
+          TAG: ${{ needs.release.outputs.tag }}
         run: |
           set -euo pipefail
+          # The script versions the package from the checked-out Cargo.toml, so
+          # check that is the release the tag names before publishing anything.
+          release=$(python3 -c 'import tomllib; print(tomllib.load(open("../../Cargo.toml", "rb"))["workspace"]["package"]["version"])')
+          if [ "$release" != "${TAG#asm198x-v}" ]; then
+            echo "::error::$TAG checks out version $release; refusing to publish."
+            exit 1
+          fi
           arch='${{ matrix.package }}'
           if [ "$arch" = "all" ]; then
             bash scripts/build-npm.sh --publish
