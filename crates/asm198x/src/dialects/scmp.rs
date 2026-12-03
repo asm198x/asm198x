@@ -9,9 +9,9 @@
 //!   the optional `@` auto-index select the form (mode `"0"`..`"3"`/`"@1"`..
 //!   `"@3"`), the signed displacement is emitted as the following byte. The
 //!   literal `e` is the E-register index (displacement byte `0x80`);
-//! - a bare operand → an **immediate** byte if the instruction has one
-//!   (`LDI`/`ANI`/…/`DLY`), otherwise a **pointer number** 0..3 embedded in the
-//!   opcode (the `XPAL`/`XPAH`/`XPPC` exchanges, no following byte).
+//! - a bare operand → an **immediate** byte for `LDI`/`ANI`/…/`DLY`, a
+//!   **pointer number** for `XPAL`/`XPAH`/`XPPC`, or a **PC-relative address**
+//!   for jumps and memory references.
 //!
 //! Every form is fixed-slot; no engine seam. Output is validated byte-identical
 //! against `asl` (`cpu SC/MP`).
@@ -25,7 +25,7 @@ use super::mos6502::{
 };
 use crate::dialect::Dialect;
 use crate::directives::{Category, Directive, Pattern, lookup};
-use crate::engine::{AsmError, Expr, Operation, Statement};
+use crate::engine::{AsmError, BinOp, Expr, Operation, Statement};
 use crate::source::{SourceLoader, SourceMap};
 
 /// The National SC/MP (INS8060) dialect.
@@ -423,10 +423,20 @@ fn resolve(
         return Ok(instr(f.mode, vec![disp]));
     }
 
-    // A bare operand: an immediate byte where the instruction has one, else a
-    // pointer number embedded in the opcode.
+    // A bare operand is an immediate, a PC-relative address, or a pointer number.
     if let Some(f) = insn.form("imm") {
         return Ok(instr(f.mode, vec![value(t, line)?]));
+    }
+    if let Some(f) = insn.form("0").filter(|f| !f.operands.is_empty()) {
+        let target = value(t, line)?;
+        // Jumps measure from the next instruction; memory references measure
+        // from the address of the displacement byte itself.
+        let bias = if matches!(mn, "JMP" | "JP" | "JZ" | "JNZ") {
+            2
+        } else {
+            1
+        };
+        return Ok(instr(f.mode, vec![pc_relative(target, bias)]));
     }
     let n = fold_const(&value(t, line)?, consts, line)?;
     if !(0..=3).contains(&n) {
@@ -436,6 +446,34 @@ fn resolve(
         Some(f) => Ok(instr(f.mode, vec![])),
         None => Err(AsmError::new(line, format!("`{mn}` takes no operand"))),
     }
+}
+
+fn pc_relative(target: Expr, bias: i64) -> Expr {
+    const PAGE_BITS: i64 = 12;
+    const PAGE_MASK: i64 = (1 << PAGE_BITS) - 1;
+    const SIGN_BIT: i64 = 0x80;
+    let bin = |op, left, right| Expr::Bin(op, Box::new(left), Box::new(right));
+    let page_offset = |addr| bin(BinOp::And, addr, Expr::Num(PAGE_MASK));
+    let page = |addr| bin(BinOp::Shr, addr, Expr::Num(PAGE_BITS));
+
+    // PC arithmetic wraps within the 4 KiB page. Bias the signed displacement
+    // before wrapping so exactly -128..=127 maps to a value that fits in a byte.
+    let distance = bin(
+        BinOp::Sub,
+        page_offset(target.clone()),
+        page_offset(Expr::Pc),
+    );
+    let biased = page_offset(bin(BinOp::Add, distance, Expr::Num(SIGN_BIT - bias)));
+    let encoded = bin(BinOp::Xor, biased, Expr::Num(SIGN_BIT));
+
+    // Preserve the high bits so the ordinary operand byte check rejects
+    // out-of-range displacements and targets on a different page.
+    let wrong_page = bin(BinOp::Ne, page(target), page(Expr::Pc));
+    bin(
+        BinOp::Or,
+        encoded,
+        bin(BinOp::Shl, wrong_page, Expr::Num(PAGE_BITS)),
+    )
 }
 
 #[cfg(test)]
@@ -472,6 +510,29 @@ mod tests {
         assert_eq!(bytes(" ani 0x0f\n"), vec![0xD4, 0x0F]);
         assert_eq!(bytes(" xri 0b10101010\n"), vec![0xE4, 0xAA]);
         assert_eq!(bytes(" dly 5\n"), vec![0x8F, 0x05]);
+    }
+
+    #[test]
+    fn bare_addresses_use_pointer_zero() {
+        let src = " org 256\n jmp done\n ld 300\ndone:\n st 250\n jnz $\n";
+        assert_eq!(bytes(src), [0x90, 2, 0xC0, 0x29, 0xC8, 0xF5, 0x9C, 0xFE]);
+    }
+
+    #[test]
+    fn bare_addresses_have_signed_displacements_within_the_page() {
+        assert_eq!(bytes(" org 256\n jmp 130\n"), [0x90, 0x80]);
+        assert_eq!(bytes(" org 256\n ld 384\n"), [0xC0, 0x7F]);
+        assert_eq!(bytes(" org 0x0ffe\n jmp 0\n"), [0x90, 0]);
+        assert_eq!(bytes(" org 0x1000\n ld 0x1fff\n"), [0xC0, 0xFE]);
+        for src in [
+            " org 256\n jmp 129\n",
+            " org 256\n ld 385\n",
+            " org 0x0ffd\n jmp 0x1000\n",
+            " org 0x1000\n ld 0x0fff\n",
+            " org 256\n ld -1\n",
+        ] {
+            assert!(asm(src).is_err(), "{src}");
+        }
     }
 
     /// U6 — the SC/MP front-end routes through the AST, carrying comments as
