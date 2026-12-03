@@ -872,7 +872,7 @@ fn encode_shift(sh: &isa::z8000::Shift, args: &str, line: usize) -> Result<Opera
         [r] => (*r, 1i64),
         [r, c] => {
             let n = fold_const(
-                &value(c.trim_start_matches('#'), line)?,
+                &value(c.strip_prefix('#').unwrap_or(c), line)?,
                 &BTreeMap::new(),
                 line,
             )?;
@@ -1178,17 +1178,24 @@ fn encode_control(
             }
             let mut mask = 0u16;
             for f in &ops {
-                mask |= u16::from(isa::z8000::flag_bit(f).ok_or_else(|| err("bad flag"))?);
+                let bit = u16::from(isa::z8000::flag_bit(f).ok_or_else(|| err("bad flag"))?);
+                if mask & bit != 0 {
+                    return Err(err("duplicate flag"));
+                }
+                mask |= bit;
             }
             0x8D00 | (mask << 4) | u16::from(subop)
         }
         ControlKind::Intr(ei) => {
             let (mut vi, mut nvi) = (false, false);
             for op in &ops {
-                match op.to_ascii_lowercase().as_str() {
-                    "vi" => vi = true,
-                    "nvi" => nvi = true,
+                let seen = match op.to_ascii_lowercase().as_str() {
+                    "vi" => &mut vi,
+                    "nvi" => &mut nvi,
                     _ => return Err(err("interrupt must be vi or nvi")),
+                };
+                if std::mem::replace(seen, true) {
+                    return Err(err("duplicate interrupt"));
                 }
             }
             if !vi && !nvi {
@@ -1506,6 +1513,13 @@ fn encode_block(
             (src, reg)
         }
         BlockShape::Translate => {
+            // ASL reserves R1 for the translate operation.
+            if count == 1 {
+                return Err(AsmError::new(
+                    line,
+                    format!("`{}` cannot use R1 as its count register", b.mnemonic),
+                ));
+            }
             let dst = ptr_reg(first, seg).ok_or_else(|| {
                 AsmError::new(line, format!("`{}` needs an @Rn destination", b.mnemonic))
             })?;
