@@ -1,0 +1,1 @@
+- Reject RGBDS `LDH` operands that resolve outside `$FF00`–`$FFFF`, including addresses resolved during section placement.

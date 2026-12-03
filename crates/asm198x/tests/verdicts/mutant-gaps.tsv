@@ -251,7 +251,3 @@ Z80N	sjasmplus	#1164	mutant: MIRROR
 Z80N	sjasmplus	#1164	mutant: PUSH $1234,$1234
 sm83	rgbasm	#1163	mutant: jr z,65536
 sm83	rgbasm	#1163	mutant: ld hl,sp+-32769
-sm83	rgbasm	#1163	mutant: ldh [$ff00+256],a
-sm83	rgbasm	#1163	mutant: ldh [$ff1+$12],a
-sm83	rgbasm	#1163	mutant: ldh [256+$12],a
-sm83	rgbasm	#1163	mutant: ldh a,[$ff00+256]

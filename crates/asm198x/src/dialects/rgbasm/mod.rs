@@ -1778,7 +1778,7 @@ fn alternatives(
             if let Some(t) = embedded_token(mn, idx, &expr, consts, line)? {
                 vec![(t, vec![])]
             } else if mn == "LDH" && paren {
-                // High-page load: the operand byte is the low byte of $FF00+n.
+                // The evaluator checks the full address before this low-byte operand.
                 vec![("[$ff00+N]".to_string(), vec![Expr::Lo(Box::new(expr))])]
             } else {
                 emitted_tokens(mn, paren)
@@ -3222,6 +3222,25 @@ mod tests {
         assert_eq!(bytes(" add sp, $03\n"), vec![0xE8, 0x03]);
         assert_eq!(bytes(" swap a\n"), vec![0xCB, 0x37]);
         assert_eq!(bytes(" stop\n"), vec![0x10, 0x00]);
+    }
+
+    #[test]
+    fn ldh_checks_the_full_address_after_layout() {
+        assert_eq!(
+            bytes(" ldh [$ff00],a\n ldh a,[$ffff]\n ldh [$ff00+c],a\n"),
+            [0xE0, 0, 0xF0, 0xFF, 0xE2]
+        );
+        let rom = "SECTION \"code\", ROM0[0]\n";
+        let ram = "SECTION \"ram\", HRAM[$ff80]\ntarget: ds 1\n";
+        assert_eq!(bytes(&format!("{rom} ldh a,[target]\n{ram}")), [0xF0, 0x80]);
+        for source in [
+            " ldh a,[$feff]\n".to_string(),
+            " ldh [$10000],a\n".to_string(),
+            format!("{rom} ldh [target-$ff00],a\n{ram}"),
+        ] {
+            let error = asm(&source).expect_err("LDH requires a high-page address");
+            assert!(error.message.contains("$FF00–$FFFF"), "{error}");
+        }
     }
 
     #[test]
