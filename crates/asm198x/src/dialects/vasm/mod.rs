@@ -861,6 +861,7 @@ fn assemble_core(
                 mnemonic,
                 size,
                 operands,
+                trailing_immediate_suffix,
             } => {
                 let here = buf.bytes.len() as i64;
                 // The optimiser works in 32-bit addresses. Check wider
@@ -877,6 +878,9 @@ fn assemble_core(
                     }
                 }
                 let before = warnings.len();
+                if *trailing_immediate_suffix {
+                    warnings.push(Warning::new(s.line, "trailing garbage in operand"));
+                }
                 let env = optimize::Env {
                     syms: &syms,
                     sec,
@@ -1108,6 +1112,7 @@ fn size_of(
             mnemonic,
             size,
             operands,
+            ..
         } => {
             let env = optimize::Env {
                 syms,
@@ -1861,6 +1866,7 @@ enum Stmt {
         mnemonic: String,
         size: Option<Size>,
         operands: Vec<Opnd>,
+        trailing_immediate_suffix: bool,
     },
 }
 
@@ -2505,6 +2511,26 @@ mod operand_parsing {
                 0x16, 0xFC, 0x00, 0x2C, 0x13, 0xBC, 0x00, 0x28, 0x00, 0x00, 0x4E, 0x75
             ],
         );
+    }
+
+    #[test]
+    fn octal_literals_and_immediate_suffixes_match_vasm_2_0f() {
+        for (source, expected, warns) in [
+            (" move.w #(@16+1),d0\n", &[0x30, 0x3c, 0, 0x0f][..], false),
+            (" st.b @16(a2)\n", &[0x50, 0xea, 0, 0x0e], false),
+            (" and.w #1+(2),d1\n", &[0xc2, 0x7c, 0, 3], false),
+            (" and.w #1+(2)(pc),d1\n", &[0xc2, 0x7c, 0, 3], true),
+        ] {
+            let result = crate::assemble_vasm_warned(source).expect(source);
+            assert_eq!(result.bytes, expected);
+            assert_eq!(result.warnings.len(), usize::from(warns), "{source}");
+            if let [warning] = result.warnings.as_slice() {
+                assert_eq!(warning.line, 1);
+                assert_eq!(warning.message, "trailing garbage in operand");
+            }
+        }
+        assert!(assemble_vasm(" move.w @8(a2),d0\n").is_err());
+        assert!(assemble_vasm(" and.w #1+(pc),d1\n").is_err());
     }
 
     #[test]
@@ -3242,11 +3268,20 @@ fn parse_op(
             format!("`{mnemonic}` does not support that size"),
         ));
     }
-    let operands = parse_operands(args, line)?;
+    let mut trailing_immediate_suffix = false;
+    let operands = if args.trim().is_empty() {
+        Vec::new()
+    } else {
+        split_operands(args)
+            .into_iter()
+            .map(|operand| parse_operand(operand, line, &mut trailing_immediate_suffix))
+            .collect::<Result<Vec<_>, _>>()?
+    };
     Ok(Stmt::Insn {
         mnemonic,
         size,
         operands,
+        trailing_immediate_suffix,
     })
 }
 
@@ -3394,21 +3429,27 @@ fn split_size(word: &str, line: usize) -> Result<(String, Option<Size>), AsmErro
     }
 }
 
-fn parse_operands(args: &str, line: usize) -> Result<Vec<Opnd>, AsmError> {
-    let args = args.trim();
-    if args.is_empty() {
-        return Ok(Vec::new());
-    }
-    split_operands(args)
-        .iter()
-        .map(|p| parse_operand(p, line))
-        .collect()
-}
-
-fn parse_operand(text: &str, line: usize) -> Result<Opnd, AsmError> {
+fn parse_operand(
+    text: &str,
+    line: usize,
+    trailing_immediate_suffix: &mut bool,
+) -> Result<Opnd, AsmError> {
     let t = text.trim();
     if let Some(rest) = t.strip_prefix('#') {
-        return Ok(Opnd::Imm(parse_value(rest, line)?));
+        let value = parse_value(rest, line).or_else(|error| {
+            // vasm warns at a parenthesis that follows a complete immediate
+            // expression. Parentheses within the expression still belong to it.
+            if rest.ends_with(')') {
+                for (suffix, _) in rest.match_indices('(') {
+                    if let Ok(value) = parse_value(&rest[..suffix], line) {
+                        *trailing_immediate_suffix = true;
+                        return Ok(value);
+                    }
+                }
+            }
+            Err(error)
+        })?;
+        return Ok(Opnd::Imm(value));
     }
     if let Some(reg) = parse_reg(t) {
         return Ok(reg);
@@ -3613,7 +3654,7 @@ fn parse_value(raw: &str, line: usize) -> Result<Expr, AsmError> {
     mos6502::parse_expr(
         raw,
         line,
-        mos6502::parse_number,
+        parse_number,
         mos6502::ExprOpts {
             logical: false,
             logical_not_tight: false,
@@ -3636,6 +3677,14 @@ fn parse_value(raw: &str, line: usize) -> Result<Expr, AsmError> {
             pc: crate::dialects::mos6502::Pc::Star,
         },
     )
+}
+
+fn parse_number(raw: &str, line: usize) -> Result<i64, AsmError> {
+    if let Some(octal) = raw.strip_prefix('@') {
+        return i64::from_str_radix(octal, 8)
+            .map_err(|_| AsmError::new(line, format!("invalid octal literal `{raw}`")));
+    }
+    mos6502::parse_number(raw, line)
 }
 
 fn parse_data_list(rest: &str, line: usize) -> Result<Vec<Expr>, AsmError> {
