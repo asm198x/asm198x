@@ -1,0 +1,1 @@
+- Accept vasm octal literals and warn when a parenthesised suffix follows a complete immediate expression.

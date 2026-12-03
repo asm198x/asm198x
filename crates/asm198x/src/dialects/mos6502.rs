@@ -902,7 +902,9 @@ fn tokenize(
                     line,
                 )?));
             }
-            '$' | '%' => {
+            // After the PC and cheap-local forms above, a numeric `@`
+            // token belongs to the dialect's number parser.
+            '$' | '%' | '@' if c != '@' || chars.get(i + 1).is_some_and(char::is_ascii_digit) => {
                 let start = i;
                 i += 1;
                 while i < chars.len()

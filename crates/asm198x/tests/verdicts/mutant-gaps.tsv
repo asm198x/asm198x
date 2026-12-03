@@ -59,10 +59,6 @@
 6800	asl	#1151	mutant: sbca -1,x
 6800	asl	#1151	mutant: stx -129
 6800	asl	#1151	mutant: subb -129
-68000	vasm	#1165	mutant: and.w #$12(pc),d1
-68000	vasm	#1165	mutant: move.w @16(a2,d3.w),(a2)
-68000	vasm	#1165	mutant: move.w @16(a2,d3.w),-(a2)
-68000	vasm	#1165	mutant: st.b @16(a2)
 8048	asl	#1150	mutant: djnz r0,32768
 8048	asl	#1150	mutant: djnz r1,-1
 8048	asl	#1150	mutant: djnz r4,-1
