@@ -45,7 +45,7 @@ isa = { package = "isa198x", version = "0.1.23" }
 # `dialects/pasmo_walk.rs` drives it. 0.3.10 adds SjASMPlus 1.24.0's runner,
 # which `dialects/sjasmplus_walk.rs` drives behind a hidden entry point.
 lang198x-z80-asm = { version = "0.3.25", features = ["ir"] }
-lang198x-ca65 = { version = "0.0.37", features = ["ir"] }
+lang198x-ca65 = { version = "0.0.39", features = ["ir"] }
 isa-disasm = { package = "isa198x-disasm", version = "0.1.23" }
 # Machine facts shared with Emu198x: per-region memory wait states, which
 # `--machine` adds to cycle figures.
