@@ -408,60 +408,129 @@ fn curriculum(key: &str) -> Option<String> {
     (sha256_hex(source.as_bytes()) == source_digest).then_some(source)
 }
 
-/// Values at and past the edges of SjASMPlus's `check8` and `check16`,
-/// measured on SjASMPlus 1.24.0: the line, whether it is for the Z80N, the
-/// bytes SjASMPlus wrote and the warning it gave, if any. A byte takes
-/// -256 to 255 and a word -65536 to 65535 without a word; past that, the
-/// low bits are kept with the warning. A word in a computed instruction,
-/// such as the Z80N's `add hl,nn`, answers to the same rule. A byte past
-/// its range is left out: lowering keeps its low bits before the engine
-/// sees it, so its warning is not given yet (plan part 3a).
-const RANGES: &[(&str, bool, &[u8], Option<&str>)] = &[
-    (" ld a,-256", false, &[0x3E, 0x00], None),
-    (" ld bc,-65536", false, &[0x01, 0x00, 0x00], None),
-    (" jp -32769", false, &[0xC3, 0xFF, 0x7F], None),
+/// Values at and past the edges of SjASMPlus's `check8`, `check16` and
+/// `check24`, and the data lines that check them, measured on SjASMPlus
+/// 1.24.0: the line, whether it is for the Z80N, the bytes SjASMPlus wrote
+/// and the warnings it gave. A byte takes -256 to 255 and a word -65536 to
+/// 65535 without a word; past that, the low bits are kept with a warning. A
+/// word in a computed instruction, such as the Z80N's `add hl,nn`, answers
+/// to the same rule. `ABYTE` warns of its offset and each value, not the
+/// sums it writes, and `BLOCK` of a fill value once, however often it is
+/// written.
+const RANGES: &[(&str, bool, &[u8], &[&str])] = &[
+    (" ld a,-256", false, &[0x3E, 0x00], &[]),
+    (
+        " ld a,-257",
+        false,
+        &[0x3E, 0xFF],
+        &["value 0xFFFFFEFF is truncated to 8bit value: 0xFF"],
+    ),
+    (
+        " ld (ix+1),300",
+        false,
+        &[0xDD, 0x36, 0x01, 0x2C],
+        &["value 0x12C is truncated to 8bit value: 0x2C"],
+    ),
+    (" ld bc,-65536", false, &[0x01, 0x00, 0x00], &[]),
+    (" jp -32769", false, &[0xC3, 0xFF, 0x7F], &[]),
     (
         " ld bc,65536",
         false,
         &[0x01, 0x00, 0x00],
-        Some("value 0x10000 is truncated to 16bit value: 0x0000"),
+        &["value 0x10000 is truncated to 16bit value: 0x0000"],
     ),
     (
         " jp 70000",
         false,
         &[0xC3, 0x70, 0x11],
-        Some("value 0x11170 is truncated to 16bit value: 0x1170"),
+        &["value 0x11170 is truncated to 16bit value: 0x1170"],
     ),
-    (" add hl,-32769", true, &[0xED, 0x34, 0xFF, 0x7F], None),
-    (" add hl,-65536", true, &[0xED, 0x34, 0x00, 0x00], None),
+    (" add hl,-32769", true, &[0xED, 0x34, 0xFF, 0x7F], &[]),
+    (" add hl,-65536", true, &[0xED, 0x34, 0x00, 0x00], &[]),
     (
         " add hl,65536",
         true,
         &[0xED, 0x34, 0x00, 0x00],
-        Some("value 0x10000 is truncated to 16bit value: 0x0000"),
+        &["value 0x10000 is truncated to 16bit value: 0x0000"],
     ),
     (
         " add hl,-70000",
         true,
         &[0xED, 0x34, 0x90, 0xEE],
-        Some("value 0xFFFEEE90 is truncated to 16bit value: 0xEE90"),
+        &["value 0xFFFEEE90 is truncated to 16bit value: 0xEE90"],
     ),
-    (" push -32769", true, &[0xED, 0x8A, 0x7F, 0xFF], None),
+    (" push -32769", true, &[0xED, 0x8A, 0x7F, 0xFF], &[]),
     (
         " push 70000",
         true,
         &[0xED, 0x8A, 0x11, 0x70],
-        Some("value 0x11170 is truncated to 16bit value: 0x1170"),
+        &["value 0x11170 is truncated to 16bit value: 0x1170"],
+    ),
+    (
+        " db 256,-257",
+        false,
+        &[0x00, 0xFF],
+        &[
+            "value 0x100 is truncated to 8bit value: 0x00",
+            "value 0xFFFFFEFF is truncated to 8bit value: 0xFF",
+        ],
+    ),
+    (
+        " dw 65536",
+        false,
+        &[0x00, 0x00],
+        &["value 0x10000 is truncated to 16bit value: 0x0000"],
+    ),
+    (
+        " d24 $1000000",
+        false,
+        &[0x00, 0x00, 0x00],
+        &["value 0x1000000 is truncated to 24bit value: 0x000000"],
+    ),
+    (
+        " ds 2,300",
+        false,
+        &[0x2C, 0x2C],
+        &["value 0x12C is truncated to 8bit value: 0x2C"],
+    ),
+    (
+        " abyte 1 300",
+        false,
+        &[0x2D],
+        &["value 0x12C is truncated to 8bit value: 0x2C"],
+    ),
+    (
+        " abyte 300 1",
+        false,
+        &[0x2D],
+        &["value 0x12C is truncated to 8bit value: 0x2C"],
+    ),
+    (" abyte 200 100", false, &[0x2C], &[]),
+    (
+        " block 2,1,2,3",
+        false,
+        &[0x01, 0x02],
+        &["init data for block truncated to length: 2"],
     ),
 ];
 
 #[test]
 fn values_past_sjasmplus_ranges_are_cut_with_its_warning() {
-    for &(line, z80n, bytes, warning) in RANGES {
+    for &(line, z80n, bytes, warnings) in RANGES {
         let result = asm198x::assemble_sjasmplus_lang198x(&format!("{line}\n"), z80n)
             .unwrap_or_else(|error| panic!("{line}: {}", error.message));
         assert_eq!(result.bytes, bytes, "{line}");
-        let warnings: Vec<&str> = result.warnings.iter().map(|w| w.message.as_str()).collect();
-        assert_eq!(warnings, warning.into_iter().collect::<Vec<_>>(), "{line}");
+        let given: Vec<&str> = result.warnings.iter().map(|w| w.message.as_str()).collect();
+        assert_eq!(given, warnings, "{line}");
     }
+}
+
+#[test]
+fn a_failed_assert_says_what_sjasmplus_says() {
+    // Measured on SjASMPlus 1.24.0: the text after `ASSERT`, its space
+    // included, and nothing after a comma is read.
+    let error = asm198x::assemble_sjasmplus_lang198x(" assert 0, \"x\"\n", false)
+        .expect_err("SjASMPlus refuses it");
+    assert_eq!(error.message, "[ASSERT] Assertion failed:  0, \"x\"");
+    assert!(asm198x::assemble_sjasmplus_lang198x(" assert 2\n", false).is_ok());
 }
