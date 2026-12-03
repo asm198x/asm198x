@@ -2,13 +2,6 @@
 # Replay requires each listed case to still disagree with the reference;
 # a case that starts agreeing fails until its line is deleted here.
 # Recorded by the `mutant_refusals_record_from_*` tests in tests/conformance.rs.
-45GS02	ca65	#1160	mutant: aslq 65536,x
-45GS02	ca65	#1160	mutant: deq 65536,x
-6502	ca65	#1160	mutant: Z = -32769
-65816	ca65	#1160	mutant: eor -129,y
-65816	ca65	#1160	mutant: jmp -32769
-65816	ca65	#1160	mutant: jsr -32769
-SWEET16	ca65	#1160	mutant: set r9,@$1234
 Z80	pasmonext	#1162	mutant: JP C,#$1234
 Z80	pasmonext	#1162	mutant: LD IXL,#$12
 Z80	sjasmplus	#1164	mutant: ADC #A,IYL
