@@ -52,6 +52,26 @@ impl Dialect for M6800 {
         true
     }
 
+    fn resolved_operand(
+        &self,
+        _mnemonic: &str,
+        form: &isa::Form,
+        _slot: &isa::Operand,
+        _pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        let max = match form.mode {
+            "direct" | "indexed" => 0xFF,
+            "extended" => 0xFFFF,
+            _ => return Ok(value),
+        };
+        if (0..=max).contains(&value) {
+            Ok(value)
+        } else {
+            Err("address or index out of range")
+        }
+    }
+
     fn parse(&self, source: &str) -> Result<Vec<Statement>, AsmError> {
         // Route assembly through the semantic AST (U6, fixed-slot): parse into a
         // `Program`, then lower to the engine's statement stream — byte-identical
@@ -448,6 +468,17 @@ mod tests {
 
     fn bytes(src: &str) -> Vec<u8> {
         asm(src).expect("assemble").bytes
+    }
+
+    #[test]
+    fn addresses_and_index_offsets_are_unsigned() {
+        assert_eq!(
+            bytes(" adcb 65535\n adcb 255,x\n adcb #-1\n"),
+            [0xF9, 0xFF, 0xFF, 0xE9, 0xFF, 0xC9, 0xFF,]
+        );
+        for source in [" adcb -1\n", " adcb -1,x\n", " adcb 256,x\n"] {
+            assert!(asm(source).is_err(), "{source}");
+        }
     }
 
     #[test]
