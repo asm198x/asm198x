@@ -4,7 +4,7 @@ What the recorded verdict corpus proves, per CPU. Every row is an
 observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
-- **Release:** `v0.0.84`
+- **Release:** `v0.0.85`
 - **Corpus hash:** `066cecf7119c677ec48e095ef0b01179f837d9004ce48d9d58480a621dbe597e`
 - **Pinned curriculum:** `d33e74f38e34c24f8143c372bddf5dd1bec072de` (2026-11-06)
 - **CPUs:** 33, holding 24489 verdict(s)
