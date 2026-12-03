@@ -186,9 +186,9 @@ dependencies = [
 
 [[package]]
 name = "lang198x-ca65"
-version = "0.0.37"
+version = "0.0.38"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "90b78f7ee02b5ebcc450cb2a68cfb66fc34c40321743581da3b126c754d5774d"
+checksum = "27168c2fb08d68db2503e4b54996c0e1b75ca45a4a369c877aa3f81fbc92bf1c"
 dependencies = [
  "asm198x-ir",
  "isa198x",
