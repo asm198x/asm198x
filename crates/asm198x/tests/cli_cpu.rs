@@ -189,8 +189,14 @@ fn pasmonext_defaults_to_z80n_and_warns_for_the_legacy_z80_alias() {
         serde_json::from_slice(&out.stdout).expect("JSON diagnostics on stdout");
     assert_eq!(diagnostics[0]["severity"], "Error");
     let warning = String::from_utf8_lossy(&out.stderr);
-    assert!(warning.contains("`pasmo` is deprecated"), "{warning}");
-    assert!(warning.contains("--dialect pasmonext"), "{warning}");
+    assert!(
+        warning.contains("`pasmo` means Julian Albo's Pasmo"),
+        "{warning}"
+    );
+    assert!(
+        warning.contains("--dialect pasmonext --cpu z80"),
+        "{warning}"
+    );
 
     let scratch = Scratch::new(" ld a,1\n");
     for (args, warns) in [
@@ -201,7 +207,7 @@ fn pasmonext_defaults_to_z80n_and_warns_for_the_legacy_z80_alias() {
         let out = scratch.run(&[args, &["input.asm", "-o", "out.bin"]].concat());
         assert!(out.status.success(), "{out:?}");
         assert_eq!(
-            String::from_utf8_lossy(&out.stderr).contains("`pasmo` is deprecated"),
+            String::from_utf8_lossy(&out.stderr).contains("`pasmo` means Julian Albo's Pasmo"),
             warns,
             "{out:?}"
         );
@@ -226,7 +232,7 @@ fn conversion_accepts_an_explicit_pasmonext_cpu_and_warns_for_the_alias() {
         "input.asm",
     ]);
     assert!(canonical.status.success(), "{canonical:?}");
-    assert!(!String::from_utf8_lossy(&canonical.stderr).contains("deprecated"));
+    assert!(!String::from_utf8_lossy(&canonical.stderr).contains("Julian Albo"));
 
     let legacy = scratch.run(&[
         "convert",
@@ -239,8 +245,11 @@ fn conversion_accepts_an_explicit_pasmonext_cpu_and_warns_for_the_alias() {
     assert!(legacy.status.success(), "{legacy:?}");
     assert_eq!(canonical.stdout, legacy.stdout);
     let warning = String::from_utf8_lossy(&legacy.stderr);
-    assert!(warning.contains("`pasmo` is deprecated"), "{warning}");
-    assert!(warning.contains("--from pasmonext"), "{warning}");
+    assert!(
+        warning.contains("`pasmo` means Julian Albo's Pasmo"),
+        "{warning}"
+    );
+    assert!(warning.contains("--from pasmonext --cpu z80"), "{warning}");
 
     let invalid = scratch.run(&[
         "convert",

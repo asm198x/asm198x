@@ -83,3 +83,7 @@ finding it changed, which is a bug report.
   version is one nobody can check.
 - **a new reference is installed** — its first verdict teaches the corpus the
   identity, and the check starts covering it. Nothing to configure.
+
+**2026-12-03:** the `pasmo` row's binary is PasmoNext, which Asm198x now calls
+`pasmonext` only; `pasmo` means Julian Albo's Pasmo, under 198x's
+[`pasmo-means-albos-pasmo.md`](https://github.com/stevehill1981/198x/blob/main/decisions/pasmo-means-albos-pasmo.md).

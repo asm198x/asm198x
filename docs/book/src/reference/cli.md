@@ -478,9 +478,11 @@ binary, so it cannot fall behind what `--dialect` does.
 that is `z80` for plain Z80 or `z80n` for Spectrum Next. PasmoNext defaults
 to `z80n` and SjASMPlus defaults to `z80`. For ca65, `--cpu` sets the CPU a
 program starts on.
-Use `--dialect pasmonext --cpu z80` for plain Z80. The deprecated `pasmo`
-alias still defaults to `z80` and prints a warning on stderr. An explicit
-`--cpu` overrides either default.
+Use `--dialect pasmonext --cpu z80` for plain Z80: PasmoNext itself always
+takes the Z80N's instructions, and Asm198x refuses them for a Z80 target as its
+own check. `pasmo` means Julian Albo's Pasmo, which Asm198x does not assemble
+yet; for now it still works as `pasmonext --cpu z80`, with a warning on stderr,
+and a later release refuses it. An explicit `--cpu` overrides either default.
 
 `--cpu` also names a chip **directly** when no `--dialect` is given, so
 `asm198x --cpu 6809 prog.asm` is lwasm syntax and `--cpu 6502` is ACME's. Any

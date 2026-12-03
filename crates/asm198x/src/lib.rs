@@ -1714,8 +1714,11 @@ pub fn assemble_lwasm_files(
     assemble_files(&dialects::Lwasm, source, input_path, loader)
 }
 
-/// Assemble pasmo-syntax Z80 source into a flat binary, targeting a **plain
-/// Z80** (Z80N opcodes are rejected, as vanilla pasmo rejects them).
+/// Assemble PasmoNext 0.1.3 source into a flat binary for a **plain Z80**:
+/// as PasmoNext does, except that the Z80N's instructions are refused, as
+/// Asm198x's own target check. PasmoNext itself always takes them. Despite
+/// its name, this is not Julian Albo's Pasmo, which Asm198x does not
+/// assemble yet.
 ///
 /// # Errors
 /// Returns an [`AsmError`] (with source line) on any parse, range, or
@@ -1731,9 +1734,8 @@ pub fn assemble_pasmo(source: &str) -> Result<AssemblyResult, AsmError> {
     .map(AssemblyResult::from)
 }
 
-/// Assemble pasmo-syntax Z80 source targeting the **ZX Spectrum Next (Z80N)** —
-/// the same syntax as [`assemble_pasmo`] with the Z80N opcodes also available
-/// (what `pasmonext` does).
+/// Assemble PasmoNext 0.1.3 source for the **ZX Spectrum Next (Z80N)**, as
+/// PasmoNext does: it always takes the Z80N's instructions.
 ///
 /// # Errors
 /// Returns an [`AsmError`] (with source line) on any parse, range, or

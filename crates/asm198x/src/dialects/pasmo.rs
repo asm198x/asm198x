@@ -1,12 +1,14 @@
-//! The pasmo-family Z80 dialect (vanilla pasmo and PasmoNext).
+//! PasmoNext 0.1.3's Z80 dialect, `pasmonext`.
 //!
 //! Assembly reads the source with Lang198x's PasmoNext 0.1.3 front end
 //! (`lang198x-z80-asm`) and lays it out with the walk in
 //! [`crate::dialects::pasmo_walk`]; this module supplies the target, the
 //! directive surface and the engine's policies. The `z80n` flag selects the
-//! **target** instruction set — plain Z80 (vanilla pasmo) or the Spectrum
-//! Next's Z80N (pasmonext) — which is a target property, not a syntax one (see
-//! `decisions/syntax-stance.md`).
+//! **target** instruction set: the Spectrum Next's Z80N, which PasmoNext
+//! always takes, or a plain Z80, where Asm198x refuses the Z80N's
+//! instructions as its own target check. That is a target property, not a
+//! syntax one (see `decisions/syntax-stance.md`). Julian Albo's Pasmo, which
+//! the `pasmo` name means, is not assembled yet.
 //!
 //! [`PasmoSyntax`] is pasmo's surface over the shared Z80 core in
 //! [`crate::dialects::z80`]. Only `convert` still reads source through it, for
@@ -20,8 +22,9 @@ use crate::directives::{Category, Directive, Pattern};
 use crate::engine::{AsmError, Statement, Warning};
 use crate::source::{SourceLoader, SourceMap};
 
-/// The pasmo-family Z80 dialect. `z80n` selects the target: `false` for a plain
-/// Z80 (vanilla pasmo), `true` for the Spectrum Next's Z80N (pasmonext).
+/// PasmoNext 0.1.3's dialect. `z80n` selects the target: `true` for the
+/// Spectrum Next's Z80N, as PasmoNext assembles, `false` for a plain Z80,
+/// which refuses the Z80N's instructions as Asm198x's target check.
 /// What pasmo accepts beyond the shared Z80 base.
 ///
 /// File inclusion, macros, repetition and conditional assembly beyond the

@@ -60,4 +60,6 @@ Where a machine has a conventional choice:
 That is convention, not a constraint: any dialect assembles any source it can
 parse, and the CPU follows the dialect unless `--cpu` says otherwise.
 
-`pasmo` is a deprecated alias for PasmoNext with a plain Z80 default.
+`pasmo` means Julian Albo's Pasmo, which Asm198x does not assemble yet. For
+now it still works as `pasmonext --cpu z80`, with a warning; a later release
+refuses it.
