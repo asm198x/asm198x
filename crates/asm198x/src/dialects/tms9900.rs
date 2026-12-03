@@ -27,6 +27,7 @@ use super::mos6502::{
     self, BytePrec, Caret, ExprOpts, fold_const, is_ident, split_data_items, split_first_word,
     split_top_level, string_literal,
 };
+use crate::ast::map_sym_expr;
 use crate::dialect::Dialect;
 use crate::directives::{Category, Directive, Pattern, lookup};
 use crate::engine::{AsmError, BinOp, Expr, Operation, Piece, Statement};
@@ -418,6 +419,17 @@ fn value(raw: &str, line: usize) -> Result<Expr, AsmError> {
     )
 }
 
+fn address(raw: &str, line: usize) -> Result<Expr, AsmError> {
+    // ASL reads workspace-register names as numbers in address expressions.
+    Ok(map_sym_expr(
+        value(raw, line)?,
+        &mut |name| match parse_reg(&name) {
+            Some(reg) => Expr::Num(i64::from(reg)),
+            None => Expr::Sym(name),
+        },
+    ))
+}
+
 // ---------------------------------------------------------------------------
 // Instruction encoding
 // ---------------------------------------------------------------------------
@@ -526,7 +538,8 @@ fn encode(
             pieces.extend(word_lit(insn.base | register(r, line)?));
         }
         Class::Jump => {
-            let target = value(one(&ops, insn, line)?, line)?;
+            let target = one(&ops, insn, line)?;
+            let target = address(target.strip_prefix('@').unwrap_or(target), line)?;
             // Byte distance from the following word, word-scaled to the field.
             pieces.push(Piece::Packed {
                 expr: sub(target, add(Expr::Pc, Expr::Num(2))),
@@ -782,7 +795,7 @@ fn general(tok: &str, line: usize) -> Result<General, AsmError> {
                 // @addr(R0) is illegal — R0 cannot index.
                 return Err(AsmError::new(line, "invalid register: R0 cannot index"));
             }
-            let addr = value(&rest[..open], line)?;
+            let addr = address(&rest[..open], line)?;
             return Ok(General {
                 t: 2,
                 reg,
@@ -792,7 +805,7 @@ fn general(tok: &str, line: usize) -> Result<General, AsmError> {
         return Ok(General {
             t: 2,
             reg: 0,
-            ext: Some(value(rest, line)?),
+            ext: Some(address(rest, line)?),
         });
     }
 
