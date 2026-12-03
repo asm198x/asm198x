@@ -43,7 +43,7 @@ assemble the same source with the reference tool and compare bytes. 8 tools
 across 33 instruction sets: ACME, ca65, lwasm, pasmo, RGBDS, sjasmplus, vasm and
 Macro Assembler AS, which covers the 14 less-travelled ones.
 
-**What they produced is recorded, not remembered.** 24,489 verdicts, each naming
+**What they produced is recorded, not remembered.** 24,505 verdicts, each naming
 the reference version that answered it, committed to this repository. CI replays
 every one of them on machines with none of those tools installed, so a change
 that alters our output fails against what the real assembler did — not against a
@@ -59,9 +59,9 @@ open issues, and a listed case that starts agreeing fails the build.
 Code198x curriculum, across the C64, the Amiga, the NES and the Spectrum, in 617
 comparisons. Every one matches the reference tool.
 
-**Where we differ is published.** 1 tracked difference across 1 recorded case,
-and [the list](divergences.md) says what each one is. A tracked difference that
-silently stops being a difference fails the build.
+**Where we differ is published.** 2 tracked differences across 10 recorded
+cases, and [the list](divergences.md) says what each one is. A tracked
+difference that silently stops being a difference fails the build.
 <!-- /generated -->
 
 That last one is the argument. Parity is a claim you would have to believe; a
