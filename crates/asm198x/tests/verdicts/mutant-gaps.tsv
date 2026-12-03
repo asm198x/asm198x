@@ -2,11 +2,6 @@
 # Replay requires each listed case to still disagree with the reference;
 # a case that starts agreeing fails until its line is deleted here.
 # Recorded by the `mutant_refusals_record_from_*` tests in tests/conformance.rs.
-2650	asl	#1150	mutant: andr,r3 -1
-2650	asl	#1150	mutant: bsfr,eq -1
-2650	asl	#1150	mutant: bsnr,r1 -1
-2650	asl	#1150	mutant: iorr,r0 -1
-2650	asl	#1150	mutant: iorr,r3 -1
 45GS02	ca65	#1160	mutant: aslq 65536,x
 45GS02	ca65	#1160	mutant: deq 65536,x
 6502	ca65	#1160	mutant: Z = -32769
@@ -32,17 +27,6 @@
 6800	asl	#1151	mutant: sbca -1,x
 6800	asl	#1151	mutant: stx -129
 6800	asl	#1151	mutant: subb -129
-F8	asl	#1150	mutant: bf 1,-1
-F8	asl	#1150	mutant: bf 10,-1
-F8	asl	#1150	mutant: bf 9,-1
-F8	asl	#1150	mutant: bt 0,-1
-F8	asl	#1150	mutant: bt 1,-1
-F8	asl	#1150	mutant: bt 2,-1
-F8	asl	#1150	mutant: bt 4,-1
-F8	asl	#1150	mutant: bt 7,-1
-F8	asl	#1150	mutant: jmp -1
-F8	asl	#1150	mutant: pi -1
-F8	asl	#1150	mutant: pi -129
 SC/MP	asl	#1151	mutant: add 255(1)
 SC/MP	asl	#1151	mutant: add @255(1)
 SC/MP	asl	#1151	mutant: and @255(3)
@@ -63,7 +47,6 @@ SC/MP	asl	#1151	mutant: st 255(3)
 SC/MP	asl	#1151	mutant: st @255(2)
 SC/MP	asl	#1151	mutant: xor @255(2)
 SWEET16	ca65	#1160	mutant: set r9,@$1234
-TMS7000	asl	#1150	mutant: djnz a,-1
 TMS9900	asl	#1151	mutant: lwpi -1
 Z80	pasmonext	#1162	mutant: JP C,#$1234
 Z80	pasmonext	#1162	mutant: LD IXL,#$12

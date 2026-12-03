@@ -29,11 +29,13 @@ use super::mos6502::{
 };
 use crate::dialect::Dialect;
 use crate::directives::{Category, Directive, Pattern, lookup};
-use crate::engine::{AsmError, BinOp, Expr, Operation, Piece, Statement};
+use crate::engine::{AsmError, Expr, Operation, Piece, Statement};
 use crate::source::{SourceLoader, SourceMap};
 
 /// The Signetics 2650 dialect.
 pub(crate) struct S2650;
+
+const BRANCH_DISPLACEMENT: &str = "branch displacement";
 
 impl Dialect for S2650 {
     /// Fixed-slot instructions lower by form and capture cycles; the ones on
@@ -44,6 +46,29 @@ impl Dialect for S2650 {
     }
     fn instruction_set(&self) -> &'static isa::InstructionSet {
         &isa::s2650::SET
+    }
+
+    fn resolved_piece_operand(
+        &self,
+        piece: &Piece,
+        pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        if let Piece::Packed {
+            what: BRANCH_DISPLACEMENT,
+            ..
+        } = piece
+        {
+            let target = asl::branch_address(value, 0x7FFF)?;
+            let next = pc + 2;
+            if target >> 13 != next >> 13 {
+                return Err("branch target not on same page");
+            }
+            // The low 13 bits wrap within this page. Centre the difference
+            // on zero before the engine checks the signed 7-bit range.
+            return Ok(((target - next + 0x1000) & 0x1FFF) - 0x1000);
+        }
+        Ok(value)
     }
 
     /// asl leaves reserved space and `org` gaps as holes; `p2bin`, the converter
@@ -455,28 +480,17 @@ fn resolve(
 /// instruction (`target - (pc + 2)`, range `-64..=63`), bit 7 the indirect flag.
 fn relative(opcode: u8, args: &str, line: usize) -> Result<Operation, AsmError> {
     let (indirect, target) = strip_indirect(args);
-    let target = value(target, line)?;
-    // The raw displacement; the engine range-checks it before masking to 7 bits.
-    let disp = Expr::Bin(
-        BinOp::Sub,
-        Box::new(target),
-        Box::new(Expr::Bin(
-            BinOp::Add,
-            Box::new(Expr::Pc),
-            Box::new(Expr::Num(2)),
-        )),
-    );
     Ok(Operation::Encoded(vec![
         Piece::Lit(opcode),
         Piece::Packed {
-            expr: disp,
+            expr: value(target, line)?,
             bytes: 1,
             scale: 1,
             min: -64,
             max: 63,
             mask: 0x7F,
             or_bits: indirect_bit(indirect),
-            what: "branch displacement",
+            what: BRANCH_DISPLACEMENT,
         },
     ]))
 }
@@ -680,6 +694,16 @@ mod tests {
         assert_eq!(bytes(" org $10\nl: bctr,un l\n"), vec![0x1B, 0x7E]);
         // Indirect relative sets bit 7.
         assert_eq!(bytes(" lodr,r0 *$08\n"), vec![0x08, 0x86]);
+    }
+
+    #[test]
+    fn relative_branch_wraps_within_the_following_address_page() {
+        assert_eq!(bytes(" iorr,r0 $1fff\n"), [0x68, 0x7D]);
+        assert_eq!(bytes(" org $1ffe\n iorr,r0 $2000\n"), [0x68, 0x00]);
+        assert_eq!(bytes(" org $1fff\n iorr,r0 *$2000\n"), [0x68, 0xFF]);
+        assert!(asm(" iorr,r0 -1\n").is_err());
+        let error = asm(" org $1ffe\n iorr,r0 $1fff\n").expect_err("target is in the old page");
+        assert!(error.message.contains("not on same page"));
     }
 
     #[test]

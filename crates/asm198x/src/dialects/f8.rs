@@ -51,6 +51,37 @@ impl Dialect for F8 {
         &isa::f8::SET
     }
 
+    fn resolved_operand(
+        &self,
+        mnemonic: &str,
+        _form: &isa::Form,
+        _slot: &isa::Operand,
+        _pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        if matches!(mnemonic, "JMP" | "PI") {
+            asl::branch_address(value, 0xFFFF)
+        } else {
+            Ok(value)
+        }
+    }
+
+    fn resolved_piece_operand(
+        &self,
+        piece: &Piece,
+        _pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        if let Piece::Val { rel: true, .. } = piece {
+            // target_plus_one accounts for the F8's operand-byte base.
+            let target = value
+                .checked_sub(1)
+                .ok_or("branch target out of range (negative address)")?;
+            asl::branch_address(target, 0xFFFF)?;
+        }
+        Ok(value)
+    }
+
     fn parse(&self, source: &str) -> Result<Vec<Statement>, AsmError> {
         // Route assembly through the semantic AST (0b straggler migration): parse
         // into a `Program`, then lower to the engine's statement stream —
@@ -598,6 +629,16 @@ mod tests {
         assert_eq!(bytes(" br7 8\n"), vec![0x8F, 0x07]);
         // Branch to self at org 10h: offset = 10h - 11h = -1 = 0FFh.
         assert_eq!(bytes(" org 10h\nl: br l\n"), vec![0x90, 0xFF]);
+    }
+
+    #[test]
+    fn branch_checks_the_address_before_measuring_the_offset() {
+        assert_eq!(bytes(" bf 1,0\n"), [0x91, 0xFF]);
+        assert_eq!(bytes(" org 0fffeh\n bf 1,65535\n"), [0x91, 0x00]);
+        assert!(asm(" bf 1,-1\n").is_err());
+        assert!(asm(" pi -1\n").is_err());
+        assert_eq!(bytes(" dci -1\n"), [0x2A, 0xFF, 0xFF]);
+        assert!(asm(" org 0fffeh\n bf 1,65536\n").is_err());
     }
 
     #[test]
