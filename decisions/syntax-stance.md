@@ -26,7 +26,7 @@ separates **dialect = syntax** from **target = instruction set**: the engine
 takes a primary `isa` set plus an optional extension set (the Z80N set), and a
 dialect carries a target flag rather than the extension being baked into a
 distinct dialect struct. A dialect may *default* a target for tool fidelity
-(pasmo → plain Z80, so it rejects Z80N as the real tool does; pasmonext → Z80N),
+(pasmonext → Z80N, as PasmoNext always takes it; SjASMPlus → plain Z80),
 but the target is selectable independently (`--cpu z80|z80n`).
 
 **A diagnostic we add is not a divergence.** What this record protects is that
@@ -357,3 +357,17 @@ matched against the real `vasmm68k_mot` at each:
 
 The flat path stays wired as `assemble_vasm` / `--dialect vasm` (`-Fbin`); the
 executable is `assemble_vasm_exe` / `--dialect vasm --exe`.
+
+### 2026-12-03 — `pasmo` means Julian Albo's Pasmo
+
+The 2026-06-02 entries made `pasmo` an alias for PasmoNext with a plain-Z80
+default, "rejecting Z80N for tool fidelity". PasmoNext 0.1.3 has no such mode:
+it assembles `swapnib` and `push 1234` with no option. Only Julian Albo's Pasmo
+rejects them. Steve decided `pasmo` means Albo's Pasmo and `pasmonext` alone
+means PasmoNext, under 198x's [`pasmo-means-albos-pasmo.md`](https://github.com/stevehill1981/198x/blob/main/decisions/pasmo-means-albos-pasmo.md).
+
+`--dialect pasmonext --cpu z80` still refuses the Z80N's instructions, as
+Asm198x's own target check: a Z80 cannot run them, though PasmoNext would
+assemble them. The family's callers of `pasmo` move to `pasmonext --cpu z80`,
+which assembles the same; then `pasmo` refuses until Albo's Pasmo is installed
+and measured. `docs/plans/2026-12-03-pasmo-is-albos-pasmo.md` holds the steps.

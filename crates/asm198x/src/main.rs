@@ -2203,7 +2203,7 @@ fn parse_u16(value: &str) -> Result<u16, String> {
 
 fn warn_legacy_pasmo(selector: &str) {
     eprintln!(
-        "asm198x: warning: `pasmo` is deprecated. Use `{selector} pasmonext` with an explicit `--cpu` (`z80` for plain Z80)."
+        "asm198x: warning: `pasmo` means Julian Albo's Pasmo, which Asm198x does not assemble yet, and a later release refuses it. For PasmoNext source, use `{selector} pasmonext --cpu z80`, which assembles the same."
     );
 }
 
@@ -2396,7 +2396,8 @@ fn usage() -> String {
      \x20                 for pasmonext) — Z80N opcodes follow the target, not\n\
      \x20                 the dialect. --cpu also names a chip directly when\n\
      \x20                 --dialect is absent (`--cpu 6809` is lwasm syntax).\n\
-     \x20                 `pasmo` is a deprecated alias with a plain Z80 default.\n\
+     \x20                 `pasmo` means Julian Albo's Pasmo, not assembled yet;\n\
+     \x20                 it works as `pasmonext --cpu z80` until refused.\n\
      \x20                 Unknown CPUs and incompatible pairs are errors.\n\n"
         .to_string()
         + &dialect_help()
