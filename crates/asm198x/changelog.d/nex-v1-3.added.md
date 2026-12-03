@@ -3,4 +3,4 @@
   as not implemented. With `OPEN`, `CORE`, `AUTO` and `CLOSE`, a V1.3 file
   differs from V1.2 only in its version and the offset of its first bank;
   the checksum comes with `SAVENEX CFG3`, which is not written yet
-  ([#PR](https://github.com/asm198x/asm198x/pull/PR)).
+  ([#1205](https://github.com/asm198x/asm198x/pull/1205)).
