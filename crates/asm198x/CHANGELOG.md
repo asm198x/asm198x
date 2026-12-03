@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.86](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.85...asm198x-v0.0.86) - 2026-12-03
+
+### Added
+
+- *(sjasmplus)* write NEX V1.3 files
+- *(sjasmplus)* write SjASMPlus's saved files through Lang198x
+- *(sjasmplus)* assemble SjASMPlus devices and OPT through Lang198x
+- *(sjasmplus)* read included files on the Lang198x path
+- *(sjasmplus)* assemble SjASMPlus structures through Lang198x
+- *(sjasmplus)* make a division by zero 0 until the last pass
+- *(sjasmplus)* assemble SjASMPlus names, modules and DISPLAY through Lang198x
+
+### Fixed
+
+- *(ca65)* match native operand verdicts with the published frontend
+- *(asl)* reject out-of-range address and displacement operands
+- *(asl)* validate relative branch targets before encoding
+- *(asl)* reject unreachable 1802 and 8048 branch targets
+- *(vasm)* accept octal literals and trailing immediate suffixes
+- *(vasm)* reject out-of-range 68000 operands
+- *(lwasm)* match branch prefixes and word truncation
+- *(acme)* reject negative addresses with ambiguous widths
+- *(z8000)* reject operands ASL rejects
+- *(rgbasm)* match relative operand truncation
+- *(rgbasm)* reject LDH addresses outside the high page
+- *(scmp)* assemble bare PC-relative targets
+- *(tms7000)* accept ASL register and address spellings
+- *(tms9900)* accept ASL symbolic operands
+
 ## [0.0.85](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.84...asm198x-v0.0.85) - 2026-12-03
 
 ### Fixed
