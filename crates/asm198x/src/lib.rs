@@ -1992,6 +1992,34 @@ pub fn assemble_sjasmplus_lang198x(source: &str, z80n: bool) -> Result<AssemblyR
     .map(AssemblyResult::from)
 }
 
+/// As [`assemble_sjasmplus_lang198x`], for a program that reads other files:
+/// `INCLUDE` and `INCBIN` resolve through `loader`, from `input_path`, the
+/// root's name.
+///
+/// Not a stable interface: it goes once the gate holds and the new path is
+/// the default.
+///
+/// # Errors
+/// Returns a [`MultiFileError`] on anything SjASMPlus 1.24.0 rejects, or
+/// that the new front end does not assemble yet.
+#[doc(hidden)]
+pub fn assemble_sjasmplus_lang198x_files(
+    source: &str,
+    input_path: &str,
+    z80n: bool,
+    loader: &dyn source::SourceLoader,
+) -> Result<AssemblyResult, MultiFileError> {
+    assemble_files(
+        &dialects::Sjasmplus {
+            z80n,
+            lang198x: true,
+        },
+        source,
+        input_path,
+        loader,
+    )
+}
+
 /// Format PasmoNext 0.1.3 source (`asm198x fmt`), with Lang198x's
 /// formatter, `lang198x_z80_asm::format`. It never adds, removes or reorders
 /// lines: a label moves to column 1, a statement to column 9 and a trailing

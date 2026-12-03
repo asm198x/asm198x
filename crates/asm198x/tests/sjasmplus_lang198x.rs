@@ -27,6 +27,8 @@ mod support;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
+use asm198x::source::MemoryLoader;
+
 use support::verdicts::{code_samples_root, corpus_path, parse_curriculum_key, sha256_hex};
 use verdict_corpus::{Corpus, Outcome};
 
@@ -43,6 +45,30 @@ fn assemble(source: &str, z80n: bool) -> Result<Vec<u8>, String> {
     asm198x::assemble_sjasmplus_lang198x(source, z80n)
         .map(|result| result.bytes)
         .map_err(|error| error.message)
+}
+
+/// As [`assemble`], with the files a fixture recorded beside its source for
+/// `INCLUDE` and `INCBIN` to read.
+fn assemble_with(source: &str, z80n: bool, files: &MemoryLoader) -> Result<Vec<u8>, String> {
+    asm198x::assemble_sjasmplus_lang198x_files(source, "input.asm", z80n, files)
+        .map(|result| result.bytes)
+        .map_err(|error| error.error.message)
+}
+
+/// The text and binary files recorded beside a case's source: the
+/// fixture's `text_files` and `binary_files`, and the case's own `files`.
+fn files(facts: &serde_json::Value, case: &serde_json::Value) -> MemoryLoader {
+    let mut loader = MemoryLoader::new();
+    let texts = [&facts["text_files"], &case["files"]];
+    for (name, text) in texts.into_iter().filter_map(|t| t.as_object()).flatten() {
+        loader = loader.text(name.clone(), text.as_str().expect("a text file").to_owned());
+    }
+    for (name, hex) in facts["binary_files"].as_object().into_iter().flatten() {
+        let bytes = verdict_corpus::decode_hex(hex.as_str().expect("a binary file"))
+            .expect("a binary file is hex");
+        loader = loader.binary(name.clone(), bytes);
+    }
+    loader
 }
 
 /// The recorded fixtures replayed, each read for its `cases` and, in the
@@ -116,6 +142,8 @@ struct Recorded {
     source: String,
     z80n: bool,
     hex: Option<String>,
+    /// The files it may read.
+    files: MemoryLoader,
 }
 
 /// The cases of one fixture, with 1.24.0's answers in place of 1.21.0's
@@ -154,6 +182,7 @@ fn recorded(fixture: &str, text: &str) -> Vec<Recorded> {
                 source: source.to_owned(),
                 z80n,
                 hex,
+                files: files(&facts, case),
             });
         }
     }
@@ -302,7 +331,7 @@ fn every_sjasmplus_verdict_matches_through_lang198x() {
                 format!("Fixture {fixture}"),
                 case.name.replace(['\t', '\n'], " "),
             );
-            let made = assemble(&case.source, case.z80n);
+            let made = assemble_with(&case.source, case.z80n, &case.files);
             let difference = match (&case.hex, made) {
                 (None, Ok(_)) => Some("accepted what SjASMPlus refuses".to_owned()),
                 (None, Err(_)) => None,
@@ -533,4 +562,40 @@ fn a_failed_assert_says_what_sjasmplus_says() {
         .expect_err("SjASMPlus refuses it");
     assert_eq!(error.message, "[ASSERT] Assertion failed:  0, \"x\"");
     assert!(asm198x::assemble_sjasmplus_lang198x(" assert 2\n", false).is_ok());
+}
+
+#[test]
+fn an_included_file_is_read_through_the_loader_and_named_in_errors() {
+    let loader = MemoryLoader::new()
+        .text("data.inc", " db 2\n")
+        .text("broken.inc", " db 3\n db nope\n");
+    let made = asm198x::assemble_sjasmplus_lang198x_files(
+        " db 1\n include \"data.inc\"\n",
+        "input.asm",
+        false,
+        &loader,
+    )
+    .expect("assembles");
+    assert_eq!(made.bytes, [1, 2]);
+    // The error is on line 2 of `broken.inc`, not of the root.
+    let refused = asm198x::assemble_sjasmplus_lang198x_files(
+        " nop\n include \"broken.inc\"\n",
+        "input.asm",
+        false,
+        &loader,
+    )
+    .expect_err("refused");
+    let span = refused.error.span.clone().expect("a place");
+    assert_eq!(refused.source_map.path(span.file), Some("broken.inc"));
+    assert_eq!(span.line, 2);
+    // A file the loader does not have is refused.
+    assert!(
+        asm198x::assemble_sjasmplus_lang198x_files(
+            " include \"missing.inc\"\n",
+            "input.asm",
+            false,
+            &loader,
+        )
+        .is_err()
+    );
 }

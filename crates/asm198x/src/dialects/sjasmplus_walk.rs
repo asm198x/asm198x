@@ -16,6 +16,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
@@ -25,6 +26,7 @@ use lang198x_z80_asm::lower::{self, Cpu, Known};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
 use crate::engine::{AsmError, BinOp, Expr, Operation, Statement, Warning, next_pc};
+use crate::source::{SourceLoader, SourceMap};
 use crate::span::{ExpansionFrame, FileId, Span};
 
 /// The name the root file has in the front end's own table.
@@ -42,8 +44,35 @@ pub(crate) fn statements(
     source: &str,
     z80n: bool,
 ) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
-    Walk::new(z80n).run(source)
+    Walk::new(z80n).run(source, &mut |_| None, &mut |_| None)
 }
+
+/// Statements for the program whose root `map` holds, reading the files it
+/// includes or `INCBIN`s through `loader`. The runner opens an include as
+/// it runs, in each pass, so a file is registered in `map` the first time
+/// and found there after.
+pub(crate) fn statements_multi(
+    map: &mut SourceMap,
+    loader: &dyn SourceLoader,
+    z80n: bool,
+) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
+    let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
+    let walk = Walk::new(z80n);
+    let files = Rc::clone(&walk.files);
+    let mut load = |path: &str| {
+        let id = map.load(loader, path, FileId(0), 0).ok()?;
+        files.borrow_mut().insert(path.to_owned(), id);
+        map.contents(id).map(str::to_owned)
+    };
+    let mut binaries = |name: &str| loader.load_binary(name, None).ok();
+    walk.run(&root, &mut load, &mut binaries)
+}
+
+/// A file the runner reads, by the path it opened it at.
+type Load<'a> = &'a mut dyn FnMut(&str) -> Option<String>;
+
+/// A binary file `INCBIN` reads, by name.
+type Binaries<'a> = &'a mut dyn FnMut(&str) -> Option<Vec<u8>>;
 
 /// How a symbol was defined.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -73,6 +102,9 @@ struct Walk {
     symbols: HashMap<String, Symbol>,
     /// The address, which SjASMPlus keeps in 16 bits.
     pc: i64,
+    /// The file each path the runner opened is in the source map, which
+    /// the root, `ROOT`, is not: it is file 0.
+    files: Rc<RefCell<HashMap<String, FileId>>>,
 }
 
 impl Walk {
@@ -90,16 +122,22 @@ impl Walk {
             pass: 1,
             symbols: HashMap::new(),
             pc: 0,
+            files: Rc::default(),
         }
     }
 
     /// The three passes; the last one's statements are the program.
-    fn run(mut self, source: &str) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
+    fn run(
+        mut self,
+        source: &str,
+        load: Load<'_>,
+        binaries: Binaries<'_>,
+    ) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
         let mut out = (Vec::new(), Vec::new());
         for pass in 1..=PASSES {
             self.pass = pass;
             let last = pass == PASSES;
-            self.pass_over(source, last.then_some(&mut out))?;
+            self.pass_over(source, &mut *load, &mut *binaries, last.then_some(&mut out))?;
         }
         Ok(out)
     }
@@ -112,6 +150,8 @@ impl Walk {
     fn pass_over(
         &mut self,
         source: &str,
+        load: Load<'_>,
+        binaries: Binaries<'_>,
         mut out: Option<&mut (Vec<Statement>, Vec<Warning>)>,
     ) -> Result<(), AsmError> {
         self.pc = 0;
@@ -119,7 +159,7 @@ impl Walk {
             ROOT,
             source,
             Vec::new(),
-            |_: &str| None,
+            load,
             self.profile,
             Defines::predefined(u32::from(self.pass), 0, 0),
         )
@@ -130,8 +170,8 @@ impl Walk {
             let Some(line) = line else {
                 return Ok(());
             };
-            let at = place(&runner, &line);
-            let lowered = lower::line(&line, &self.profile, self.cpu, self, &mut |_| None)
+            let at = place(&runner, &self.files.borrow(), &line);
+            let lowered = lower::line(&line, &self.profile, self.cpu, self, &mut *binaries)
                 .map_err(|diagnostic| {
                     let span = syntax::Span::new(line.text(), diagnostic.range());
                     let message = match diagnostic.kind() {
@@ -140,9 +180,10 @@ impl Walk {
                         }
                         _ => diagnostic.message().to_owned(),
                     };
-                    let mut error = AsmError::at(locate(&runner, span), message);
+                    let mut error =
+                        AsmError::at(locate(&runner, &self.files.borrow(), span), message);
                     if let Some(span) = error.span.as_mut() {
-                        span.expansion_frames = frames(&runner, &line);
+                        span.expansion_frames = frames(&runner, &self.files.borrow(), &line);
                     }
                     error
                 })?;
@@ -198,7 +239,10 @@ impl Walk {
             DiagnosticKind::Unsupported => format!("{} {NOT_YET}", diagnostic.message()),
             _ => diagnostic.message().to_owned(),
         };
-        Err(AsmError::at(locate(runner, span), message))
+        Err(AsmError::at(
+            locate(runner, &self.files.borrow(), span),
+            message,
+        ))
     }
 
     /// Applies a statement to the symbols and the address. Returns the
@@ -390,40 +434,53 @@ impl Host for Walk {
     }
 }
 
+/// The files the runner opened, by path, as the source map numbers them.
+type Files = HashMap<String, FileId>;
+
 /// Where `line` was written, with the calls that ran it.
-fn place<L>(runner: &Runner<L>, line: &ActiveLine) -> Span
+fn place<L>(runner: &Runner<L>, files: &Files, line: &ActiveLine) -> Span
 where
     L: FnMut(&str) -> Option<String>,
 {
-    let mut span = locate(runner, line.span());
-    span.expansion_frames = frames(runner, line);
+    let mut span = locate(runner, files, line.span());
+    span.expansion_frames = frames(runner, files, line);
     span
 }
 
 /// The macro calls and repeats running `line`, innermost first.
-fn frames<L>(runner: &Runner<L>, line: &ActiveLine) -> Vec<ExpansionFrame>
+fn frames<L>(runner: &Runner<L>, files: &Files, line: &ActiveLine) -> Vec<ExpansionFrame>
 where
     L: FnMut(&str) -> Option<String>,
 {
+    let at = |location| in_file(runner, files, location);
     runner
         .calls(line)
         .into_iter()
-        .map(|call| ExpansionFrame::new(call.name, call.defined.map(in_file), in_file(call.at)))
+        .map(|call| ExpansionFrame::new(call.name, call.defined.map(at), at(call.at)))
         .collect()
 }
 
-fn locate<L>(runner: &Runner<L>, span: syntax::Span) -> Span
+fn locate<L>(runner: &Runner<L>, files: &Files, span: syntax::Span) -> Span
 where
     L: FnMut(&str) -> Option<String>,
 {
-    runner
-        .locate(span)
-        .map_or_else(|| Span::in_file(FileId(0), 0, 0), in_file)
+    runner.locate(span).map_or_else(
+        || Span::in_file(FileId(0), 0, 0),
+        |at| in_file(runner, files, at),
+    )
 }
 
-/// A place in the one file a single source has.
-fn in_file(at: Location) -> Span {
-    Span::in_file(FileId(0), at.line, at.column)
+/// A place in the file the runner read it from: the root, or an include.
+fn in_file<L>(runner: &Runner<L>, files: &Files, at: Location) -> Span
+where
+    L: FnMut(&str) -> Option<String>,
+{
+    let file = runner
+        .path(at.file)
+        .and_then(|path| files.get(path))
+        .copied()
+        .unwrap_or(FileId(0));
+    Span::in_file(file, at.line, at.column)
 }
 
 fn statement(at: &Span, label: Option<String>, op: Option<Operation>) -> Statement {
