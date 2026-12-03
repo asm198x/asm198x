@@ -14,7 +14,7 @@
 //! `tests/sjasmplus_lang198x.rs` names each verdict that differs, and each
 //! later step shrinks that list. The shared Z80 core stays the default.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 
 use lang198x_z80_asm::Profile;
@@ -24,7 +24,7 @@ use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{self, Cpu, Known};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
-use crate::engine::{AsmError, Expr, Operation, Statement, Warning, next_pc};
+use crate::engine::{AsmError, BinOp, Expr, Operation, Statement, Warning, next_pc};
 use crate::span::{ExpansionFrame, FileId, Span};
 
 /// The name the root file has in the front end's own table.
@@ -241,6 +241,20 @@ impl Walk {
     /// A value: a name not defined yet reads as 0 before the last pass, and
     /// is an error in it.
     fn read(&self, expr: &Expr) -> Result<i64, String> {
+        let divided = Cell::new(false);
+        let expr = self.zero_divisions(expr, &divided);
+        let value = self.read_as_is(&expr)?;
+        // `ParseExpMul` makes a division by zero 0, and its error counts
+        // only on the last pass, as `Error`'s does by default.
+        if divided.get() && self.last() {
+            return Err("Division by zero".to_owned());
+        }
+        Ok(value)
+    }
+
+    /// Evaluates `expr` as it stands: a name not defined yet is 0 before the
+    /// last pass.
+    fn read_as_is(&self, expr: &Expr) -> Result<i64, String> {
         let missing = RefCell::new(None);
         let resolve = |name: &str| match self.symbols.get(name) {
             Some(symbol) => Some(symbol.value),
@@ -255,6 +269,32 @@ impl Walk {
                 Some(name) => format!("Label not found: {name}"),
                 None => error.message,
             })
+    }
+
+    /// `expr` with each `/` or `%` whose right side is 0 made 0, as
+    /// SjASMPlus's `ParseExpMul` makes it, setting `divided` if it found
+    /// one. This matters before the last pass, where a name defined
+    /// further down is still 0.
+    fn zero_divisions(&self, expr: &Expr, divided: &Cell<bool>) -> Expr {
+        let inner = |inner: &Expr| Box::new(self.zero_divisions(inner, divided));
+        match expr {
+            Expr::Bin(op @ (BinOp::Div | BinOp::Mod), lhs, rhs) => {
+                let rhs = inner(rhs);
+                if self.read_as_is(&rhs) == Ok(0) {
+                    divided.set(true);
+                    return Expr::Num(0);
+                }
+                Expr::Bin(*op, inner(lhs), rhs)
+            }
+            Expr::Bin(op, lhs, rhs) => Expr::Bin(*op, inner(lhs), inner(rhs)),
+            Expr::Lo(value) => Expr::Lo(inner(value)),
+            Expr::Hi(value) => Expr::Hi(inner(value)),
+            Expr::Bank(value) => Expr::Bank(inner(value)),
+            Expr::Neg(value) => Expr::Neg(inner(value)),
+            Expr::BitNot(value) => Expr::BitNot(inner(value)),
+            Expr::LogNot(value) => Expr::LogNot(inner(value)),
+            other => other.clone(),
+        }
     }
 
     /// Defines `name`. A label or `EQU` is defined once a pass, and a
@@ -424,6 +464,27 @@ mod tests {
             walk.read(&Expr::Sym("later".into())),
             Err("Label not found: later".to_owned())
         );
+    }
+
+    #[test]
+    fn a_division_by_zero_is_zero_and_refused_only_on_the_last_pass() {
+        // `TOTAL EQU 12/N` above `N EQU 3` assembled `db TOTAL` as 4, and
+        // `DISPLAY 1/0` was refused with "Division by zero".
+        let by =
+            |divisor: Expr, op: BinOp| Expr::Bin(op, Box::new(Expr::Num(12)), Box::new(divisor));
+        let mut walk = Walk::new(false);
+        for op in [BinOp::Div, BinOp::Mod] {
+            assert_eq!(walk.read(&by(Expr::Sym("N".into()), op)), Ok(0));
+            assert_eq!(walk.read(&Expr::Neg(Box::new(by(Expr::Num(0), op)))), Ok(0));
+        }
+        assert_eq!(walk.read(&by(Expr::Num(5), BinOp::Div)), Ok(2));
+        assert_eq!(walk.read(&by(Expr::Num(5), BinOp::Mod)), Ok(2));
+        walk.pass = PASSES;
+        assert_eq!(
+            walk.read(&by(Expr::Num(0), BinOp::Div)),
+            Err("Division by zero".to_owned())
+        );
+        assert_eq!(walk.read(&by(Expr::Num(3), BinOp::Div)), Ok(4));
     }
 
     #[test]
