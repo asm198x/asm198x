@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.84](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.83...asm198x-v0.0.84) - 2026-12-03
+
+### Added
+
+- *(ca65)* give ca65's bytes where it contradicts the CPU, bugs included
+- *(pasmonext)* copy PasmoNext's passes, bugs included
+
+### Dependencies
+
+- *(deps)* take lang198x-z80-asm 0.3.17, clearing the SjASMPlus gate's mutant cases
+- *(deps)* take lang198x-ca65 0.0.37, which copies ca65's bugs
+- *(deps)* take lang198x-z80-asm 0.3.16, which copies PasmoNext's bugs
+
+### Fixed
+
+- *(cli)* say `pasmo` means Julian Albo's Pasmo, and name its replacement
+- *(z8000)* accept ASL exchange and load-multiple operands
+- *(sjasmplus)* cut values past SjASMPlus's ranges as it does, on the new path
+
 ## [0.0.83](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.82...asm198x-v0.0.83) - 2026-12-02
 
 ### Added
