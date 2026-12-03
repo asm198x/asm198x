@@ -9,14 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.85](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.84...asm198x-v0.0.85) - 2026-12-03
 
-### Dependencies
-
-- *(deps)* take lang198x-z80-asm 0.3.18, clearing the SjASMPlus gate's data cases
-
 ### Fixed
 
-- publish the browser assemblers with every release
-- *(pdp11)* accept indexed deferred operands with no displacement
+- **PDP-11:** `@(Rn)` now assembles as `@0(Rn)`, with the same zero
+  displacement word as ASL ([#1155](https://github.com/asm198x/asm198x/issues/1155)).
+- **The browser assemblers now ship with every release.** `@asm198x/z80`,
+  `@asm198x/mos6502` and `@asm198x/web` stayed at 0.4.0 on npm from October
+  while twelve releases went by, because their version had to be raised by
+  hand. Each release now publishes all three at a version that follows it:
+  this one publishes 0.4.85
+  ([#1181](https://github.com/asm198x/asm198x/pull/1181)).
 
 ## [0.0.84](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.83...asm198x-v0.0.84) - 2026-12-03
 
