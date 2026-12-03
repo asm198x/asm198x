@@ -260,6 +260,18 @@ pub(crate) trait Dialect {
         true
     }
 
+    /// The lowest value `bytes` bytes hold before the oversize policy has
+    /// its say, for a value that is not signed: the signed minimum, or 0
+    /// where the dialect takes no negative values. SjASMPlus's checks reach
+    /// further down, to minus the width's size: `check8` takes -256.
+    fn quiet_floor(&self, bytes: u32) -> i64 {
+        if self.accepts_negative_values() {
+            -(1i64 << (bytes * 8 - 1))
+        } else {
+            0
+        }
+    }
+
     /// How to handle a value outside the accepted range in a **data
     /// directive** (`!byte`, `defw`, `fcb`), at byte or word width. Defaults
     /// to [`Oversize::Error`]; the tools that truncate override it (pasmo

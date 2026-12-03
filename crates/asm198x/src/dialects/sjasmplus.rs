@@ -458,6 +458,18 @@ impl Dialect for Sjasmplus {
             loader,
         )
     }
+    /// SjASMPlus's `check8`, `check16` and `check24` take a value from minus
+    /// the width's size, so -256 fits a byte without a word. The old layer
+    /// keeps the engine's signed minimum.
+    fn quiet_floor(&self, bytes: u32) -> i64 {
+        let shift = if self.lang198x {
+            bytes * 8
+        } else {
+            bytes * 8 - 1
+        };
+        -(1i64 << shift)
+    }
+
     /// sjasmplus truncates an over-range byte to its low 8 bits and warns.
     fn oversized_byte_policy(&self) -> Oversize {
         Oversize::TruncateWarn(|value, width| {
