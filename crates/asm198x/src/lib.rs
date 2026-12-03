@@ -456,8 +456,8 @@ pub fn assemble_vasm_no_opt(source: &str) -> Result<AssemblyResult, AsmError> {
 }
 
 /// As [`assemble_vasm`], but also returns any non-fatal [`Warning`]s raised
-/// while assembling (e.g. an out-of-range immediate to CCR/SR, which vasm warns
-/// on but still encodes). The returned bytes are identical to [`assemble_vasm`];
+/// while assembling, such as an unsigned spelling of a signed MOVEQ operand.
+/// The returned bytes are identical to [`assemble_vasm`];
 /// the warnings are advisory, so callers that only need bytes can use the
 /// simpler function.
 ///

@@ -183,8 +183,8 @@ pub(crate) fn assemble(source: &str) -> Result<Vec<u8>, AsmError> {
     assemble_with(source, true)
 }
 
-/// As [`assemble`], but also returns any non-fatal [`Warning`]s (e.g. an
-/// out-of-range immediate to CCR/SR). The bytes are identical to [`assemble`].
+/// As [`assemble`], with diagnostics such as an unsigned spelling of a
+/// signed MOVEQ operand. The bytes are identical to [`assemble`].
 ///
 /// # Errors
 /// Returns an [`AsmError`] on any parse, range, or symbol-resolution failure, or
@@ -863,6 +863,19 @@ fn assemble_core(
                 operands,
             } => {
                 let here = buf.bytes.len() as i64;
+                // The optimiser works in 32-bit addresses. Check wider
+                // immediates before a rewrite can lose the overflowing bits.
+                for operand in operands {
+                    if let Opnd::Imm(expr) = operand {
+                        let value = signed_operand(eval(expr, &syms, here, s.line).map_err(stamp)?);
+                        if i32::try_from(value).is_err() {
+                            return Err(stamp(AsmError::new(
+                                s.line,
+                                "immediate operand out of range",
+                            )));
+                        }
+                    }
+                }
                 let before = warnings.len();
                 let env = optimize::Env {
                     syms: &syms,
@@ -1266,11 +1279,10 @@ fn encode(
                 word |= u16::from(*reg) << shift;
             }
             (Slot::Quick8, Opnd::Imm(e)) => {
-                let v = eval(e, syms, here, line)?;
-                // `moveq` holds a signed byte; vasm warns (not errors) beyond a
-                // byte and keeps the low 8 bits.
-                if !(-128..=255).contains(&v) {
-                    warnings.push(Warning::new(line, "immediate operand out of range"));
+                let v = signed_operand(eval(e, syms, here, line)?);
+                check_operand(v, -128, 255, line)?;
+                if v > 127 {
+                    warnings.push(Warning::new(line, "using signed MOVEQ operand as unsigned"));
                 }
                 word |= u16::from(v as u8);
             }
@@ -1287,59 +1299,37 @@ fn encode(
                 ext.extend_from_slice(&(v as i16).to_be_bytes());
             }
             (Slot::Vec4, Opnd::Imm(e)) => {
-                let v = eval(e, syms, here, line)?;
-                // A trap vector is 4 bits (0..15); vasm warns (not errors) beyond
-                // and lets the value spill into the low byte of the opcode word.
-                if !(0..=15).contains(&v) {
-                    warnings.push(Warning::new(line, "immediate operand out of range"));
-                }
-                word |= (v as u16) & 0xFF;
+                let v = signed_operand(eval(e, syms, here, line)?);
+                check_operand(v, 0, 15, line)?;
+                word |= v as u16;
             }
             (Slot::Quick3 { shift }, Opnd::Imm(e)) => {
-                let v = eval(e, syms, here, line)?;
-                // `addq`/`subq` count is 1..8 (8 encodes as 000); vasm warns (not
-                // errors) outside that and keeps the low 3 bits.
-                if !(1..=8).contains(&v) {
-                    warnings.push(Warning::new(line, "immediate operand out of range"));
-                }
-                word |= u16::from((v & 7) as u8) << shift;
+                let v = signed_operand(eval(e, syms, here, line)?);
+                check_operand(v, 1, 8, line)?;
+                word |= ((v as u16) & 7) << shift;
             }
             (Slot::ImmWord, Opnd::Imm(e)) => {
                 let v = eval(e, syms, here, line)?;
-                // `#imm,CCR` (byte) / `#imm,SR` (word) carry the operand in a
-                // word extension. An out-of-range immediate isn't fatal — vasm
-                // emits the low half and warns (2037). Mirror that advisory; the
-                // bytes stay byte-identical either way.
-                let targets_ccr = form.operands.iter().any(|s| matches!(s, Slot::Ccr));
-                let targets_sr = form.operands.iter().any(|s| matches!(s, Slot::Sr));
-                if (targets_ccr && !(-128..=255).contains(&v))
-                    || (targets_sr && !(-32768..=65535).contains(&v))
-                {
-                    warnings.push(Warning::new(line, "immediate operand out of range"));
+                match mnemonic {
+                    "BTST" | "BCHG" | "BCLR" | "BSET" | "STOP" => {
+                        let v = signed_operand(v);
+                        let hi = if mnemonic == "STOP" { 65535 } else { 255 };
+                        check_operand(v, 0, hi, line)?;
+                        ext.extend_from_slice(&(v as u16).to_be_bytes());
+                    }
+                    _ => {
+                        let size = if form.operands.iter().any(|slot| matches!(slot, Slot::Ccr)) {
+                            Size::B
+                        } else {
+                            Size::W
+                        };
+                        emit_immediate(&mut ext, v, size, line)?;
+                    }
                 }
-                ext.extend_from_slice(&(v as u16).to_be_bytes());
             }
             (Slot::ImmSized, Opnd::Imm(e)) => {
                 let v = eval(e, syms, here, line)?;
-                // An out-of-range immediate isn't fatal in vasm — it warns and
-                // keeps the low `size` bytes. A byte immediate normally rides
-                // zero-extended in one word (`#-1` -> `00ff`); when it overflows
-                // a byte, vasm keeps the raw low word instead (`#$1234` -> `1234`).
-                let (lo, hi): (i64, i64) = match sz {
-                    Size::B => (-128, 255),
-                    Size::W => (-32768, 65535),
-                    Size::L => (i64::from(i32::MIN), i64::from(u32::MAX)),
-                };
-                let in_range = (lo..=hi).contains(&v);
-                if !in_range {
-                    warnings.push(Warning::new(line, "immediate operand out of range"));
-                }
-                match sz {
-                    Size::B if in_range => ext.extend_from_slice(&[0, v as u8]),
-                    Size::B => ext.extend_from_slice(&(v as u16).to_be_bytes()),
-                    Size::W => ext.extend_from_slice(&(v as u16).to_be_bytes()),
-                    Size::L => ext.extend_from_slice(&(v as u32).to_be_bytes()),
-                }
+                emit_immediate(&mut ext, v, sz, line)?;
             }
             // Already emitted, ahead of the loop, so that it lands
             // immediately after the opcode word.
@@ -1350,7 +1340,7 @@ fn encode(
                 // operand's extension words).
                 let pc_ext = here + 2 + ext.len() as i64;
                 let (field6, words, reloc) =
-                    resolve_ea(op, sz, *dest, syms, cur_sec, pc_ext, here, line, warnings)?;
+                    resolve_ea(op, sz, *dest, syms, cur_sec, pc_ext, here, line)?;
                 word |= field6 << shift;
                 if let Some(target_sec) = reloc {
                     relocs.push((pc_ext as u32, target_sec));
@@ -1501,7 +1491,6 @@ fn resolve_ea(
     pc_ext: i64,
     here: i64,
     line: usize,
-    warnings: &mut Vec<Warning>,
 ) -> Result<(u16, Vec<u8>, Option<usize>), AsmError> {
     let field = |mode: u16, reg: u16| {
         if dest {
@@ -1569,30 +1558,15 @@ fn resolve_ea(
             )
         }
         Opnd::AbsW(e) => {
-            let v = eval(e, syms, here, line)?;
-            (field(7, 0), (v as u16).to_be_bytes().to_vec(), None)
+            let v = signed_operand(eval(e, syms, here, line)?);
+            let address = i16::try_from(v)
+                .map_err(|_| AsmError::new(line, "absolute short address out of range"))?;
+            (field(7, 0), address.to_be_bytes().to_vec(), None)
         }
         Opnd::Imm(e) => {
             let v = eval(e, syms, here, line)?;
-            // Out-of-range isn't fatal in vasm — it warns and keeps the low
-            // `size` bytes. A byte immediate rides zero-extended in one word
-            // (`#-1` -> `00ff`); when it overflows a byte, vasm keeps the raw
-            // low word instead (`#$1234` -> `1234`).
-            let (lo, hi): (i64, i64) = match sz {
-                Size::B => (-128, 255),
-                Size::W => (-32768, 65535),
-                Size::L => (i64::from(i32::MIN), i64::from(u32::MAX)),
-            };
-            let in_range = (lo..=hi).contains(&v);
-            if !in_range {
-                warnings.push(Warning::new(line, "immediate operand out of range"));
-            }
-            let words = match sz {
-                Size::B if in_range => vec![0, v as u8],
-                Size::B => (v as u16).to_be_bytes().to_vec(),
-                Size::W => (v as u16).to_be_bytes().to_vec(),
-                Size::L => (v as u32).to_be_bytes().to_vec(),
-            };
+            let mut words = Vec::new();
+            emit_immediate(&mut words, v, sz, line)?;
             // A long immediate holding a relocatable address (`move.l #label,…`)
             // stores the in-hunk offset and gets relocated at load time.
             let reloc = if matches!(sz, Size::L) {
@@ -1606,6 +1580,42 @@ fn resolve_ea(
             return Err(AsmError::new(line, "internal: non-EA operand used as EA"));
         }
     })
+}
+
+/// Interpret a 32-bit literal as vasm's signed address type. Wider integers
+/// retain their original value so range checks can reject them.
+fn signed_operand(value: i64) -> i64 {
+    u32::try_from(value).map_or(value, |bits| i64::from(bits as i32))
+}
+
+fn check_operand(v: i64, lo: i64, hi: i64, line: usize) -> Result<(), AsmError> {
+    if (lo..=hi).contains(&v) {
+        Ok(())
+    } else {
+        Err(AsmError::new(
+            line,
+            format!("operand value out of range: {v} (valid: {lo}..{hi})"),
+        ))
+    }
+}
+
+fn emit_immediate(bytes: &mut Vec<u8>, v: i64, size: Size, line: usize) -> Result<(), AsmError> {
+    let v = signed_operand(v);
+    let (lo, hi) = match size {
+        Size::B => (-128, 255),
+        Size::W => (-32768, 65535),
+        Size::L => (i64::from(i32::MIN), i64::from(i32::MAX)),
+    };
+    if !(lo..=hi).contains(&v) {
+        return Err(AsmError::new(line, "immediate operand out of range"));
+    }
+    // A byte immediate occupies the low byte of a zero-extended word.
+    match size {
+        Size::B => bytes.extend_from_slice(&[0, v as u8]),
+        Size::W => bytes.extend_from_slice(&(v as u16).to_be_bytes()),
+        Size::L => bytes.extend_from_slice(&(v as u32).to_be_bytes()),
+    }
+    Ok(())
 }
 
 /// The section a 32-bit value is relocated into: the one its label is in,
@@ -2515,6 +2525,36 @@ mod operand_parsing {
             assemble_vasm(src).expect("absolute size suffixes").bytes,
             [0x30, 0x38, 0x12, 0x34, 0x30, 0x39, 0x00, 0x00, 0x12, 0x34],
         );
+    }
+}
+
+#[cfg(test)]
+mod operand_ranges {
+    #[test]
+    fn operand_boundaries_match_vasm_2_0f() {
+        for (source, expected) in [
+            (" addq.w #8,a2\n", &[0x50, 0x4a][..]),
+            (" trap #15\n", &[0x4e, 0x4f]),
+            (" btst #255,d0\n", &[0x08, 0x00, 0x00, 0xff]),
+            (" ori.b #-1,ccr\n", &[0x00, 0x3c, 0x00, 0xff]),
+            (" move.w $ffff8000.w,d0\n", &[0x30, 0x38, 0x80, 0x00]),
+        ] {
+            assert_eq!(super::assemble_with(source, false).expect(source), expected);
+        }
+        for source in [
+            " addq.w #0,a2\n",
+            " trap #-1\n",
+            " btst #256,d0\n",
+            " move.w $8000.w,d0\n",
+            " moveq #256,d0\n",
+            " move.l #$100000000,d0\n",
+        ] {
+            assert!(super::assemble_with(source, false).is_err(), "{source}");
+            assert!(super::assemble_with(source, true).is_err(), "{source}");
+        }
+        let moveq = crate::assemble_vasm_warned(" moveq #255,d0\n").expect("unsigned spelling");
+        assert_eq!(moveq.bytes, [0x70, 0xff]);
+        assert_eq!(moveq.warnings.len(), 1);
     }
 }
 
