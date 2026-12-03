@@ -34,13 +34,20 @@ joins after step 6 of the SjASMPlus move.
    Dated plans, reports and audits keep their wording as history. Emu198x
    work goes through an issue for its own session. *Verified by* each
    repository's own build assembling the same bytes before and after.
+
+   Pages that call the web build move from `pasmo` to `pasmonext` as they
+   are: the web build reads `pasmo` as an alias of `pasmonext`, PasmoNext for
+   the Z80N, so nothing changes. Its own `"pasmo"` arms are never reached.
+   Giving its one-call functions a target, so a Spectrum page gets the Z80
+   check the CLI's `--cpu z80` gives, is a follow-up, not part of this move.
 3. **The arbiter key** (Asm198x). The verdicts' arbiter key `pasmo` is the
    PasmoNext binary's file name; Albo's Pasmo installs under the same name.
    The key becomes `pasmonext`, in `ops/arbiter` and every verdict, with the
    identity line unchanged. *Verified by* the verdict replay and the ledger.
 4. **`pasmo` refuses** (Asm198x, breaking), once a search of the family finds
    no live caller. The CLI, `convert --from pasmo` and the web shell refuse it
-   with a message naming `pasmonext --cpu z80`. The library's `assemble_pasmo`
+   with a message naming `pasmonext --cpu z80`, and the web build's unreached
+   `"pasmo"` arms go. The library's `assemble_pasmo`
    functions, whose name says Pasmo, give way to PasmoNext functions that take
    the target, designed then. *Verified by* tests of each refusal, and a
    changelog entry saying what to use.
