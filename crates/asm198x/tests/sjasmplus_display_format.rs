@@ -158,3 +158,52 @@ fn cli_display_notes_and_include_failures_preserve_artifacts() {
         }
     }
 }
+
+/// The same native facts through Lang198x's path: each case's bytes and
+/// what `DISPLAY` printed. The gate compares bytes only, so this is where
+/// the notes are held to SjASMPlus 1.24.0's.
+#[test]
+fn display_notes_match_through_lang198x() {
+    let fixture: Value =
+        serde_json::from_str(include_str!("fixtures/sjasmplus-display-format.json"))
+            .expect("native facts");
+    let mut wrong = Vec::new();
+    let mut checked = 0;
+    for case in fixture["cases"].as_array().expect("cases") {
+        let source = case["source"].as_str().expect("source");
+        let name = case["name"].as_str().expect("name");
+        if case["exit"] != 0 {
+            continue;
+        }
+        for z80n in [false, true] {
+            let Ok(result) = asm198x::assemble_sjasmplus_lang198x(source, z80n) else {
+                // A refusal is the gate's to name.
+                continue;
+            };
+            checked += 1;
+            let stderr = case["stderr"].as_str().expect("native text");
+            let expected: Vec<String> = if stderr.is_empty() {
+                vec![]
+            } else {
+                stderr
+                    .strip_prefix("> ")
+                    .expect("native chrome")
+                    .strip_suffix('\n')
+                    .expect("newline")
+                    .split("\n> ")
+                    .map(str::to_owned)
+                    .collect()
+            };
+            if notes(&result) != expected {
+                wrong.push(format!("{name}: {:?}, not {expected:?}", notes(&result)));
+            }
+        }
+    }
+    assert!(checked > 200, "only {checked} checked");
+    assert!(
+        wrong.is_empty(),
+        "{} wrong:\n{}",
+        wrong.len(),
+        wrong.join("\n")
+    );
+}
