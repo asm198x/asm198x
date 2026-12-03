@@ -28,7 +28,7 @@ use super::text;
 use crate::ast::{Comment, Node, Program, Scope, Span, Symbol, Trivia};
 use crate::dialect::Dialect;
 use crate::directives::{Category, Directive, Pattern, lookup};
-use crate::engine::{AsmError, Expr, Operation, Piece, Statement};
+use crate::engine::{AsmError, BinOp, Expr, Operation, Piece, Statement};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::FileId;
 
@@ -55,9 +55,9 @@ impl Dialect for Lwasm {
         crate::dialect::Oversize::Truncate
     }
 
-    /// An **operand** is the opposite: `ldb #$1ff` is `ERROR : Byte
-    /// overflow`, where `fcb $1ff` beside it is a silent `ff`. lwasm is the
-    /// only reference here that splits the two.
+    /// Byte immediates have a range check, so `ldb #$1ff` fails where
+    /// `fcb $1ff` emits `ff`. Encoders explicitly select the word operands
+    /// that lwasm truncates.
     fn oversized_operand_policy(&self) -> crate::dialect::Oversize {
         crate::dialect::Oversize::Error
     }
@@ -1803,15 +1803,22 @@ fn encode_inherent(
     ))
 }
 
-/// A short (`bytes == 1`) or long (`bytes == 2`) PC-relative branch. The engine
-/// turns the target into an offset from the following instruction.
+/// A short (`bytes == 1`) or long (`bytes == 2`) PC-relative branch.
 fn encode_branch(
     opcode: &[u8],
     bytes: u8,
     operand: &str,
     line: usize,
 ) -> Result<Operation, AsmError> {
-    let target = value(operand, line)?;
+    let operand = operand.trim();
+    let target = value(operand.strip_prefix('#').unwrap_or(operand), line)?;
+    if bytes == 2 {
+        // LWTOOLS stores the low word of the displacement for a long branch.
+        let length = Expr::Num(opcode.len() as i64 + i64::from(bytes));
+        let next = Expr::Bin(BinOp::Add, Box::new(Expr::Pc), Box::new(length));
+        let distance = Expr::Bin(BinOp::Sub, Box::new(target), Box::new(next));
+        return Ok(encoded(opcode, distance, bytes));
+    }
     let mut pieces: Vec<Piece> = opcode.iter().map(|b| Piece::Lit(*b)).collect();
     pieces.push(Piece::Val {
         expr: target,
@@ -1881,12 +1888,17 @@ fn encode_mem(
     // it when its high byte is the page number, so with `setdp $20` it is
     // `$2010` that reaches direct mode and `$0010` that no longer does.
     let e = value(t, line)?;
+    let constant = fold_const(&e, env, line);
+    if constant.as_ref().is_ok_and(|&v| v > 0xffff) {
+        return Err(AsmError::new(line, "bare address exceeds `$FFFF`"));
+    }
     let fits_direct = !direct.is_empty()
-        && fold_const(&e, env, line)
-            .is_ok_and(|v| (0..=0xFFFF).contains(&v) && ((v >> 8) & 0xFF) == i64::from(dp));
+        && constant
+            .as_ref()
+            .is_ok_and(|&v| ((v >> 8) & 0xff) == i64::from(dp));
     if fits_direct {
         Ok(encoded(direct, Expr::Lo(Box::new(e)), 1))
-    } else if !direct.is_empty() && fold_const(&e, env, line).is_err() {
+    } else if !direct.is_empty() && constant.is_err() {
         Ok(Operation::DirectPage {
             direct: direct.to_vec(),
             extended: extended.to_vec(),
@@ -1904,8 +1916,14 @@ fn encode_mem(
 }
 
 /// Build an `Encoded` operation: the opcode literal bytes, then one unsigned
-/// value of `width` bytes (an immediate, direct offset, or extended address).
+/// value of `width` bytes. lwasm emits the low word for a 16-bit immediate,
+/// extended address or long branch displacement.
 fn encoded(opcode: &[u8], expr: Expr, width: u8) -> Operation {
+    let expr = if width == 2 {
+        Expr::Bin(BinOp::And, Box::new(expr), Box::new(Expr::Num(0xffff)))
+    } else {
+        expr
+    };
     Operation::Encoded(crate::engine::encoded_pieces(opcode, expr, width))
 }
 
@@ -3370,6 +3388,31 @@ mod tests {
         // A conditional long branch is 0x10-prefixed.
         let a = asm("        org $1000\nloop    lbeq loop\n").expect("lbeq");
         assert_eq!(a.bytes, vec![0x10, 0x27, 0xFF, 0xFC]);
+    }
+
+    #[test]
+    fn lwasm_4_25_checks_short_operands_and_wraps_word_operands() {
+        for (source, want) in [
+            (" bcs #$0004\n", &[0x25, 0x02][..]),
+            (" org $8000\n lbra #$0000\n", &[0x16, 0x7f, 0xfd]),
+            (" org $8000\n lbne #*\n", &[0x10, 0x26, 0xff, 0xfc]),
+            (" ldd #65536\n", &[0xcc, 0x00, 0x00]),
+            (" jmp >65536\n", &[0x7e, 0x00, 0x00]),
+            (" jmp -32769\n", &[0x7e, 0x7f, 0xff]),
+            (" setdp $ff\n jmp -1\n", &[0x0e, 0xff]),
+        ] {
+            let output = asm(source).expect(source);
+            assert_eq!(output.bytes, want, "{source}");
+            assert!(output.warnings.is_empty(), "{source}");
+        }
+        for source in [
+            " bra #$0082\n",
+            " bra ##$0004\n",
+            " ldb #256\n",
+            " jmp 65536\n",
+        ] {
+            assert!(asm(source).is_err(), "{source}");
+        }
     }
 
     #[test]
