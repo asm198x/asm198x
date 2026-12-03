@@ -2,11 +2,11 @@
 //!
 //! Assembles against [`isa::tms7000`] and produces a flat binary at the `org`.
 //! Numbers are Intel `H`-suffix hex (shared with the 8080 dialect). Operands are
-//! classified by prefix: `A`/`B` the accumulators, `%n` an immediate, `Rn` a
-//! register-file byte, `Pn` a peripheral byte, `@nnnn` a direct address, `*Rn`
-//! an indirect register, and `@nnnn(B)` / `%nnnn(B)` indexed. The classified
-//! source/destination pair selects the spec form (its mode label), and the
-//! operand bytes follow in order.
+//! classified by spelling: `A`/`B` the accumulators, `%n` or `#n` an
+//! immediate, `Rn` a register-file byte, and `Pn` a peripheral byte. Instructions
+//! with extended addresses accept an optional `@` on absolute and B-indexed
+//! addresses, or `*Rn` for indirect addressing. The classified operands select
+//! the spec form (its mode label), and the operand bytes follow in order.
 //!
 //! Relative offsets (jumps, `BTJO`/`DJNZ`, …) are standard 8-bit signed from the
 //! following instruction, so everything is a fixed-slot [`Operation::Instruction`]
@@ -21,6 +21,7 @@ use super::mos6502::{
     self, BytePrec, Caret, ExprOpts, fold_const, is_ident, split_data_items, split_first_word,
     split_top_level, string_literal,
 };
+use crate::ast::map_sym_expr;
 use crate::dialect::Dialect;
 use crate::directives::{Category, Directive, Pattern, lookup};
 use crate::engine::{AsmError, Expr, Operation, Piece, Statement};
@@ -344,50 +345,72 @@ fn value(raw: &str, line: usize) -> Result<Expr, AsmError> {
     )
 }
 
+fn operand_value(raw: &str, line: usize) -> Result<Expr, AsmError> {
+    Ok(map_sym_expr(
+        value(raw, line)?,
+        &mut |name| match builtin_address(&name) {
+            Some(addr) => Expr::Num(addr),
+            None => Expr::Sym(name),
+        },
+    ))
+}
+
+/// ASL's register and peripheral names are numeric addresses. A leading zero
+/// makes the index hexadecimal, so R18 is decimal 18 and R018 is hex 18.
+fn builtin_address(name: &str) -> Option<i64> {
+    let (base, index) = match name.as_bytes() {
+        [b'r' | b'R', ..] => (0, &name[1..]),
+        [b'p' | b'P', ..] => (0x100, &name[1..]),
+        _ => return None,
+    };
+    let index = match index.strip_prefix('0') {
+        Some(hex) if !hex.is_empty() => u8::from_str_radix(hex, 16),
+        _ => index.parse::<u8>(),
+    };
+    index.ok().map(|index| base + i64::from(index))
+}
+
+fn split_index(tok: &str) -> (&str, bool) {
+    if let Some(base) = tok.strip_suffix("(B)").or_else(|| tok.strip_suffix("(b)")) {
+        (base.trim_end(), true)
+    } else {
+        (tok, false)
+    }
+}
+
 /// A classified operand.
 enum Op {
     A,
     B,
-    Imm(Expr),      // %n
-    Reg(Expr),      // Rn
-    Perip(Expr),    // Pn
-    Direct(Expr),   // @nnnn
-    Indirect(Expr), // *Rn
-    IdxDir(Expr),   // @nnnn(B)
-    IdxImm(Expr),   // %nnnn(B)
-    Bare,           // an unrecognised token (e.g. the `ST` of `PUSH ST`)
+    Imm(Expr),    // %n
+    Reg(Expr),    // Rn
+    Perip(Expr),  // Pn
+    IdxImm(Expr), // %nnnn(B)
+    Bare,         // an unrecognised token (e.g. the `ST` of `PUSH ST`)
 }
 
 fn classify(tok: &str, line: usize) -> Result<Op, AsmError> {
     let t = tok.trim();
-    let lower = t.to_ascii_lowercase();
-    if lower == "a" {
+    if t.eq_ignore_ascii_case("a") {
         return Ok(Op::A);
     }
-    if lower == "b" {
+    if t.eq_ignore_ascii_case("b") {
         return Ok(Op::B);
     }
-    // Indexed forms end in `(b)`.
-    let indexed = lower.ends_with("(b)");
-    let core = if indexed {
-        t[..t.len() - 3].trim_end()
-    } else {
-        t
-    };
-    if let Some(imm) = core.strip_prefix('%') {
-        let e = value(imm, line)?;
+    let (core, indexed) = split_index(t);
+    if let Some(imm) = core.strip_prefix(['%', '#']) {
+        let e = operand_value(imm, line)?;
         return Ok(if indexed { Op::IdxImm(e) } else { Op::Imm(e) });
     }
-    if let Some(addr) = core.strip_prefix('@') {
-        let e = value(addr, line)?;
-        return Ok(if indexed {
-            Op::IdxDir(e)
-        } else {
-            Op::Direct(e)
+    if let Some(addr) = t.strip_prefix('@') {
+        // In register/peripheral instructions an absolute address can name a
+        // byte in the corresponding file. The instruction still checks the mode.
+        let e = operand_value(addr, line)?;
+        return Ok(match fold_const(&e, &BTreeMap::new(), line) {
+            Ok(n @ 0..=0xff) => Op::Reg(Expr::Num(n)),
+            Ok(n @ 0x100..=0x1ff) => Op::Perip(Expr::Num(n - 0x100)),
+            _ => Op::Bare,
         });
-    }
-    if let Some(reg) = t.strip_prefix('*') {
-        return Ok(Op::Indirect(reg_number(reg, line)?));
     }
     if let Some(n) = reg_index(t, 'r') {
         return Ok(Op::Reg(value(n, line)?));
@@ -518,17 +541,34 @@ fn one<'a>(ops: &[&'a str], line: usize) -> Result<&'a str, AsmError> {
     }
 }
 
-/// `LDA`/`STA`/`BR`/`CALL`/`CMPA`: `@nnnn` / `*Rn` / `@nnnn(B)`.
+/// `LDA`/`STA`/`BR`/`CALL`/`CMPA`: absolute, indirect, or B-indexed.
 fn extended(mn: &str, arg: &str, line: usize) -> Result<Operation, AsmError> {
-    match classify(arg, line)? {
-        Op::Direct(e) => Ok(instr(mn, "@", vec![e])),
-        Op::Indirect(e) => Ok(instr(mn, "*", vec![e])),
-        Op::IdxDir(e) => Ok(instr(mn, "@(b)", vec![e])),
-        _ => Err(AsmError::new(
-            line,
-            format!("`{mn}` needs @nnnn, *Rn, or @nnnn(B)"),
-        )),
+    if let Some(reg) = arg.strip_prefix('*') {
+        return Ok(instr(mn, "*", vec![reg_number(reg, line)?]));
     }
+    if arg.starts_with(['%', '#']) {
+        return Err(AsmError::new(
+            line,
+            format!("`{mn}` needs an absolute, indirect, or B-indexed address"),
+        ));
+    }
+    let (core, indexed) = split_index(arg);
+    if mn == "CMPA" && arg.eq_ignore_ascii_case("b") {
+        return Ok(instr("CMP", "b,a", vec![]));
+    }
+    let addr = match arg {
+        "A" | "a" => Expr::Num(0),
+        "B" | "b" => Expr::Num(1),
+        _ => operand_value(core.strip_prefix('@').unwrap_or(core), line)?,
+    };
+    // CMPA shares CMP's short register-file form, unlike LDA and STA.
+    if mn == "CMPA"
+        && !indexed
+        && fold_const(&addr, &BTreeMap::new(), line).is_ok_and(|n| (0..=0xff).contains(&n))
+    {
+        return Ok(instr("CMP", "rn,a", vec![addr]));
+    }
+    Ok(instr(mn, if indexed { "@(b)" } else { "@" }, vec![addr]))
 }
 
 /// The single-register op families, keyed by mnemonic. Returns `None` if `mn`
