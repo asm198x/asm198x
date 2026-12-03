@@ -411,10 +411,10 @@ fn addr_ext(offset: Expr, seg: Option<u8>) -> Vec<Piece> {
         Some(s) => {
             let hi = 0x8000u16 | (u16::from(s) << 8);
             let mut v = Vec::from(word_lit(hi));
-            v.push(ext_word(offset));
+            v.push(asl::unsigned_word(offset, "address offset"));
             v
         }
-        None => vec![ext_word(offset)],
+        None => vec![asl::unsigned_word(offset, "address")],
     }
 }
 
@@ -1316,7 +1316,7 @@ fn encode_simple_io(
         let top = isa::z8000::io_direct_top(sio.size);
         let word1 = (u16::from(top) << 8) | (reg << 4) | u16::from(sio.direct_sub);
         let mut pieces = Vec::from(word_lit(word1));
-        pieces.push(ext_word(value(port_s, line)?));
+        pieces.push(asl::unsigned_word(value(port_s, line)?, "port address"));
         Ok(Operation::ComputedInstruction(pieces))
     }
 }

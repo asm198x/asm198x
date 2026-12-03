@@ -531,7 +531,7 @@ fn encode(
         Class::ImmOnly => {
             let imm = one(&ops, insn, line)?;
             pieces.extend(word_lit(insn.base));
-            pieces.extend(ext_piece(Some(value(imm, line)?)));
+            pieces.push(asl::unsigned_word(value(imm, line)?, "control operand"));
         }
         Class::StoreReg => {
             let r = one(&ops, insn, line)?;

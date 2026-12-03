@@ -50,7 +50,7 @@ use std::collections::BTreeMap;
 
 use super::flat_walk::{self, DirectiveLine, FlatWalk, Resolution, WalkDirective, WalkSemantics};
 use crate::ast::{Comment, Node, Program, Scope, Span, Symbol, Trivia};
-use crate::engine::{AsmError, Expr, Operation};
+use crate::engine::{AsmError, Expr, Operation, Piece};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::FileId;
 
@@ -74,6 +74,20 @@ pub(super) fn branch_address(target: i64, max: i64) -> Result<i64, &'static str>
         Err("branch target out of range (address too large)")
     } else {
         Ok(target)
+    }
+}
+
+/// A full unsigned word checked after forward symbols have resolved.
+pub(super) fn unsigned_word(expr: Expr, what: &'static str) -> Piece {
+    Piece::Packed {
+        expr,
+        bytes: 2,
+        scale: 1,
+        min: 0,
+        max: 0xFFFF,
+        mask: 0xFFFF,
+        or_bits: 0,
+        what,
     }
 }
 

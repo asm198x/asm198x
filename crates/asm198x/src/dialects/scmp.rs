@@ -55,6 +55,20 @@ impl Dialect for Scmp {
         true
     }
 
+    fn resolved_operand(
+        &self,
+        _mnemonic: &str,
+        form: &isa::Form,
+        _slot: &isa::Operand,
+        _pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        if form.mode != "imm" && !(-128..=127).contains(&value) {
+            return Err("pointer displacement out of range");
+        }
+        Ok(value)
+    }
+
     fn parse(&self, source: &str) -> Result<Vec<Statement>, AsmError> {
         // Route assembly through the semantic AST (U6, fixed-slot): parse into a
         // `Program`, then lower to the engine's statement stream — byte-identical
@@ -416,7 +430,7 @@ fn resolve(
         })?;
         // The literal `e` is the E-register index (displacement byte 0x80).
         let disp = if disp.eq_ignore_ascii_case("e") {
-            Expr::Num(0x80)
+            Expr::Num(-128)
         } else {
             value(disp, line)?
         };
@@ -457,21 +471,20 @@ fn pc_relative(target: Expr, bias: i64) -> Expr {
     let page = |addr| bin(BinOp::Shr, addr, Expr::Num(PAGE_BITS));
 
     // PC arithmetic wraps within the 4 KiB page. Bias the signed displacement
-    // before wrapping so exactly -128..=127 maps to a value that fits in a byte.
+    // before wrapping so the result uses the signed range around zero.
     let distance = bin(
         BinOp::Sub,
         page_offset(target.clone()),
         page_offset(Expr::Pc),
     );
     let biased = page_offset(bin(BinOp::Add, distance, Expr::Num(SIGN_BIT - bias)));
-    let encoded = bin(BinOp::Xor, biased, Expr::Num(SIGN_BIT));
+    let displacement = bin(BinOp::Sub, biased, Expr::Num(SIGN_BIT));
 
-    // Preserve the high bits so the ordinary operand byte check rejects
-    // out-of-range displacements and targets on a different page.
+    // Flag a different page with a value outside the signed byte range.
     let wrong_page = bin(BinOp::Ne, page(target), page(Expr::Pc));
     bin(
-        BinOp::Or,
-        encoded,
+        BinOp::Add,
+        displacement,
         bin(BinOp::Shl, wrong_page, Expr::Num(PAGE_BITS)),
     )
 }
@@ -510,6 +523,17 @@ mod tests {
         assert_eq!(bytes(" ani 0x0f\n"), vec![0xD4, 0x0F]);
         assert_eq!(bytes(" xri 0b10101010\n"), vec![0xE4, 0xAA]);
         assert_eq!(bytes(" dly 5\n"), vec![0x8F, 0x05]);
+    }
+
+    #[test]
+    fn explicit_pointer_displacements_are_signed() {
+        assert_eq!(
+            bytes(" ld -127(1)\n ld @127(1)\n ld e(1)\n ldi 255\n"),
+            [0xC1, 0x81, 0xC5, 0x7F, 0xC1, 0x80, 0xC4, 0xFF]
+        );
+        for source in [" ld -129(1)\n", " ld 128(1)\n", " ld @255(1)\n"] {
+            assert!(asm(source).is_err(), "{source}");
+        }
     }
 
     #[test]
