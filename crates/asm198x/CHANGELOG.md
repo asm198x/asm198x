@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.85](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.84...asm198x-v0.0.85) - 2026-12-03
+
+### Dependencies
+
+- *(deps)* take lang198x-z80-asm 0.3.18, clearing the SjASMPlus gate's data cases
+
+### Fixed
+
+- publish the browser assemblers with every release
+- *(pdp11)* accept indexed deferred operands with no displacement
+
 ## [0.0.84](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.83...asm198x-v0.0.84) - 2026-12-03
 
 ### Changed
