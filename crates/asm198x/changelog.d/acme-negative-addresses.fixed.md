@@ -1,1 +1,0 @@
-- Reject negative ACME addresses when the operand leaves more than one addressing width available, as native ACME does.

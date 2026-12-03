@@ -1,1 +1,0 @@
-- Reject 68000 immediates, quick counts, trap vectors and absolute short addresses outside the ranges vasm accepts.

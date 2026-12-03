@@ -1,1 +1,0 @@
-- Accept ASL's TMS7000 immediate, register-file, peripheral and direct-address spellings, including `#R18`, `@P18` and `STA 03412H`.
