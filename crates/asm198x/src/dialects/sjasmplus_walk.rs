@@ -362,6 +362,11 @@ impl Known for Walk {
     fn pc(&self) -> Option<i64> {
         Some(self.pc)
     }
+
+    /// Lowering refuses a division by zero only on the last pass.
+    fn last_pass(&self) -> bool {
+        self.last()
+    }
 }
 
 impl Host for Walk {
