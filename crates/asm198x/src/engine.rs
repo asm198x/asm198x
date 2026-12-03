@@ -1799,6 +1799,9 @@ fn assemble_once(
                 bytes.extend_from_slice(f.opcode);
                 for (slot, e) in f.operands.iter().zip(operands.iter()) {
                     let v = e.eval(&symbols, pc, s.line).map_err(|err| s.stamp(err))?;
+                    let v = dialect
+                        .resolved_operand(f, slot, pc, v)
+                        .map_err(|message| s.operand_err(message))?;
                     match slot.kind {
                         // Immediates and addresses lay down a value of the
                         // slot's width; only the width matters on the wire, so

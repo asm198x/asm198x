@@ -58,6 +58,25 @@ use super::mos6502::{fold_const, split_first_word, split_top_level};
 
 use crate::directives::{Category, Directive, Pattern};
 
+/// A page branch keeps the high bits of the address of its operand byte.
+pub(super) fn page_branch_operand(pc: i64, target: i64) -> Result<i64, &'static str> {
+    if target >> 8 != (pc + 1) >> 8 {
+        return Err("jump target not on same page");
+    }
+    Ok(target & 0xFF)
+}
+
+/// ASL checks the absolute address before computing a branch displacement.
+pub(super) fn branch_address(target: i64, max: i64) -> Result<i64, &'static str> {
+    if target < 0 {
+        Err("branch target out of range (negative address)")
+    } else if target > max {
+        Err("branch target out of range (address too large)")
+    } else {
+        Ok(target)
+    }
+}
+
 /// The file directives every asl-syntax chip accepts, handled by the walk in
 /// this module rather than by any chip's `parse_op`.
 ///

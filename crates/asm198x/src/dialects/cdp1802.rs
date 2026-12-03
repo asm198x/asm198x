@@ -8,10 +8,8 @@
 //! - a **register** op (`inc 3`) takes a bare register number 0..15 that is
 //!   *embedded in the opcode* — the number becomes the spec's mode label, no
 //!   operand byte is emitted;
-//! - a **short** (page-relative) branch emits `Lo(target)` — the low byte of the
-//!   target address, laid down as a plain one-byte operand (the page-relative
-//!   trick needs no special engine path). The page match `asl` enforces is not
-//!   yet validated here (a deferred nicety — it needs the resolved address);
+//! - a **short** (page-relative) branch emits the low byte of the target
+//!   after verifying the target is in the same page as its operand byte;
 //! - **immediate** and **long** ops take a value / a 16-bit address; **inherent**
 //!   ops take nothing.
 //!
@@ -41,6 +39,20 @@ impl Dialect for Cdp1802 {
     }
     fn instruction_set(&self) -> &'static isa::InstructionSet {
         &isa::cdp1802::SET
+    }
+
+    fn resolved_operand(
+        &self,
+        form: &isa::Form,
+        _slot: &isa::Operand,
+        pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        match form.mode {
+            "short" => asl::page_branch_operand(pc, asl::branch_address(value, 0xFFFF)?),
+            "long" => asl::branch_address(value, 0xFFFF),
+            _ => Ok(value),
+        }
     }
 
     /// asl leaves reserved space and `org` gaps as holes; `p2bin`, the converter
@@ -392,9 +404,9 @@ fn resolve(
             Err(AsmError::new(line, format!("`{mn}` requires an operand")))
         };
     }
-    // Short branch: emit the low byte of the (same-page) target.
+    // Keep the whole target for the same-page check in pass 2.
     if insn.form("short").is_some() {
-        return Ok(("short", vec![Expr::Lo(Box::new(value(t, line)?))]));
+        return Ok(("short", vec![value(t, line)?]));
     }
     if insn.form("long").is_some() {
         return Ok(("long", vec![value(t, line)?]));
@@ -534,6 +546,18 @@ mod tests {
         // A backward self-branch: br to a label on the same page.
         assert_eq!(bytes(" org 1000h\nl: br l\n"), vec![0x30, 0x00]);
         assert_eq!(bytes(" org 1000h\n bnz 10aah\n"), vec![0x3A, 0xAA]);
+    }
+
+    #[test]
+    fn short_branch_uses_the_operand_byte_page() {
+        assert_eq!(
+            bytes(" org 0ffh\n br next\nnext: nop\n"),
+            [0x30, 0x01, 0xC4]
+        );
+        let error = asm(" org 0ffh\n br 0ffh\n").expect_err("opcode is on the previous page");
+        assert!(error.message.contains("not on same page"));
+        let error = asm(" lbr -1\n").expect_err("a long branch takes an unsigned address");
+        assert!(error.message.contains("out of range"));
     }
 
     #[test]

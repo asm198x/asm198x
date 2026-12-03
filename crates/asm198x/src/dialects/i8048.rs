@@ -6,8 +6,8 @@
 //! **mode label** from the operand text — fixed keywords (`a`, `psw`, `p1`,
 //! `@r0`, `r3`, …) map to themselves, a `#`-prefixed operand becomes the `#N`
 //! placeholder (emitting the immediate byte), and a bare jump target becomes
-//! `rel`, emitting `Lo(target)` for the page-relative conditional jumps (the
-//! CDP1802 short-branch trick). The joined label selects the form.
+//! `rel`. The joined label selects the form. Page-relative branches validate
+//! the resolved address against the operand byte's page before encoding it.
 //!
 //! `JMP`/`CALL` are the exception: their 11-bit absolute address packs its high
 //! 3 bits into the opcode byte (`opcode = base | (addr>>8 & 7)<<5`), and the
@@ -51,6 +51,20 @@ impl Dialect for I8048 {
     }
     fn instruction_set(&self) -> &'static isa::InstructionSet {
         &isa::i8048::SET
+    }
+
+    fn resolved_operand(
+        &self,
+        form: &isa::Form,
+        _slot: &isa::Operand,
+        pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        if matches!(form.mode, "rel") || form.mode.ends_with(",rel") {
+            asl::page_branch_operand(pc, asl::branch_address(value, 0xFFF)?)
+        } else {
+            Ok(value)
+        }
     }
 
     /// asl leaves reserved space and `org` gaps as holes; `p2bin`, the converter
@@ -398,9 +412,9 @@ fn resolve(
         } else if is_keyword(&t.to_ascii_lowercase()) {
             tokens.push(t.to_ascii_lowercase());
         } else {
-            // A bare value is a page-relative jump target: emit its low byte.
+            // Keep the whole address for the same-page check in pass 2.
             tokens.push("rel".to_string());
-            operands.push(Expr::Lo(Box::new(value(t, line)?)));
+            operands.push(value(t, line)?);
         }
     }
     let label = tokens.join(",");
@@ -561,6 +575,18 @@ mod tests {
         assert_eq!(bytes(" org 100h\n jz 150h\n"), vec![0xC6, 0x50]);
         assert_eq!(bytes(" org 100h\n jb7 1aah\n"), vec![0xF2, 0xAA]);
         assert_eq!(bytes(" org 100h\n djnz r3,150h\n"), vec![0xEB, 0x50]);
+    }
+
+    #[test]
+    fn conditional_jump_uses_the_operand_byte_page() {
+        assert_eq!(
+            bytes(" org 0ffh\n djnz r0,next\nnext: nop\n"),
+            [0xE8, 0x01, 0x00]
+        );
+        let error = asm(" org 0ffh\n jnz 0ffh\n").expect_err("opcode is on the previous page");
+        assert!(error.message.contains("not on same page"));
+        let error = asm(" org 0fffh\n jnz 1000h\n").expect_err("address exceeds 12 bits");
+        assert!(error.message.contains("out of range"));
     }
 
     #[test]

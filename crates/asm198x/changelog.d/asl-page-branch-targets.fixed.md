@@ -1,0 +1,1 @@
+- Reject unreachable RCA 1802 and Intel 8048 page branches and out-of-range 1802 long branch addresses, as native ASL does.

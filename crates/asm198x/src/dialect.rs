@@ -292,6 +292,19 @@ pub(crate) trait Dialect {
         self.oversized_byte_policy()
     }
 
+    /// Validate and encode an instruction operand once symbols and the
+    /// instruction's address are known. Most values already fit the ISA's
+    /// generic operand kinds; page branches need the original address here.
+    fn resolved_operand(
+        &self,
+        _form: &isa::Form,
+        _slot: &isa::Operand,
+        _pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        Ok(value)
+    }
+
     /// Whether the formatter keeps a colon on an `equ` label (`name: equ …`).
     /// Defaults to `true` (the Z80 dialects): a bare `equ` label whose spelling
     /// collides with a mnemonic re-parses as an instruction, so the colon forces
