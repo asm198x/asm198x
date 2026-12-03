@@ -13,6 +13,9 @@ have graduated to Isa198x as independently versioned `isa198x` and
 `isa198x-disasm`; their API remains outside the Asm198x 1.0 promise. Historical
 arguments below about `publish = false` describe the earlier delivery model.
 
+**Amended 2026-12-03:** item 4 is open again. Probes found SjASMPlus forms the
+frozen old layer refuses; see *Where the bar stands*.
+
 ## The decision
 
 **v1.0 promises the `asm198x` CLI's behaviour and the Debug198x format. It does
@@ -178,7 +181,7 @@ written as outstanding work and had stopped describing the repository.
 | 1 | Macros | **Met.** #93 closed 2026-08-23 — macros, repetition, modules. |
 | 2 | Verdict corpus v1a | **Met.** 5,747 verdicts over 22 CPUs, replayed by a tools-free CI status of its own. |
 | 3 | Debug198x freeze | **Met.** Frozen at v1, 2026-08-18 ([`debug198x-format.md`](https://github.com/debug198x/debug198x/blob/main/decisions/debug198x-format.md)). |
-| 4 | The gap class | **Met.** Empty as of 2026-08-23; see below. |
+| 4 | The gap class | **Open again.** Empty from 2026-08-23. On 2026-12-03 probes measured nine SjASMPlus 1.24.0 forms the frozen old layer refuses, such as `out (c),0` and `pair(1,2)`; Lang198x's path accepts them, and they close when it becomes the default ([#1208](https://github.com/asm198x/asm198x/issues/1208)). |
 | 5 | CLI subcommands | **Met.** `asm198x [asm\|disasm\|fmt]`. |
 | 6 | Docs and distribution | **Met.** Shell, PowerShell and Homebrew installers with a tap; a hand-written CLI reference; 21 generated dialect pages. |
 

@@ -60,22 +60,19 @@ const fn ok(dialect: &'static str, note: &'static str, body: &'static str) -> Pr
         gap: None,
     }
 }
-// **The ledger is empty.** As of 2026-08-23 every probe here is an `ok` — no
-// form in this file is one the reference accepts and we refuse. That is the
-// 1.0 bar's item 4 (`decisions/v1-scope.md`), and it is a state to be kept
-// rather than a milestone to be passed: the next gap anyone measures gets a
-// marker below and this comment gets shorter.
+// **The ledger.** A `gap` marks a form the reference accepts and we refuse.
+// The 1.0 bar's item 4 (`decisions/v1-scope.md`) is met only while there are
+// none, a state to be kept rather than a milestone to be passed: the next gap
+// anyone measures gets a marker, and closing it takes the marker out. Open
+// now: nine SjASMPlus 1.24.0 forms the frozen old layer refuses and
+// Lang198x's path accepts, which close when that path becomes the default
+// (#1208).
 //
 // Closed in order: the U4d/#26 batch (acme `!pet`/`!align`/`!zone`/`!set`,
 // ca65 `.dword`/`.dbyt`/`.asciiz`, sjasmplus `byte`, lwasm
 // `fill`/`zmb`/`fqb`), then #67's conditional forms, then the two that were
 // never conditional syntax — `:` as a statement separator (#98) and
 // forward-symbol conditions (#99) — then #205 and #128.
-//
-// `gap` is unused today and kept anyway: deleting the mechanism because
-// nothing is currently broken is how the next gap gets recorded as a comment
-// instead of as a failing marker.
-#[allow(dead_code)]
 const fn gap(dialect: &'static str, note: &'static str, body: &'static str, issue: u32) -> Probe {
     Probe {
         dialect,
@@ -1173,6 +1170,25 @@ const PROBES: &[Probe] = &[
     ok ("sjasmplus", "macro defined in a taken IF, invoked after it",
         " IF 1\n MACRO SHOW\n nop\n ENDM\n ENDIF\n SHOW\n MACRO OUTER\n INNER\n ENDM\n\
          \n MACRO INNER\n ld c,3\n ENDM\n OUTER\nx: SHOW\ny SHOW\n dw x,y\n"),
+    // Where Lang198x's SjASMPlus path now matches SjASMPlus 1.24.0. The
+    // frozen old layer does not, so those are gaps until the Lang198x path
+    // becomes the default (#1208).
+    gap("sjasmplus", "out (c),0 is ED 71", " out (c),0\n out (c),256\n", 1208),
+    ok ("sjasmplus", "out (c),1 is refused", " out (c),1\n"),
+    gap("sjasmplus", "org outside 16 bits is cut", " org $10000\n nop\n org -1\n nop\n", 1208),
+    gap("sjasmplus", "abs and u16", " db abs -5, abs(-5), 1+abs -5\n dw u16 -1, u16(-1)\n dd abs $80000000\n", 1208),
+    ok ("sjasmplus", "an operator word with no break after it is a label", " db low-5\n"),
+    gap("sjasmplus", "a label named as an operator word", "low equ 7\n db low-5, low 7\n", 1208),
+    gap("sjasmplus", "norel takes a primary", " db norel 5, norel(1)+1, -norel 1\n", 1208),
+    ok ("sjasmplus", "norel before a minus is a label", " db norel -5\n"),
+    gap("sjasmplus", "pair makes a word of two bytes", " dw pair(1,2), pair (1,-1), pair(300,2)\n", 1208),
+    ok ("sjasmplus", "pair needs parentheses", " dw pair 1,2\n"),
+    gap("sjasmplus", "exist asks after a label", "x: db exist x, exist(x), exist(y), exist x+1\n db exist later\nlater:\n", 1208),
+    ok ("sjasmplus", "exist alone is a label", " db exist\n"),
+    gap("sjasmplus", "a question mark before a name", "x equ 3\n db ?x, norel ?x\n", 1208),
+    gap("sjasmplus", "a decimal part is thrown away", " db 1.5, $1.8, %1.1, 0x1.8, 1.0, 1_0.5\n ld a,1.5\n", 1208),
+    ok ("sjasmplus", "a decimal part after a suffix is refused", " db 12h.5\n"),
+    ok ("sjasmplus", "a decimal part's digits are in the number's base", " db 1.5h\n"),
     // #225: nine core 6809 instructions the spec had no row for at all —
     // add/subtract-with-carry, bit test, two 16-bit compares and `cwai`. Every
     // mode each one takes, because a missing mnemonic is missing in all of
