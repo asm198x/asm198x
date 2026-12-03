@@ -24,26 +24,23 @@ if [ "${1:-}" = "--publish" ]; then
 fi
 arch="${1:-}"
 
-# Name and version come from the crate's own manifest, not from here. A version
-# in a shell script drifts from the thing it versions, and the last publish
-# needed this line edited by hand — exactly the step a person forgets.
-read_meta() {
-  python3 - "$crate_dir/Cargo.toml" "$1" <<'META'
-import re, sys
-key = sys.argv[2]
-text = open(sys.argv[1]).read()
-parts = text.split("[package.metadata.npm]", 1)
-if len(parts) < 2:
-    sys.exit("Cargo.toml has no [package.metadata.npm] section")
-body = re.split(r"\n\[", parts[1], maxsplit=1)[0]
-found = re.search(r'^' + key + r'\s*=\s*"([^"]+)"', body, re.M)
-if not found:
-    sys.exit("[package.metadata.npm] has no " + key)
-print(found.group(1))
-META
-}
-
-package_version="$(read_meta version)"
+# The version follows the release, so every release republishes the assembler
+# it ships and the browser can't fall behind the CLI. A hand-bumped version did
+# exactly that: 0.4.0 stayed on npm from October while twelve releases went by.
+# npm's line was already at 0.4.0 when this started, and 0.0.x sorts below it,
+# so 0.M.P publishes as 0.(M+4).P (0.0.84 -> 0.4.84, 0.1.0 -> 0.5.0); from
+# 1.0.0 the numbers match. Every architecture build shares the version, so
+# @asm198x/z80 0.4.84 and @asm198x/web 0.4.84 are the same release. The release
+# version is [workspace.package] version in the root Cargo.toml (this crate is
+# outside the workspace), and a prerelease suffix fails here rather than
+# publishing a number nobody chose.
+package_version="$(python3 - "$crate_dir/../../Cargo.toml" <<'VERSION'
+import sys, tomllib
+release = tomllib.load(open(sys.argv[1], "rb"))["workspace"]["package"]["version"]
+major, minor, patch = (int(part) for part in release.split("."))
+print(f"0.{minor + 4}.{patch}" if major == 0 else release)
+VERSION
+)"
 
 if [ -z "$arch" ]; then
   package_name="@asm198x/web"

@@ -4,17 +4,23 @@ The [asm198x](https://github.com/asm198x/asm198x) assembler compiled to
 WebAssembly, with a `wasm-bindgen` surface a web page can call. Nothing is
 uploaded anywhere: the assembler runs in the visitor's tab.
 
-The published npm package is **`@asm198x/z80`**, currently version **0.4.0**.
-It assembles Z80/Z80N using `pasmo`, `pasmonext` and `sjasmplus` syntax
-(`sjasm` is an alias). Its version is separate from the native CLI's.
+Three npm packages are published from it, one per build:
 
-The all-architecture `@asm198x/web` bundle and other architecture bundles can
-be built locally; they are not published installation choices. The crate itself
-stays off crates.io: a `wasm-bindgen` surface returning JavaScript values has
-no Rust caller.
+| Package | Assembles |
+|---|---|
+| **`@asm198x/z80`** | Z80/Z80N, in `pasmo`, `pasmonext` and `sjasmplus` syntax (`sjasm` is an alias) |
+| **`@asm198x/mos6502`** | the 6502 family |
+| **`@asm198x/web`** | every architecture |
+
+Every asm198x release publishes all three, at a version that follows the
+release: asm198x 0.0.84 publishes 0.4.84. The offset keeps the line above the
+0.4.0 the packages had before they followed releases; from 1.0.0 the numbers
+match. Other architecture bundles can be built locally. The crate itself stays
+off crates.io: a `wasm-bindgen` surface returning JavaScript values has no Rust
+caller.
 
 ```sh
-npm install @asm198x/z80@0.4.0
+npm install --save-exact @asm198x/z80
 ```
 
 ## Surface
