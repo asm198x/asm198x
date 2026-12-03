@@ -297,8 +297,20 @@ pub(crate) trait Dialect {
     /// generic operand kinds; page branches need the original address here.
     fn resolved_operand(
         &self,
+        _mnemonic: &str,
         _form: &isa::Form,
         _slot: &isa::Operand,
+        _pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        Ok(value)
+    }
+
+    /// Resolve a dialect-specific value in an encoded instruction. The
+    /// engine then applies the piece's displacement or packing rules.
+    fn resolved_piece_operand(
+        &self,
+        _piece: &crate::engine::Piece,
         _pc: i64,
         value: i64,
     ) -> Result<i64, &'static str> {

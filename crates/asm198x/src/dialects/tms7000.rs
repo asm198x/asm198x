@@ -41,6 +41,25 @@ impl Dialect for Tms7000 {
         &isa::tms7000::SET
     }
 
+    fn resolved_operand(
+        &self,
+        mnemonic: &str,
+        _form: &isa::Form,
+        slot: &isa::Operand,
+        _pc: i64,
+        value: i64,
+    ) -> Result<i64, &'static str> {
+        // ASL's bit-test branches calculate the displacement directly,
+        // including signed targets. Its jump and DJNZ forms check the address.
+        if matches!(slot.kind, isa::OperandKind::RelativePc)
+            && !matches!(mnemonic, "BTJO" | "BTJZ" | "BTJOP" | "BTJZP")
+        {
+            asl::branch_address(value, 0xFFFF)
+        } else {
+            Ok(value)
+        }
+    }
+
     /// asl leaves reserved space and `org` gaps as holes; `p2bin`, the converter
     /// that turns asl's object into a binary, fills them with `$FF`. Matching the
     /// reference pipeline byte-for-byte means reserving `$FF`, not `$00`.
@@ -789,6 +808,15 @@ mod tests {
         assert_eq!(bytes(" call *r5\n"), vec![0x9E, 0x05]);
         assert_eq!(bytes(" movd %1234h,r4\n"), vec![0x88, 0x12, 0x34, 0x04]);
         assert_eq!(bytes(" movd r2,r4\n"), vec![0x98, 0x02, 0x04]);
+    }
+
+    #[test]
+    fn relative_branch_checks_the_unsigned_address() {
+        assert_eq!(bytes(" djnz a,0\n"), [0xBA, 0xFE]);
+        assert_eq!(bytes(" org 0fffeh\n djnz a,65535\n"), [0xBA, 0xFF]);
+        assert!(asm(" djnz a,-1\n").is_err());
+        assert!(asm(" btjo r18,r18,-1\n").is_ok());
+        assert!(asm(" org 0fffeh\n djnz a,65536\n").is_err());
     }
 
     #[test]

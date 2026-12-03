@@ -43,6 +43,7 @@ impl Dialect for Cdp1802 {
 
     fn resolved_operand(
         &self,
+        _mnemonic: &str,
         form: &isa::Form,
         _slot: &isa::Operand,
         pc: i64,

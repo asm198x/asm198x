@@ -1800,7 +1800,7 @@ fn assemble_once(
                 for (slot, e) in f.operands.iter().zip(operands.iter()) {
                     let v = e.eval(&symbols, pc, s.line).map_err(|err| s.stamp(err))?;
                     let v = dialect
-                        .resolved_operand(f, slot, pc, v)
+                        .resolved_operand(mnemonic, f, slot, pc, v)
                         .map_err(|message| s.operand_err(message))?;
                     match slot.kind {
                         // Immediates and addresses lay down a value of the
@@ -1908,6 +1908,9 @@ fn assemble_once(
                             let raw = expr
                                 .eval(&symbols, pc, s.line)
                                 .map_err(|err| s.stamp(err))?;
+                            let raw = dialect
+                                .resolved_piece_operand(piece, pc, raw)
+                                .map_err(|message| s.operand_err(message))?;
                             // A branch offset is relative to the address that
                             // follows this value (the next instruction) — the
                             // claimed address inside a relocated block, for the
@@ -1965,6 +1968,9 @@ fn assemble_once(
                             let raw = expr
                                 .eval(&symbols, pc, s.line)
                                 .map_err(|err| s.stamp(err))?;
+                            let raw = dialect
+                                .resolved_piece_operand(piece, pc, raw)
+                                .map_err(|message| s.operand_err(message))?;
                             if *scale != 1 && raw % *scale != 0 {
                                 return Err(s.operand_err(format!(
                                     "{what} ({raw}) is not a multiple of {scale}"
