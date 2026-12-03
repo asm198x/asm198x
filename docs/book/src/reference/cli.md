@@ -584,11 +584,12 @@ without writing assembly outputs, use `--message-format=json --no-save`
 without output options.
 
 SjASMPlus `SAVENEX OPEN`, `CORE`, `AUTO` and `CLOSE` produce a separate NEX
-V1.2 executable from `DEVICE ZXSPECTRUMNEXT` memory. `AUTO` saves nonzero banks
-as they stand when that command is reached; `CLOSE` finalizes the header.
-The library describes this file as an artifact with format `nex`, while `bytes`
-continues to hold the raw assembled code. Loading screens, appended files,
-other SAVENEX commands and explicit V1.3 output remain unsupported.
+executable from `DEVICE ZXSPECTRUMNEXT` memory: V1.2, or V1.3 when `OPEN` asks
+for file version 3. `AUTO` saves nonzero banks as they stand when that command
+is reached; `CLOSE` finalizes the header. The library describes this file as an
+artifact with format `nex`, while `bytes` continues to hold the raw assembled
+code. Loading screens, appended files, the other SAVENEX commands, and the V1.3
+checksum that `SAVENEX CFG3` asks for remain unsupported.
 
 Artifact destinations are checked against source files, the primary image and
 sidecars before writing. This includes existing hard links and symbolic links.

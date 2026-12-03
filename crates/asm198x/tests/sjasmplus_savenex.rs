@@ -18,16 +18,8 @@ fn native_nex_images_and_refusals_match_both_targets_and_formatter() {
             asm198x::assemble_sjasmplus_next,
         ] {
             let result = assemble(source);
-            // V1.3 and appended input files are separate, explicit unsupported
-            // boundaries of the approved V1.2 slice.
-            if case["exit"] != 0 || name == "open_8" {
+            if case["exit"] != 0 {
                 assert!(result.is_err(), "{name}: refusal");
-                if name == "open_8" {
-                    assert_eq!(
-                        result.expect_err("V1.3 boundary").code,
-                        asm198x::Code::UnsupportedFeature
-                    );
-                }
                 continue;
             }
             let result = result.unwrap_or_else(|e| panic!("{name}: {e:?}"));
