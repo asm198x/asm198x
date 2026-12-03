@@ -1,4 +1,5 @@
 # SjASMPlus verdicts Lang198x's path does not match yet: cpu, suite, case,
 # the plan step that covers it, and what went wrong. Written by
 # ASM198X_RECORD_NOT_YET=1; it may only shrink.
+Z80	Fixture savenex	open_8	4 device and output	SAVENEX V1.3 output is not implemented
 Z80	Probe	ADD ADC SBC lone operand under abfw	3 data, symbols and layout	`OPT --syntax=w` is not supported yet (Lang198x's SjASMPlus front end)

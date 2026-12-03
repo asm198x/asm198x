@@ -5,9 +5,9 @@
 //! `verdict_replay.rs` replays them through the shared Z80 core, including
 //! the curriculum digests when code-samples is checked out, and so is every
 //! case of the SjASMPlus 1.24.0 fixtures the `sjasmplus_*` suites record,
-//! whether it was refused and what it wrote. `sjasmplus-savenex.json` is not:
-//! its cases record NEX files, which this gate does not read. Neither
-//! messages, warnings nor `DISPLAY` output are compared. A case may
+//! whether it was refused and what it wrote, and every case of
+//! `sjasmplus-savenex.json`, with each file it wrote. Neither messages,
+//! warnings nor `DISPLAY` output are compared. A case may
 //! differ only if `fixtures/sjasmplus-lang198x-not-yet.tsv` names it, with
 //! the step of Lang198x's SjASMPlus plan that covers it, and a named verdict
 //! that matches fails the test, so the list only shrinks. The new path
@@ -189,6 +189,65 @@ fn recorded(fixture: &str, text: &str) -> Vec<Recorded> {
     cases
 }
 
+/// Each `sjasmplus-savenex.json` case, by name, and how the new path
+/// differed from it, if it did: refused or accepted, the raw bytes, and
+/// each file the case wrote, by name and bytes. SjASMPlus overwrites a
+/// file saved twice, so the last image of each name is the one compared.
+/// The fixture was recorded on 1.21.0; each case was run again on 1.24.0,
+/// which gave the same exit and the same files for all 70.
+fn nex_cases() -> Vec<(String, Option<String>)> {
+    let facts: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/sjasmplus-savenex.json"))
+            .expect("the fixture reads");
+    let mut cases = Vec::new();
+    for case in facts["cases"].as_array().into_iter().flatten() {
+        let name = case["name"].as_str().expect("a case is named").to_owned();
+        let source = case["source"].as_str().expect("a case has its source");
+        let made = asm198x::assemble_sjasmplus_lang198x(source, false);
+        let difference = match (case["exit"] == 0, made) {
+            (false, Ok(_)) => Some("accepted what SjASMPlus refuses".to_owned()),
+            (false, Err(_)) => None,
+            (true, Err(error)) => Some(error.message),
+            (true, Ok(result)) => {
+                let mut wrote: BTreeMap<String, String> = BTreeMap::new();
+                for artifact in &result.artifacts {
+                    let hex: String = artifact.bytes.iter().map(|b| format!("{b:02x}")).collect();
+                    wrote.insert(artifact.name.clone(), hex);
+                }
+                wrote.insert(
+                    "raw.bin".to_owned(),
+                    result.bytes.iter().map(|b| format!("{b:02x}")).collect(),
+                );
+                let expected: BTreeMap<String, String> = case["outputs"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .map(|output| {
+                        (
+                            output["name"].as_str().expect("a named output").to_owned(),
+                            output["hex"]
+                                .as_str()
+                                .unwrap_or_default()
+                                .to_ascii_lowercase(),
+                        )
+                    })
+                    .collect();
+                let names: BTreeSet<&String> = wrote.keys().chain(expected.keys()).collect();
+                names
+                    .into_iter()
+                    .find_map(|file| match (wrote.get(file), expected.get(file)) {
+                        (Some(made), Some(native)) if made == native => None,
+                        (Some(_), Some(_)) => Some(format!("`{file}` differs")),
+                        (Some(_), None) => Some(format!("wrote `{file}`, which SjASMPlus did not")),
+                        (None, _) => Some(format!("did not write `{file}`")),
+                    })
+            }
+        };
+        cases.push((name, difference));
+    }
+    cases
+}
+
 /// The listed verdicts, each with its step and reason.
 fn not_yet() -> BTreeMap<Case, (String, String)> {
     let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(NOT_YET);
@@ -348,6 +407,13 @@ fn every_sjasmplus_verdict_matches_through_lang198x() {
             if let Some(reason) = difference {
                 differ.entry(key).or_insert(reason);
             }
+        }
+    }
+    for (name, difference) in nex_cases() {
+        checked += 1;
+        if let Some(reason) = difference {
+            let key = ("Z80".to_owned(), "Fixture savenex".to_owned(), name);
+            differ.entry(key).or_insert(reason);
         }
     }
     eprintln!(
