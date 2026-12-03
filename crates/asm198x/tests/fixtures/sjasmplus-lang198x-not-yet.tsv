@@ -14,7 +14,6 @@ Z80	Fixture forward-equ	cases 32 incbin_pc	4 device and output	Expected a file n
 Z80	Fixture forward-equ	cases 33 incbin_label	4 device and output	Expected a file name
 Z80	Fixture forward-equ	cases 34 include_forward_equ	4 device and output	`values.inc` was not found
 Z80	Fixture forward-equ	cases 35 include_after_struct	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
-Z80	Fixture forward-equ	cases 6 division	3 data, symbols and layout	division by zero in expression
 Z80	Fixture logical-expressions	cases 184 struct_assert	3 data, symbols and layout	this line is not assembled yet (Lang198x's SjASMPlus front end)
 Z80	Fixture remainder	cases 233 struct	3 data, symbols and layout	Identifier expected but 'S'found
 Z80	Probe	ADD ADC SBC lone operand under abfw	3 data, symbols and layout	`OPT` is not lowered yet (Lang198x's SjASMPlus front end)
