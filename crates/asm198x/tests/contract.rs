@@ -49,12 +49,9 @@ fn second_cpu_returns_same_shape() {
 #[test]
 fn vasm_warned_carries_warnings_in_the_unified_shape() {
     let r: AssemblyResult =
-        asm198x::assemble_vasm_warned("\tandi #$1234,ccr\n").expect("vasm assembles");
-    // The oversize immediate to CCR is a vasm advisory, surfaced on the result.
-    assert!(
-        !r.warnings.is_empty(),
-        "the CCR oversize advisory rides the unified warnings field"
-    );
+        asm198x::assemble_vasm_warned("\tmoveq #255,d0\n").expect("vasm assembles");
+    assert_eq!(r.warnings.len(), 1);
+    assert!(r.warnings[0].message.contains("using signed MOVEQ operand"));
     assert_eq!(r.origin, None, "a vasm linked image has no flat origin");
 }
 
