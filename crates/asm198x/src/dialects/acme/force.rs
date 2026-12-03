@@ -527,7 +527,7 @@ pub(super) fn choose_mode(
         // `lda p` after `sta p` and `p = $70` is `AD 70 00`, with ACME's
         // oversized-mode warning.
         (None, None) if tainted => return by_value_in(operand, offers, &BTreeMap::new()),
-        (None, None) if target.is_m65() && offers.iter().flatten().count() > 1 => {
+        (None, None) if offers.iter().flatten().count() > 1 => {
             // ACME requires a width when a known negative address has both
             // a base-page and an absolute form.
             if let OperandSyntax::Direct(expr) | OperandSyntax::Indexed(expr, _) = &operand
