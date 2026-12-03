@@ -407,7 +407,7 @@ async function audit(plan, target, dist, { corruptOutput = false, corruptArchive
         }
         write('nex.asm', fact.source); write('nex.bin', 'previous image');
         const p = run(['--dialect', 'sjasmplus', '--message-format', 'json', 'nex.asm', '-o', 'nex.bin']);
-        if (fact.exit === 0 && fact.name !== 'open_8') {
+        if (fact.exit === 0) {
           assert.equal(p.status, 0, fact.name + ': ' + p.stderr);
           for (const output of fact.outputs) {
             assert.deepEqual(read(output.name === 'raw.bin' ? 'nex.bin' : output.name), Buffer.from(output.hex, 'hex'), fact.name + ': ' + output.name);
