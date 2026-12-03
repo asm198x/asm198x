@@ -11,6 +11,7 @@ use super::{
     AsmError, DEF_MARK, Expr, Node, Operation, Statement, fold_const, parse_op, pc_ds_parts,
     rs_definition, split_first_word, split_top_level, value,
 };
+use crate::engine::BinOp;
 
 // ---------------------------------------------------------------------------
 // Conditional evaluation — rgbasm's `CondEval`.
@@ -212,7 +213,7 @@ impl crate::ast::CondEval for RgbasmEval {
         {
             self.consts.insert(sym.qualified.clone(), v);
         }
-        out.push(Statement {
+        let stmt = Statement {
             line,
             file: node.span.file,
             label: node.label.as_ref().map(|s| s.qualified.clone()),
@@ -221,7 +222,28 @@ impl crate::ast::CondEval for RgbasmEval {
             xor_mask: 0,
             instruction_set: None,
             extension_set: None,
-        });
+        };
+        if let Some(Operation::Instruction {
+            mnemonic, operands, ..
+        }) = &stmt.op
+            && mnemonic == "LDH"
+            && let [Expr::Lo(address)] = operands.as_slice()
+        {
+            // Check the full address at the instruction's PC after section
+            // placement. Only the operand that goes to the encoder is narrowed.
+            let page = Expr::Bin(BinOp::Shr, address.clone(), Box::new(Expr::Num(8)));
+            let cond = Expr::Bin(BinOp::Eq, Box::new(page), Box::new(Expr::Num(0xff)));
+            out.push(Statement {
+                label: None,
+                op: Some(Operation::Assert {
+                    cond,
+                    fatal: true,
+                    message: "LDH address must be in $FF00–$FFFF".to_string(),
+                }),
+                ..stmt.clone()
+            });
+        }
+        out.push(stmt);
         Ok(())
     }
 }
