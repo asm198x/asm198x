@@ -9,22 +9,54 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.84](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.83...asm198x-v0.0.84) - 2026-12-03
 
-### Added
+### Changed
 
-- *(ca65)* give ca65's bytes where it contradicts the CPU, bugs included
-- *(pasmonext)* copy PasmoNext's passes, bugs included
+- **`pasmo` and `pasmonext` now assemble what PasmoNext 0.1.3 assembles,
+  bugs included,** under 198x's new decision to copy the reference
+  ([#1172](https://github.com/asm198x/asm198x/pull/1172)). Each line
+  PasmoNext reads other than as written now gets PasmoNext's bytes, with a
+  warning saying what it does. Before, these lines were refused:
+  - miscompiles such as `sbc hl,1234h` (the Next's `ADD HL,nn`) and
+    `ld h,ixh` (`LD IXH,IXH`);
+  - the Next's `push nn`, written low byte first;
+  - text PasmoNext never reads, as in `org 5 junk` or after `ENDM`;
+  - `ret:`, `HEX 0ABh` and a name's `$`, so `ab$c` is `ac`.
 
-### Dependencies
+  Across passes, a byte an earlier pass wrote where the last pass writes
+  nothing stays in the program. A name only an earlier pass defined keeps
+  that pass's value. `RB` without `RSSET` ends in PasmoNext's phase error.
+  The one exception is `HEX` with a pair that does not start with a hex
+  digit, where PasmoNext writes a byte it never set; that line is still
+  refused.
+- **The `ca65` dialect now gives ca65 V2.19's bytes where ca65 goes against
+  the CPU or its manual,** under 198x's new decision to copy the reference
+  ([#1176](https://github.com/asm198x/asm198x/pull/1176)). Each such line
+  now gets ca65's bytes, with a warning saying what ca65 does:
+  - a bare `cop` is `$02`;
+  - on the M740, `INC A` and `DEC A` are `$1A` and `$3A`;
+  - on the M740, `LDM` lays the address first;
+  - on the M740, a bit branch on A lands a byte early.
 
-- *(deps)* take lang198x-z80-asm 0.3.17, clearing the SjASMPlus gate's mutant cases
-- *(deps)* take lang198x-ca65 0.0.37, which copies ca65's bugs
-- *(deps)* take lang198x-z80-asm 0.3.16, which copies PasmoNext's bugs
+  The M740's `FST` and `SLW` now assemble, as `$E2` and `$C2`. `scrcode`
+  follows cc65's own packages, so `scrcode 1+1` in `cbm` is `$02`.
+  `.exitmacro` inside a `.repeat` lets the repeat finish first. Only
+  `sprintf-raw-flags` is still a difference, because ca65's result there
+  depends on memory it never sets.
+- **`pasmo` now means Julian Albo's Pasmo, and a later release refuses it
+  until Asm198x assembles that tool.** It used to name PasmoNext 0.1.3 for a
+  plain Z80, a mode PasmoNext does not have: PasmoNext always takes the
+  Z80N's instructions. `pasmo` still assembles as before, and its warning now
+  names the replacement, `--dialect pasmonext --cpu z80`, which assembles
+  the same bytes ([#1180](https://github.com/asm198x/asm198x/pull/1180)).
 
 ### Fixed
 
-- *(cli)* say `pasmo` means Julian Albo's Pasmo, and name its replacement
-- *(z8000)* accept ASL exchange and load-multiple operands
-- *(sjasmplus)* cut values past SjASMPlus's ranges as it does, on the new path
+- **vasm:** Immediate operands can contain a quoted comma, as in
+  `move.b #',',(a3)+`. Branches also accept scoped local labels named
+  `.w` and `.l` ([#1171](https://github.com/asm198x/asm198x/pull/1171)).
+- Match ASL's Z8000 operand syntax for memory-first `EX` and `EXB`, and allow
+  an `LDM` count without a leading `#`
+  ([#1179](https://github.com/asm198x/asm198x/pull/1179)).
 
 ## [0.0.83](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.82...asm198x-v0.0.83) - 2026-12-02
 
