@@ -249,5 +249,3 @@ Z80N	sjasmplus	#1164	mutant: ADD HL,A,A
 Z80N	sjasmplus	#1164	mutant: JP (C),(C)
 Z80N	sjasmplus	#1164	mutant: MIRROR
 Z80N	sjasmplus	#1164	mutant: PUSH $1234,$1234
-sm83	rgbasm	#1163	mutant: jr z,65536
-sm83	rgbasm	#1163	mutant: ld hl,sp+-32769
