@@ -1,8 +1,15 @@
-//! Deterministic no-screen NEX V1.2 serialization, independent of the assembler.
+//! Deterministic no-screen NEX V1.2 and V1.3 serialization, independent of
+//! the assembler.
 //!
 //! Layout and original-writer provenance:
 //! <https://github.com/stevehill1981/198x/blob/2f50de4ff77f136a1edf65f8412fe35377553bf4/reference/by-system/sinclair-zx-spectrum/sjasmplus-nex-v1.2.md>.
-//! Native SjASMPlus 1.21.0 differential images cover the complete byte stream.
+//! Native SjASMPlus 1.21.0 differential images cover the complete byte stream,
+//! and 1.24.0 gives the same images.
+//!
+//! A V1.3 file, which `SAVENEX OPEN`'s file version 3 asks for, differs here
+//! only in its version and in the offset of its first bank, as SjASMPlus
+//! 1.24.0's `SNexFile::finalizeFile` writes them. Its checksum comes only with
+//! `SAVENEX CFG3`, which is not written yet, so it is never set.
 
 use std::fmt;
 
@@ -58,6 +65,8 @@ pub(crate) struct Image {
     header: [u8; 512],
     data: Vec<u8>,
     last: Option<usize>,
+    /// Whether the file is V1.3 rather than V1.2.
+    v1_3: bool,
 }
 
 impl Image {
@@ -73,7 +82,13 @@ impl Image {
             header,
             data: Vec::new(),
             last: None,
+            v1_3: false,
         })
+    }
+
+    /// Makes the file V1.3, as `SAVENEX OPEN`'s file version 3 does.
+    pub(crate) fn v1_3(&mut self) {
+        self.v1_3 = true;
     }
 
     pub(crate) fn core(&mut self, version: [u8; 3]) {
@@ -120,8 +135,15 @@ impl Image {
         if self.header[66..130].iter().any(|v| *v != 0) {
             return Err(Error::ExtendedRam);
         }
+        let mut header = self.header;
+        if self.v1_3 {
+            header[7] = b'3';
+            // `banksOffset`: the first bank follows the header, as no
+            // palette, screen or copper code is written here.
+            header[144..148].copy_from_slice(&512u32.to_le_bytes());
+        }
         let mut out = Vec::with_capacity(512 + self.data.len());
-        out.extend_from_slice(&self.header);
+        out.extend_from_slice(&header);
         out.extend_from_slice(&self.data);
         Ok(out)
     }

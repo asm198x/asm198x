@@ -2546,14 +2546,8 @@ fn apply_nex(
             let stack = v.get(1).copied().unwrap_or(0xfffe);
             let entry = v.get(2).copied().unwrap_or(0);
             let version = v.get(3).copied().unwrap_or(0);
-            match version {
-                0 | 2 => {}
-                3 => {
-                    return Err(s
-                        .err("SAVENEX V1.3 output is not implemented")
-                        .with_code(crate::contract::Code::UnsupportedFeature));
-                }
-                _ => return Err(s.err("[SAVENEX] only file version 2 or 3 can be enforced")),
+            if !matches!(version, 0 | 2 | 3) {
+                return Err(s.err("[SAVENEX] only file version 2 or 3 can be enforced"));
             }
             let entry = usize::try_from(entry)
                 .ok()
@@ -2595,10 +2589,14 @@ fn apply_nex(
                     );
                 }
             }
+            let mut image = crate::nex::Image::new(entry_pc as u16, sp, entry)
+                .map_err(|e| s.err(e.to_string()))?;
+            if version == 3 {
+                image.v1_3();
+            }
             *session = Some(NexSession {
                 name: name.clone(),
-                image: crate::nex::Image::new(entry_pc as u16, sp, entry)
-                    .map_err(|e| s.err(e.to_string()))?,
+                image,
                 span: Span::in_file(s.file, s.line as u32, 0),
             });
         }
