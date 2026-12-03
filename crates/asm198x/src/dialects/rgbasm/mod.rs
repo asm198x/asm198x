@@ -3244,6 +3244,34 @@ mod tests {
     }
 
     #[test]
+    fn jr_wraps_the_address_but_checks_the_signed_displacement() {
+        let output = asm(" jr z,65536\n").expect("wrapped target");
+        assert_eq!(output.bytes, [0x28, 0xFE]);
+        assert_eq!(output.warnings.len(), 1);
+        assert_eq!(bytes(" jr $ffff\n"), [0x18, 0xFD]);
+        assert_eq!(bytes(" jr 129\n"), [0x18, 0x7F]);
+        assert_eq!(bytes(" jr $ff82\n"), [0x18, 0x80]);
+        for source in [" jr 130\n", " jr $ff81\n"] {
+            assert!(asm(source).is_err(), "{source}");
+        }
+    }
+
+    #[test]
+    fn stack_displacements_follow_rgbds_truncation_warnings() {
+        let output =
+            asm(" ld hl,sp+-32769\n add sp,128\n ld hl,sp-128\n").expect("stack displacements");
+        assert_eq!(output.bytes, [0xF8, 0xFF, 0xE8, 0x80, 0xF8, 0x80]);
+        assert_eq!(output.warnings.len(), 2);
+        let linked = asm(
+            "SECTION \"code\", ROM0[0]\n ld hl,sp+target-$fe81\n ld hl,sp+target-$fe80\n\
+             SECTION \"stack\", HRAM[$ff80]\ntarget: ds 1\n",
+        )
+        .expect("linked stack displacements");
+        assert_eq!(linked.bytes, [0xF8, 0xFF, 0xF8, 0]);
+        assert_eq!(linked.warnings.len(), 1);
+    }
+
+    #[test]
     fn alu_one_and_two_operand() {
         // rgbasm accepts both `sub b` and `sub a, b`.
         assert_eq!(bytes(" sub b\n"), vec![0x90]);

@@ -213,7 +213,7 @@ impl crate::ast::CondEval for RgbasmEval {
         {
             self.consts.insert(sym.qualified.clone(), v);
         }
-        let stmt = Statement {
+        let mut stmt = Statement {
             line,
             file: node.span.file,
             label: node.label.as_ref().map(|s| s.qualified.clone()),
@@ -223,28 +223,90 @@ impl crate::ast::CondEval for RgbasmEval {
             instruction_set: None,
             extension_set: None,
         };
-        if let Some(Operation::Instruction {
-            mnemonic, operands, ..
-        }) = &stmt.op
-            && mnemonic == "LDH"
-            && let [Expr::Lo(address)] = operands.as_slice()
-        {
-            // Check the full address at the instruction's PC after section
-            // placement. Only the operand that goes to the encoder is narrowed.
-            let page = Expr::Bin(BinOp::Shr, address.clone(), Box::new(Expr::Num(8)));
-            let cond = Expr::Bin(BinOp::Eq, Box::new(page), Box::new(Expr::Num(0xff)));
+        if let Some(check) = self.check_instruction_operand(&mut stmt) {
             out.push(Statement {
                 label: None,
-                op: Some(Operation::Assert {
-                    cond,
-                    fatal: true,
-                    message: "LDH address must be in $FF00–$FFFF".to_string(),
-                }),
+                op: Some(check),
                 ..stmt.clone()
             });
         }
         out.push(stmt);
         Ok(())
+    }
+}
+
+impl RgbasmEval {
+    /// Schedule checks at the instruction's PC after section placement and
+    /// give the encoder the narrowed value expected by the instruction form.
+    fn check_instruction_operand(&self, stmt: &mut Statement) -> Option<Operation> {
+        let Some(Operation::Instruction {
+            mnemonic,
+            mode,
+            operands,
+        }) = &mut stmt.op
+        else {
+            return None;
+        };
+        let [operand] = operands.as_mut_slice() else {
+            return None;
+        };
+        match (mnemonic.as_str(), *mode) {
+            ("LDH", _) => {
+                let Expr::Lo(address) = operand else {
+                    return None;
+                };
+                let page = binary(BinOp::Shr, *address.clone(), Expr::Num(8));
+                Some(Operation::Assert {
+                    cond: binary(BinOp::Eq, page, Expr::Num(0xff)),
+                    fatal: true,
+                    message: "LDH address must be in $FF00–$FFFF".to_string(),
+                })
+            }
+            ("JR", _) => {
+                let check =
+                    truncation_warning(operand, -0x10000, 0xffff, "JR target is not 16-bit");
+                // RGBLINK measures in the CPU's 16-bit address space. Give the
+                // normal relative form an equivalent target so it can still
+                // enforce the signed byte range.
+                let next = binary(BinOp::Add, Expr::Pc, Expr::Num(2));
+                let target = binary(BinOp::And, operand.clone(), Expr::Num(0xffff));
+                let distance = binary(BinOp::Sub, target, next.clone());
+                *operand = binary(BinOp::Add, next, signed_low_bits(distance, 16));
+                Some(check)
+            }
+            ("LD", "hl,sp+D") | ("ADD", "sp,D") => {
+                let (min, max, message) = if fold_const(operand, &self.consts, stmt.line).is_ok() {
+                    (-128, 127, "Stack displacement is not signed 8-bit")
+                } else {
+                    // A relocated byte follows RGBLINK's generic byte check.
+                    (-256, 255, "Relocated stack displacement is not 8-bit")
+                };
+                let check = truncation_warning(operand, min, max, message);
+                *operand = signed_low_bits(operand.clone(), 8);
+                Some(check)
+            }
+            _ => None,
+        }
+    }
+}
+
+fn binary(op: BinOp, left: Expr, right: Expr) -> Expr {
+    Expr::Bin(op, Box::new(left), Box::new(right))
+}
+
+fn signed_low_bits(value: Expr, bits: u32) -> Expr {
+    let sign = Expr::Num(1 << (bits - 1));
+    let low = binary(BinOp::And, value, Expr::Num((1 << bits) - 1));
+    binary(BinOp::Sub, binary(BinOp::Xor, low, sign.clone()), sign)
+}
+
+fn truncation_warning(value: &Expr, min: i64, max: i64, message: &str) -> Operation {
+    let lower = binary(BinOp::Ge, value.clone(), Expr::Num(min));
+    let upper = binary(BinOp::Le, value.clone(), Expr::Num(max));
+    Operation::Assert {
+        cond: binary(BinOp::LogAnd, lower, upper),
+        fatal: false,
+        message: message.to_string(),
     }
 }
 

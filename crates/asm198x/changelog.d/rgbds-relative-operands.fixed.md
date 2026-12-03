@@ -1,0 +1,1 @@
+- Match RGBDS 1.0.4's wrapped `JR` targets and signed stack displacement truncation warnings.
