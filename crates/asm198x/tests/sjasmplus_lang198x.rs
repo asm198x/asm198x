@@ -407,3 +407,61 @@ fn curriculum(key: &str) -> Option<String> {
     let source = std::fs::read_to_string(root.join(relpath)).ok()?;
     (sha256_hex(source.as_bytes()) == source_digest).then_some(source)
 }
+
+/// Values at and past the edges of SjASMPlus's `check8` and `check16`,
+/// measured on SjASMPlus 1.24.0: the line, whether it is for the Z80N, the
+/// bytes SjASMPlus wrote and the warning it gave, if any. A byte takes
+/// -256 to 255 and a word -65536 to 65535 without a word; past that, the
+/// low bits are kept with the warning. A word in a computed instruction,
+/// such as the Z80N's `add hl,nn`, answers to the same rule. A byte past
+/// its range is left out: lowering keeps its low bits before the engine
+/// sees it, so its warning is not given yet (plan part 3a).
+const RANGES: &[(&str, bool, &[u8], Option<&str>)] = &[
+    (" ld a,-256", false, &[0x3E, 0x00], None),
+    (" ld bc,-65536", false, &[0x01, 0x00, 0x00], None),
+    (" jp -32769", false, &[0xC3, 0xFF, 0x7F], None),
+    (
+        " ld bc,65536",
+        false,
+        &[0x01, 0x00, 0x00],
+        Some("value 0x10000 is truncated to 16bit value: 0x0000"),
+    ),
+    (
+        " jp 70000",
+        false,
+        &[0xC3, 0x70, 0x11],
+        Some("value 0x11170 is truncated to 16bit value: 0x1170"),
+    ),
+    (" add hl,-32769", true, &[0xED, 0x34, 0xFF, 0x7F], None),
+    (" add hl,-65536", true, &[0xED, 0x34, 0x00, 0x00], None),
+    (
+        " add hl,65536",
+        true,
+        &[0xED, 0x34, 0x00, 0x00],
+        Some("value 0x10000 is truncated to 16bit value: 0x0000"),
+    ),
+    (
+        " add hl,-70000",
+        true,
+        &[0xED, 0x34, 0x90, 0xEE],
+        Some("value 0xFFFEEE90 is truncated to 16bit value: 0xEE90"),
+    ),
+    (" push -32769", true, &[0xED, 0x8A, 0x7F, 0xFF], None),
+    (
+        " push 70000",
+        true,
+        &[0xED, 0x8A, 0x11, 0x70],
+        Some("value 0x11170 is truncated to 16bit value: 0x1170"),
+    ),
+];
+
+#[test]
+fn values_past_sjasmplus_ranges_are_cut_with_its_warning() {
+    for &(line, z80n, bytes, warning) in RANGES {
+        let result = asm198x::assemble_sjasmplus_lang198x(&format!("{line}\n"), z80n)
+            .unwrap_or_else(|error| panic!("{line}: {}", error.message));
+        assert_eq!(result.bytes, bytes, "{line}");
+        let warnings: Vec<&str> = result.warnings.iter().map(|w| w.message.as_str()).collect();
+        assert_eq!(warnings, warning.into_iter().collect::<Vec<_>>(), "{line}");
+    }
+}

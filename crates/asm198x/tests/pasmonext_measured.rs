@@ -393,3 +393,38 @@ fn what_pasmonext_drops_or_misreads_is_assembled_as_it_does_with_a_warning() {
         );
     }
 }
+
+/// The two Z80N instructions lowering builds byte by byte with a word in
+/// them, measured on PasmoNext 0.1.3 at and past a word's edges. PasmoNext
+/// keeps values to 16 bits, so none is refused or warned of; the engine's
+/// rule for such a word must not change that.
+#[test]
+fn computed_words_keep_pasmonexts_16_bits() {
+    let measured: &[(&str, &[u8])] = &[
+        (" add hl,-1", &[0xED, 0x34, 0xFF, 0xFF]),
+        (" add hl,-32769", &[0xED, 0x34, 0xFF, 0x7F]),
+        (" add hl,-70000", &[0xED, 0x34, 0x90, 0xEE]),
+        (" add hl,65536", &[0xED, 0x34, 0x00, 0x00]),
+        (" add hl,70000", &[0xED, 0x34, 0x70, 0x11]),
+        (" push 65535", &[0xED, 0x8A, 0xFF, 0xFF]),
+        (" push 65536", &[0xED, 0x8A, 0x00, 0x00]),
+        (" push 70000", &[0xED, 0x8A, 0x70, 0x11]),
+    ];
+    for &(line, bytes) in measured {
+        let result = asm198x::assemble_pasmonext(&format!("{line}\n"))
+            .unwrap_or_else(|error| panic!("{line}: {}", error.message));
+        assert_eq!(result.bytes, bytes, "{line}");
+        assert!(
+            result
+                .warnings
+                .iter()
+                .all(|w| !w.message.contains("truncated")),
+            "{line}: {:?}",
+            result
+                .warnings
+                .iter()
+                .map(|w| &w.message)
+                .collect::<Vec<_>>()
+        );
+    }
+}

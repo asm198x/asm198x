@@ -1144,14 +1144,8 @@ fn assemble_once(
     // Pass 2 — emit.
     let byte_policy = dialect.oversized_byte_policy();
     let operand_policy = dialect.oversized_operand_policy();
-    // One answer per dialect, used at every width — see `accepts_negative_values`.
-    let floor = |bytes: u32| -> i64 {
-        if dialect.accepts_negative_values() {
-            -(1i64 << (bytes * 8 - 1))
-        } else {
-            0
-        }
-    };
+    // One answer per dialect, used at every width — see `quiet_floor`.
+    let floor = |bytes: u32| -> i64 { dialect.quiet_floor(bytes) };
     let gap_fill = dialect.gap_fill();
     // The image length as of the last operation that actually *wrote* data.
     // Reservations and `org` gaps advance the counter without contributing, so
@@ -1919,6 +1913,33 @@ fn assemble_once(
                             // would be off by the block's offset.
                             let next = origin + pseudo + bytes.len() as i64 + i64::from(*width);
                             let v = if *rel { raw - next } else { raw };
+                            // A plain byte or word answers to the dialect's
+                            // policy, as an operand matched in the ISA does.
+                            let plain =
+                                !*rel && !*signed && !matches!(operand_policy, Oversize::Error);
+                            if plain && *width == 1 {
+                                emit_byte(
+                                    &mut bytes,
+                                    v,
+                                    floor(1),
+                                    operand_policy,
+                                    &mut warnings,
+                                    s,
+                                )?;
+                                continue;
+                            }
+                            if plain && *width == 2 {
+                                push_word(
+                                    &mut bytes,
+                                    v,
+                                    s,
+                                    set.endianness,
+                                    floor(2),
+                                    operand_policy,
+                                    &mut warnings,
+                                )?;
+                                continue;
+                            }
                             emit_value(&mut bytes, v, *width, *rel || *signed, set.endianness, s)
                                 .map_err(|error| {
                                 if *rel {
