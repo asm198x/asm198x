@@ -13,10 +13,11 @@ instead. If you are deciding whether to move a project that already builds, what
 you need is not reassurance — it is to know what will change.
 
 <!-- generated: xtask divergences --markdown -->
-1 tracked difference across 1 recorded case.
+2 tracked differences across 10 recorded cases.
 
 | Difference | CPU | Dialect | Reference tool | Cases |
 |---|---|---|---|---|
+| [`issue-1208`](https://github.com/asm198x/asm198x/issues/1208) | Z80 | sjasmplus | sjasmplus | 9 |
 | `sprintf-raw-flags` | 6502 | ca65 | ca65 | 1 |
 <!-- /generated -->
 
