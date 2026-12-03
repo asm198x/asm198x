@@ -3903,7 +3903,7 @@ fn vasm_error_in_included_file_names_that_file_with_its_chain() {
 /// CLI prints `w.inc: …`, not the root input's name.
 #[test]
 fn vasm_warning_in_included_file_names_that_file() {
-    let loader = MemoryLoader::new().text("w.inc", "\tmoveq #999,d0\n");
+    let loader = MemoryLoader::new().text("w.inc", "\tmoveq #255,d0\n");
     let r = assemble_vasm_warned_files("\tinclude \"w.inc\"\n\trts\n", "main.s", &loader)
         .expect("warns, not errors");
     assert_eq!(r.warnings.len(), 1);

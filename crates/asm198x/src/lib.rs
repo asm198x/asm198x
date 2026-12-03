@@ -2348,42 +2348,30 @@ mod tests {
     }
 
     #[test]
-    fn vasm_out_of_range_ccr_sr_immediate_warns_not_errors() {
-        // vasm warns (2037) but still assembles an out-of-range immediate to
-        // CCR (byte) / SR (word); asm198x mirrors that — same bytes, plus a
-        // non-fatal warning. In-range immediates warn about nothing.
-        let r = assemble_vasm_warned("\tandi #$1234,ccr\n").expect("ccr");
-        assert_eq!(r.bytes, vec![0x02, 0x3C, 0x12, 0x34]); // byte-identical to vasm
-        assert_eq!(r.warnings.len(), 1);
-        assert_eq!(r.warnings[0].line, 1);
-        assert!(r.warnings[0].message.contains("out of range"));
+    fn vasm_refuses_out_of_range_ccr_and_sr_immediates() {
+        // vasm 2.0f reports error 2037 for both operands.
+        for src in ["\tandi #$1234,ccr\n", "\tandi #$12345,sr\n"] {
+            let error = assemble_vasm_warned(src).expect_err(src);
+            assert_eq!(error.line, 1);
+            assert!(error.message.contains("immediate operand out of range"));
+        }
 
-        let r = assemble_vasm_warned("\tandi #$12345,sr\n").expect("sr");
-        assert_eq!(r.bytes, vec![0x02, 0x7C, 0x23, 0x45]);
-        assert_eq!(r.warnings.len(), 1);
-
-        // In range: CCR byte ($FF) and SR word ($FFFF) raise no warning.
         let r = assemble_vasm_warned("\tandi #$ff,ccr\n\tandi #$ffff,sr\n").expect("ok");
+        assert_eq!(r.bytes, [0x02, 0x3c, 0x00, 0xff, 0x02, 0x7c, 0xff, 0xff]);
         assert!(r.warnings.is_empty());
     }
 
     #[test]
-    fn vasm_out_of_range_immediates_warn_and_match_vasm() {
-        // vasm warns (not errors) on an over-range immediate and keeps the low
-        // bits; asm198x mirrors that — same bytes, plus a non-fatal warning.
-        // (Previously asm198x errored on moveq/addq/trap and masked byte moves.)
-        let cases: &[(&str, &[u8])] = &[
-            ("\tmove.b #$1234,d0\n", &[0x10, 0x3C, 0x12, 0x34]),
-            ("\tmoveq #$1FF,d0\n", &[0x70, 0xFF]),
-            ("\taddq.w #9,d0\n", &[0x52, 0x40]),
-            ("\ttrap #16\n", &[0x4E, 0x50]),
-        ];
-        for (src, want) in cases {
-            let r = assemble_vasm_warned(src).expect(src);
-            assert_eq!(r.bytes, *want, "bytes for {src:?}");
-            assert_eq!(r.warnings.len(), 1, "one warning for {src:?}");
+    fn vasm_refuses_out_of_range_immediates() {
+        for src in [
+            "\tmove.b #$1234,d0\n",
+            "\tmoveq #$1FF,d0\n",
+            "\taddq.w #9,d0\n",
+            "\ttrap #16\n",
+        ] {
+            let error = assemble_vasm_warned(src).expect_err(src);
+            assert!(error.message.contains("out of range"), "{src}");
         }
-        // In-range forms of the same instructions raise no warning.
         let r = assemble_vasm_warned("\tmoveq #5,d0\n\taddq.w #3,d0\n\ttrap #7\n").expect("ok");
         assert!(r.warnings.is_empty());
     }
