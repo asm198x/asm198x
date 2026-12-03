@@ -259,16 +259,9 @@ Z8000	asl	#1151	mutant: ldm r1,-129,#3
 Z8000	asl	#1151	mutant: subb rh1,-1(r1)
 Z8000	asl	#1151	mutant: subl rr2,-1
 Z8000	asl	#1151	mutant: subl rr2,-129(r1)
-Z8000	asl	#1152	mutant: di vi,vi
-Z8000	asl	#1152	mutant: rr r1,##1
-Z8000	asl	#1152	mutant: srab rh1,##1
-Z8000	asl	#1152	mutant: trtib @r4,@r6,r1
 Z8001	asl	#1151	mutant: cpb rh1,<<0>>-129
 Z8001	asl	#1151	mutant: ldm r1,<<0>>-129,#3
 Z8001	asl	#1151	mutant: out -129,r1
-Z8001	asl	#1152	mutant: setflg c,c
-Z8001	asl	#1152	mutant: sllb rh1,##1
-Z8001	asl	#1152	mutant: trdrb @rr4,@rr6,r1
 Z80N	pasmonext	#1162	mutant: ADD BC,#$1234
 Z80N	pasmonext	#1162	mutant: ADD DE,#$1234
 Z80N	pasmonext	#1162	mutant: ADD HL,#$1234
