@@ -33,11 +33,12 @@ use crate::source::{SourceLoader, SourceMap};
 use crate::span::FileId;
 
 mod project;
+pub mod timestamp;
 mod timing;
 use project::LwasmEval;
 
 /// The lwasm 6809 dialect.
-pub(crate) struct Lwasm;
+pub(crate) struct Lwasm(pub Option<timestamp::Timestamp>);
 
 impl Dialect for Lwasm {
     fn cycle_coverage(&self) -> crate::engine::CycleCoverage {
@@ -91,7 +92,10 @@ impl Dialect for Lwasm {
         let program = parse_program(source, macros::Expand::Yes)?;
         let mut eval = LwasmEval {
             env: BTreeMap::new(),
-            state: ParseState::default(),
+            state: ParseState {
+                timestamp: self.0,
+                ..ParseState::default()
+            },
         };
         let mut out = Vec::new();
         crate::ast::evaluate(&mut eval, &program.nodes, true, &mut out)?;
@@ -117,7 +121,10 @@ impl Dialect for Lwasm {
         let program = parse_program_multi(map, loader)?;
         let mut eval = LwasmEval {
             env: BTreeMap::new(),
-            state: ParseState::default(),
+            state: ParseState {
+                timestamp: self.0,
+                ..ParseState::default()
+            },
         };
         let mut out = Vec::new();
         crate::ast::evaluate(&mut eval, &program.nodes, true, &mut out)?;
@@ -290,6 +297,7 @@ fn slice_includebin(
 /// not taken never counts, as it does not in lwasm.
 #[derive(Default)]
 struct ParseState {
+    timestamp: Option<timestamp::Timestamp>,
     /// The direct page `setdp` last named, zero until one does.
     dp: u8,
     /// The `org` before the current one, which is where `reorg` goes back to,
@@ -888,7 +896,7 @@ pub const DIRECTIVES: &[Directive] = &[
     // Ignoring them is what lwtools 4.25 does to the *bytes*, which is the
     // claim that matters: each was probed bare, with an operand and with junk
     // for an operand, and emitted nothing every time. `opt` is not among them
-    // however much it looks like one — see `unsupported-lwasm`.
+    // however much it looks like one, since it selects an assembler pragma.
     Directive {
         id: "listing",
         pattern: Pattern::Exact(&["nam", "ttl", "pag", "page", "spc"]),
@@ -909,27 +917,6 @@ pub const DIRECTIVES: &[Directive] = &[
         pattern: Pattern::Exact(&["includebin"]),
         category: Category::Operation,
     },
-    // What lwasm has here and we do not.
-    //
-    // Harvested against lwtools 4.25.
-    //
-    // **Directives only.** The first cut of this list swept in fifteen 6809
-    // *instructions* — `adca`, `bita`, `cmpd`, `cwai`, `sbca` among them —
-    // because they reach this dialect the same way a directive does and
-    // `lwasm` answers `Bad operand` for both when neither has one. Declaring
-    // an instruction a directive is worse than saying nothing: it is wrong,
-    // and it points the reader at the wrong layer.
-    //
-    // Telling them apart took two passes. Giving each an immediate operand
-    // and keeping the ones that emitted bytes caught the instructions — and
-    // also `dtb`, `dts` and `emod`, which emit bytes because they *are* data:
-    // `dts` assembles to the ASCII of the current date. Reading the bytes
-    // rather than counting them put those three back. `emod` is now the OS-9
-    // module CRC trailer below; `dtb` and `dts` remain deliberately clockless
-    // under `decisions/clock-dependent-directives.md`.
-    //
-    // lwasm's 6309 instructions are absent for the reason vasm's 68020 ones
-    // are: lwasm refuses them itself in 6809 mode.
     Directive {
         id: "align",
         pattern: Pattern::Exact(&["align"]),
@@ -1059,13 +1046,9 @@ pub const DIRECTIVES: &[Directive] = &[
         category: Category::Operation,
     },
     Directive {
-        id: "unsupported-lwasm",
-        pattern: Pattern::Exact(&[
-            // Intentionally clockless: see
-            // `decisions/clock-dependent-directives.md`.
-            "dtb", "dts",
-        ]),
-        category: Category::KnownUnsupported,
+        id: "date",
+        pattern: Pattern::Exact(&["dtb", "dts"]),
+        category: Category::Operation,
     },
 ];
 
@@ -1582,6 +1565,24 @@ fn parse_op(
                 },
             })),
             "string-symbol" => Ok(Some(refused(format!("bad operand for `{m}`")))),
+            "date" => {
+                let Some(timestamp) = state.timestamp else {
+                    return Ok(Some(Operation::Unsupported(format!(
+                        "`{m}` requires a build timestamp (use --timestamp or SOURCE_DATE_EPOCH in the CLI)"
+                    ))));
+                };
+                let bytes = if m == "dtb" {
+                    timestamp.binary().to_vec()
+                } else {
+                    timestamp.text().into_bytes()
+                };
+                Ok(Some(Operation::Bytes(
+                    bytes
+                        .into_iter()
+                        .map(|byte| Expr::Num(byte.into()))
+                        .collect(),
+                )))
+            }
             "bytes" => Ok(Some(Operation::Bytes(list(operand, line)?))),
             "words" => Ok(Some(Operation::Words(list(operand, line)?))),
             "os9-module" => match m.as_str() {

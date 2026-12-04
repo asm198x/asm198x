@@ -15,6 +15,7 @@
 | `align` | `align` |  |
 | `bytes` | `fcb`, `.byte` |  |
 | `conditional` | `if`, `ifne`, `ifeq`, `ifgt`, `ifge`, `iflt`, `ifle`, `ifdef`, `ifndef`, `ifpragma`, `ifopt`, `ifp1`, `ifp2`, `ifstr`, `else`, `endc`, `endif` |  |
+| `date` | `dtb`, `dts` |  |
 | `diagnose` | `error` |  |
 | `diagnose-warning` | `warning`, `msg` |  |
 | `end` | `end` | Accepted and discarded — it changes no bytes |
@@ -42,7 +43,6 @@
 | `setdp` | `setdp` |  |
 | `string-symbol` | `setstr`, `includestr` |  |
 | `struct` | `struct`, `endstruct`, `ends` |  |
-| `unsupported-lwasm` | `dtb`, `dts` | Recognised, and not implemented |
 | `words` | `fdb`, `.word` |  |
 | `words-swapped` | `fdbs` |  |
 

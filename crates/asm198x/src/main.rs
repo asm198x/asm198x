@@ -213,10 +213,8 @@ impl Assembler {
     fn multi_entry(self) -> Option<MultiEntry> {
         match self {
             Self::Acme => Some(asm198x::assemble_acme_files),
-            Self::Lwasm => Some(asm198x::assemble_lwasm_files),
             Self::Ca65_816 => Some(asm198x::assemble_ca65_816_files),
             Self::Ca65Huc6280 => Some(asm198x::assemble_ca65_huc6280_files),
-            Self::Rgbasm => Some(asm198x::assemble_rgbasm_files),
             Self::I8080 => Some(asm198x::assemble_i8080_files),
             Self::M6800 => Some(asm198x::assemble_m6800_files),
             Self::Cdp1802 => Some(asm198x::assemble_1802_files),
@@ -231,25 +229,42 @@ impl Assembler {
             Self::Cp1610 => Some(asm198x::assemble_cp1610_files),
             Self::Z8000 => Some(asm198x::assemble_z8000_files),
             Self::Z8001 => Some(asm198x::assemble_z8001_files),
-            Self::Pasmo { z80n: false } => Some(asm198x::assemble_pasmo_files),
-            Self::Pasmo { z80n: true } => Some(asm198x::assemble_pasmonext_files),
             Self::Sjasmplus { z80n: false } => Some(asm198x::assemble_sjasmplus_files),
             Self::Sjasmplus { z80n: true } => Some(asm198x::assemble_sjasmplus_next_files),
-            // ca65 and vasm produce non-flat output and are handled in `run`.
-            Self::Ca65 { .. } | Self::Vasm => None,
+            // Dispatched separately for non-flat assembly or dialect options.
+            Self::Ca65 { .. } | Self::Vasm | Self::Lwasm | Self::Rgbasm | Self::Pasmo { .. } => {
+                None
+            }
         }
     }
 }
 
-/// PasmoNext's options go to its own entry; every other flat dialect has one
-/// shape of entry.
+struct FlatOptions<'a> {
+    pasmo: &'a asm198x::PasmoNextOptions,
+    rgblink: asm198x::RgblinkOptions,
+    lwasm_timestamp: Option<asm198x::LwasmTimestamp>,
+}
+
+fn lwasm_timestamp(explicit: Option<&str>) -> Result<Option<asm198x::LwasmTimestamp>, String> {
+    let parse = |name: &str, value: Option<&str>| {
+        value
+            .and_then(|text| text.parse::<i64>().ok())
+            .and_then(asm198x::LwasmTimestamp::from_unix_seconds)
+            .ok_or_else(|| format!("`{name}` needs Unix seconds for a UTC date in 1900–2155"))
+    };
+    if let Some(value) = explicit {
+        return parse("--timestamp", Some(value)).map(Some);
+    }
+    std::env::var_os("SOURCE_DATE_EPOCH")
+        .map(|value| parse("SOURCE_DATE_EPOCH", value.to_str()))
+        .transpose()
+}
 fn assemble_flat(
     assembler: &Assembler,
     source: &str,
     input: &str,
     loader: &dyn asm198x::source::SourceLoader,
-    options: &asm198x::PasmoNextOptions,
-    rgblink: &asm198x::RgblinkOptions,
+    options: &FlatOptions<'_>,
     machine: Option<&'static asm198x::machine198x::MemoryTiming>,
 ) -> Result<asm198x::AssemblyResult, asm198x::MultiFileError> {
     match assembler {
@@ -262,9 +277,17 @@ fn assemble_flat(
             asm198x::assemble_cp1610_files_on(source, input, loader, machine)
         }
         Assembler::Pasmo { z80n } => {
-            asm198x::assemble_pasmo_files_with(source, input, loader, *z80n, options)
+            asm198x::assemble_pasmo_files_with(source, input, loader, *z80n, options.pasmo)
         }
-        Assembler::Rgbasm => asm198x::assemble_rgbasm_files_with(source, input, loader, rgblink),
+        Assembler::Rgbasm => {
+            asm198x::assemble_rgbasm_files_with(source, input, loader, &options.rgblink)
+        }
+        Assembler::Lwasm => asm198x::assemble_lwasm_files_with_timestamp(
+            source,
+            input,
+            loader,
+            options.lwasm_timestamp,
+        ),
         other => {
             let entry = other
                 .multi_entry()
@@ -699,6 +722,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let mut gb_rom = false;
     // `--tiny` links the `--gb-rom` cartridge as `rgblink -t` does.
     let mut tiny = false;
+    let mut timestamp = None;
     // `--machine` adds a machine's memory wait states to cycle figures.
     let mut machine: Option<&str> = None;
     // `--tap`/`--tzx` frame the program for tape; the `bas` spellings put
@@ -859,6 +883,17 @@ fn run(args: &[String]) -> Result<String, String> {
             "--tapbas" => tape = Some((asm198x::TapeFormat::Tap, true)),
             "--tzx" => tape = Some((asm198x::TapeFormat::Tzx, false)),
             "--tzxbas" => tape = Some((asm198x::TapeFormat::Tzx, true)),
+            "--timestamp" => {
+                i += 1;
+                timestamp = Some(
+                    args.get(i)
+                        .ok_or("`--timestamp` needs Unix seconds")?
+                        .as_str(),
+                );
+            }
+            f if f.starts_with("--timestamp=") => {
+                timestamp = Some(&f["--timestamp=".len()..]);
+            }
             "--org" => {
                 i += 1;
                 let value = args.get(i).ok_or("`--org` needs an address")?;
@@ -896,6 +931,7 @@ fn run(args: &[String]) -> Result<String, String> {
             (linker_config.is_some(), "-C"),
             (outprefix.is_some(), "--outprefix"),
             (no_save, "--no-save"),
+            (timestamp.is_some(), "--timestamp"),
             (!include_dirs.is_empty(), "-I"),
             (pasmo_option.is_some(), pasmo_option.unwrap_or("--equ")),
             (message_format_explicit, "--message-format"),
@@ -1074,7 +1110,23 @@ fn run(args: &[String]) -> Result<String, String> {
             "`{option}` is an assembly option for the pasmonext dialect"
         ));
     }
-    let definitions = &pasmo_options;
+    let for_lwasm = matches!(mode, Mode::Assemble) && matches!(assembler, Assembler::Lwasm);
+    if timestamp.is_some() && !for_lwasm {
+        return Err("`--timestamp` is an assembly option for the lwasm dialect".into());
+    }
+    let lwasm_timestamp = if for_lwasm {
+        lwasm_timestamp(timestamp).or_else(|message| match message_format {
+            MessageFormat::Json => emit_json_failure(message).and_then(|_| Err(String::new())),
+            MessageFormat::Human => Err(message),
+        })?
+    } else {
+        None
+    };
+    let flat_options = FlatOptions {
+        pasmo: &pasmo_options,
+        rgblink: asm198x::RgblinkOptions { tiny },
+        lwasm_timestamp,
+    };
     let machine = match machine {
         None => None,
         Some(name) => {
@@ -1221,7 +1273,7 @@ fn run(args: &[String]) -> Result<String, String> {
             (&debug, &sym, &listing, &listing_json, &map_report),
             sym_format,
             linker_config.as_deref(),
-            definitions,
+            &flat_options,
             machine,
         )
         .or_else(emit_json_failure);
@@ -1413,14 +1465,12 @@ fn run(args: &[String]) -> Result<String, String> {
     // `--listing` on a multi-file program can splice the files (U9); the
     // resolution behaviour is the wrapped filesystem loader's, unchanged.
     let recorder = RecordingLoader::new(&loader);
-    let rgblink = asm198x::RgblinkOptions { tiny };
     let assembly = assemble_flat(
         &assembler,
         &source,
         input,
         &recorder,
-        definitions,
-        &rgblink,
+        &flat_options,
         machine,
     )
     .map_err(|e| render_multi_error(input, &e))?;
@@ -2381,6 +2431,8 @@ fn usage() -> String {
      \x20             with per-label cycle totals; --listing-json the same data as\n\
      \x20             JSON — defaults: input with .debug198x/.sym/.lst/.lst.json;\n\
      \x20             flat dialects and ca65; vasm supports --debug/--sym only)\n\
+     lwasm:       asm198x -d lwasm [--timestamp <seconds>] <input>\n\
+     \x20            (UTC for dtb/dts, years 1900–2155; defaults to SOURCE_DATE_EPOCH)\n\
      disassemble: asm198x disasm [-d <dialect>] [--org <addr>] <input.bin>\n\
      \x20            (CPU selected by --dialect or --cpu)\n\
      recover:     asm198x disasm --recover [-d acme] [--org <addr>]\n\
@@ -2514,7 +2566,7 @@ fn emit_json(
     ),
     sym_format: asm198x::SymbolFormat,
     linker_config: Option<&Path>,
-    definitions: &asm198x::PasmoNextOptions,
+    flat_options: &FlatOptions<'_>,
     machine: Option<&'static asm198x::machine198x::MemoryTiming>,
 ) -> Result<String, String> {
     let debug_requested =
@@ -2586,17 +2638,8 @@ fn emit_json(
         }
         // Every flat dialect goes through its multi-file entry (the same
         // table as the human path); ca65/vasm are the arms above.
-        other => assemble_flat(
-            other,
-            source,
-            input,
-            &loader,
-            definitions,
-            // `--tiny` needs `--gb-rom`, which JSON output does not take yet.
-            &asm198x::RgblinkOptions::default(),
-            machine,
-        )
-        .map_err(|e| capture_failure(&mut failure_files, e)),
+        other => assemble_flat(other, source, input, &loader, flat_options, machine)
+            .map_err(|e| capture_failure(&mut failure_files, e)),
     };
     // An explicit container is an artifact request even without `-o`. Plain
     // JSON queries retain their existing no-file default. Reporting must not
