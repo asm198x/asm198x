@@ -5,4 +5,4 @@
   left open, too-wide structure defaults, `[fwdref]` for a condition
   reaching forward, `[fileorg]` for an `ORG` that skips output, and a label
   whose last-pass value moved, each placed and worded as SjASMPlus does
-  ([#PR](https://github.com/asm198x/asm198x/pull/PR)).
+  ([#1212](https://github.com/asm198x/asm198x/pull/1212)).
