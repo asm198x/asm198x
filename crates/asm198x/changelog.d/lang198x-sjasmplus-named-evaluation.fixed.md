@@ -3,4 +3,4 @@
   module's names, a local label and a temporary label reference such as
   `1_b` or `1_f` now resolve in `IF`, `DUP` and the other lines the
   runner evaluates, as SjASMPlus 1.24.0 resolves them
-  ([#PR](https://github.com/asm198x/asm198x/pull/PR)).
+  ([#1224](https://github.com/asm198x/asm198x/pull/1224)).
