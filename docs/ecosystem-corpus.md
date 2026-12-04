@@ -53,21 +53,21 @@ successes. Object files and final ROMs are distinct build boundaries.
 
 <!-- generated: xtask ecosystem --markdown -->
 
-Captured at **2026-10-16 18:15:50 UTC**. Asm198x revision `c85d1ddf0608013a52b3a3d072e68892d658e255`; executable SHA-256 `0ecb53e2cee965c5d5b921100c929f4d147d86b9fb5d49034513779670b0edf6`.
+Captured at **2026-12-03 21:15:02 UTC**. Asm198x revision `ae4981b55ced2f6d21a4d1b049c8dc9f972ba87e`; executable SHA-256 `4f1533f96873e80b8987a9625ed42ad98e7cd5aba2c7bfb984dbe985631baff0`.
 
-Manifest SHA-256 `a853f20bf150f97a3238c3c92bbd12e68f9a63363ce189aa42abb52e3892a8ef`. These results measure assembly artifact equivalence; emulator execution and real hardware are separate checks. Unrun targets remain unknown.
+Manifest SHA-256 `b81fe7eba3a46bdf21f5e1c744994fe82e3ada3bf991e4f86b28c3e8409e5d73`. These results measure assembly artifact equivalence; emulator execution and real hardware are separate checks. Unrun targets remain unknown.
 
 | Project / target | Dialect | Result | First boundary / exact output |
 |---|---|---|---|
-| 6502Assembly / `hello-world` | acme | equivalent | `helloworld.prg` (2081 bytes, `16e5a63289e474e84706517c592c0ba7f2ae86b5278d7d1e6eeb9a0c5ef205fc`) |
-| 6502Assembly / `interrupts` | acme | equivalent | `ex_interrupts.prg` (2156 bytes, `a7e26508f04fce76ad4a88ad49f3628b889a22b1754b9d7bbe30584ff42c1518`) |
-| 6502Assembly / `charset` | acme | equivalent | `ex_charset.prg` (48266 bytes, `914399becf7e9c8c6716c32d87a39003494d7b128a124a7669af2d547a0a9938`) |
-| NES-ca65-example / `example` | ca65 | equivalent | `example.nes` (40976 bytes, `3ea01a6d817c9be12bacf7459acf07bdd018eb43f7b5d4bc8da77c48bfac0cd1`) |
-| cc65 6502DTV opcode test / `opcode-space` | ca65 | reference_failure | reference assemble step 1 failed: ca65: Invalid CPU: '6502dtv' [issue](https://github.com/asm198x/asm198x/issues/718) |
-| cc65 65CE02 opcode test / `opcode-space` | ca65 | reference_failure | reference assemble step 1 failed: ca65: Invalid CPU: '65ce02' [issue](https://github.com/asm198x/asm198x/issues/718) |
-| cc65 CSG 4510 opcode test / `opcode-space` | ca65 | assembler_rejected | assembler assemble step 1 failed: asm198x: 4510-opcodes.s:22: error: `ORA` has no (indirect),z form [issue](https://github.com/asm198x/asm198x/issues/722) |
+| 6502Assembly / `hello-world` | acme | equivalent | `helloworld.prg` (2081 bytes, `16e5a63289e474e84706517c592c0ba7f2ae86b5278d7d1e6eeb9a0c5ef205fc`) [issue](https://github.com/asm198x/asm198x/issues/618) |
+| 6502Assembly / `interrupts` | acme | equivalent | `ex_interrupts.prg` (2156 bytes, `a7e26508f04fce76ad4a88ad49f3628b889a22b1754b9d7bbe30584ff42c1518`) [issue](https://github.com/asm198x/asm198x/issues/618) |
+| 6502Assembly / `charset` | acme | equivalent | `ex_charset.prg` (48266 bytes, `914399becf7e9c8c6716c32d87a39003494d7b128a124a7669af2d547a0a9938`) [issue](https://github.com/asm198x/asm198x/issues/618) |
+| NES-ca65-example / `example` | ca65 | equivalent | `example.nes` (40976 bytes, `3ea01a6d817c9be12bacf7459acf07bdd018eb43f7b5d4bc8da77c48bfac0cd1`) [issue](https://github.com/asm198x/asm198x/issues/618) |
+| cc65 6502DTV opcode test / `opcode-space` | ca65 | equivalent | `test/asm/opcodes/6502dtv-opcodes.bin` (498 bytes, `4e1f0e199bca200d03376a9f4d30034719d7f393c0be3bada7527f6d078e04d0`) [issue](https://github.com/asm198x/asm198x/issues/618) |
+| cc65 65CE02 opcode test / `opcode-space` | ca65 | equivalent | `test/asm/opcodes/65ce02-opcodes.bin` (564 bytes, `8a5fcde630e55dd49403f7c6ffed25d8786e65e3d0a2723531b7ca3e2c0509ec`) [issue](https://github.com/asm198x/asm198x/issues/618) |
+| cc65 CSG 4510 opcode test / `opcode-space` | ca65 | equivalent | `test/asm/opcodes/4510-opcodes.bin` (564 bytes, `8a5fcde630e55dd49403f7c6ffed25d8786e65e3d0a2723531b7ca3e2c0509ec`) [issue](https://github.com/asm198x/asm198x/issues/618) |
 | GB ASM Tutorial — Unbricked / `unbricked` | rgbasm | equivalent | `unbricked/bricks/unbricked.gb` (32768 bytes, `c235cb25c228259c80d2c2930cdefc2c22abd48a1e9affeedeabc5e3e570fb85`) |
-| SpecNext Invaders / `game` | sjasmplus | assembler_rejected | assembler assemble step 1 failed: asm198x: src/audio.asm:11: error: malformed character literal [issue](https://github.com/asm198x/asm198x/issues/725) |
+| SpecNext Invaders / `game` | sjasmplus | equivalent | `bin/invaders.nex` (33280 bytes, `5fbed92a7d60dab47de8b22162c9227df051eaf67c26e85e618b24f6429dd07f`) [issue](https://github.com/asm198x/asm198x/issues/618) |
 | HelloAmi / `hello-ami` | vasm | equivalent | `HelloAmi` (244 bytes, `826d98fbcae710038965fb94e5366acf8bbf4af1ab11a61c3e2aad5945c32dab`) |
 <!-- /generated -->
 

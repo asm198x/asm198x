@@ -127,7 +127,9 @@ walk's own bytes in `walk_hex`:
 
 - `bit-branch-pc`: ca65 emits a bit branch's opcode before it reads the
   operands, so `*` in either operand counts from the wrong byte (64 4510
-  cases). The walk reads `*` as the instruction's address.
+  cases). The walk previously read `*` as the instruction's address.
+  The divergence was retired with `lang198x-ca65` 0.0.39, which matches
+  ca65's operand addresses and range checks.
 - `define-alias-end`: `.end` reached through a `.define` stops reading at
   once, as `.end` does; ca65 still runs the token functions after it on
   that line (4 cases).

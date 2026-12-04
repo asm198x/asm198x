@@ -17,13 +17,7 @@ fn native_4510_bit_branches_match_configured_link() {
         let config = case["config"].as_str().expect("config");
         let stages = case["native"].as_array().expect("stages");
         let result = assemble_ca65_files_with_config(source, "input.s", &loader, config);
-        // ca65 emits a bit branch's opcode before it reads the operands, so
-        // `*` there counts from the wrong byte. Lang198x reads `*` as the
-        // instruction's address, a named divergence (`bit-branch-pc`), and
-        // the walk's answer is recorded beside ca65's.
-        let want = if case["divergence"].is_string() {
-            &case["walk_hex"]
-        } else if stages.last().expect("final stage")["exit"] != 0 {
+        let want = if stages.last().expect("final stage")["exit"] != 0 {
             &serde_json::Value::Null
         } else {
             &case["native_hex"]
@@ -121,8 +115,7 @@ fn configured_cli_preserves_include_locations_and_previous_outputs() {
             .iter()
             .map(|b| format!("{b:02x}"))
             .collect();
-        // `branch.inc` reads `*` in a bit branch (`bit-branch-pc`).
-        assert_eq!(hex, fact["walk_hex"].as_str().expect("the walk's bytes"));
+        assert_eq!(hex, fact["native_hex"].as_str().expect("native bytes"));
         let originals: Vec<_> = names
             .iter()
             .map(|name| std::fs::read(dir.join(name)).expect("output"))
