@@ -665,3 +665,88 @@ fn an_included_file_is_read_through_the_loader_and_named_in_errors() {
         .is_err()
     );
 }
+
+#[test]
+fn the_runners_warnings_are_given_with_their_lines() {
+    // Measured on SjASMPlus 1.24.0, each once, at the line given.
+    for (source, line, message) in [
+        (
+            " nop\n undefine foo\n",
+            2,
+            "[UNDEFINE] Identifier not found: foo",
+        ),
+        (" opt pop\n nop\n", 1, "[OPT] no previous syntax found"),
+        (
+            " dup 2\n nop\n endm\n",
+            3,
+            "ENDM used as DUP/REPT block terminator, this is deprecated (and bugged when used \
+             inside macro), change to EDUP or ENDR",
+        ),
+    ] {
+        let result = asm198x::assemble_sjasmplus_lang198x(source, false)
+            .unwrap_or_else(|error| panic!("{source}: {}", error.message));
+        let given: Vec<(usize, &str)> = result
+            .warnings
+            .iter()
+            .map(|w| (w.line, w.message.as_str()))
+            .collect();
+        assert_eq!(given, [(line, message)], "{source}");
+    }
+    // A condition reaching forward is warned of in the passes before the
+    // last: once where the label comes later, and in passes 1 and 2 where
+    // it never comes, before the last pass refuses it.
+    let result =
+        asm198x::assemble_sjasmplus_lang198x(" if later\n nop\n endif\nlater equ 1\n", false)
+            .expect("it assembles");
+    let given: Vec<(usize, &str)> = result
+        .warnings
+        .iter()
+        .map(|w| (w.line, w.message.as_str()))
+        .collect();
+    assert_eq!(given, [(1, "forward reference of symbol: if later")]);
+    assert!(asm198x::assemble_sjasmplus_lang198x(" if never\n endif\n", false).is_err());
+    // A module left open has no line.
+    let result =
+        asm198x::assemble_sjasmplus_lang198x(" module foo\n nop\n", false).expect("it assembles");
+    let given: Vec<&str> = result.warnings.iter().map(|w| w.message.as_str()).collect();
+    assert_eq!(given, ["ENDMODULE missing for module: foo"]);
+}
+
+/// The warnings `source` gives on the Lang198x path, each with its line.
+fn warned_at(source: &str) -> Vec<(usize, String)> {
+    asm198x::assemble_sjasmplus_lang198x(source, false)
+        .unwrap_or_else(|error| panic!("{source}: {}", error.message))
+        .warnings
+        .iter()
+        .map(|w| (w.line, w.message.clone()))
+        .collect()
+}
+
+#[test]
+fn an_org_jump_after_output_and_a_label_that_moves_are_warned_of() {
+    // Measured with `--raw`, which Asm198x's output matches: a second ORG
+    // that moves the address once bytes are out warns of the distance.
+    assert_eq!(
+        warned_at(" org $8000\n nop\n org $9000\n nop\n"),
+        [(
+            3,
+            "ORG does not pad output file to reach target address, bytes skipped: 4095".to_owned()
+        )]
+    );
+    assert_eq!(warned_at(" org $8000\n org $9000\n nop\n"), []);
+    assert_eq!(
+        warned_at(" org $8000\n nop\n org $9000 ; fileorg-ok\n nop\n"),
+        []
+    );
+    // A label whose last-pass value is not pass 2's.
+    assert_eq!(
+        warned_at(" if x == 0\n nop\n endif\nx:\n"),
+        [
+            (1, "forward reference of symbol: if x == 0".to_owned()),
+            (
+                4,
+                "Label has different value in pass 3: previous value 0 not equal 1".to_owned()
+            ),
+        ]
+    );
+}
