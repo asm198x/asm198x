@@ -11,11 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* give the Lang198x path's runner and walk warnings
-
-### Dependencies
-
-- *(deps)* take up lang198x-z80-asm 0.3.34
+- **`assemble_sjasmplus_lang198x` gives SjASMPlus 1.24.0's warnings from
+  its runner and its passes,** through lang198x-z80-asm 0.3.34: `OPT pop`
+  with nothing pushed, `UNDEFINE` of an unknown name, `ENDM` ending a
+  repeat, an empty macro argument, a backslash in an `INCLUDE`, a module
+  left open, too-wide structure defaults, `[fwdref]` for a condition
+  reaching forward, `[fileorg]` for an `ORG` that skips output, and a label
+  whose last-pass value moved, each placed and worded as SjASMPlus does
+  ([#1212](https://github.com/asm198x/asm198x/pull/1212)).
 
 ## [0.0.87](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.86...asm198x-v0.0.87) - 2026-12-04
 
