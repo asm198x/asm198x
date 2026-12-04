@@ -42,7 +42,7 @@ impl Tool {
     #[must_use]
     pub fn dialect(self) -> &'static str {
         match self {
-            Self::Pasmo => "pasmo",
+            Self::Pasmo => "pasmonext",
             Self::Acme => "acme",
             Self::Ca65 => "ca65",
             Self::Lwasm => "lwasm",
@@ -52,9 +52,7 @@ impl Tool {
     }
 
     /// The build variant a verdict is keyed on. It names how the reference
-    /// was run, which is not always the Makefile's dialect: PasmoNext accepts
-    /// Z80N instructions by default, so its Asm198x counterpart is
-    /// `pasmonext`, though the Makefiles say `pasmo`.
+    /// was run, which is not always the Makefile's dialect.
     #[must_use]
     pub fn variant(self) -> &'static str {
         match self {
