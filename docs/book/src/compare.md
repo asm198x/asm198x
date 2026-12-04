@@ -29,9 +29,9 @@ exactly which build of which assembler produced the bytes we compare with:
 | `asl` | Macro Assembler 1.42 Beta [Bld 311] | 14 | 6968 |
 | `ca65` | ca65 V2.19 - Git 8d86ca7 | 13 | 8116 |
 | `lwasm` | lwasm from lwtools 4.25 | 1 | 952 |
-| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | 2 | 2306 |
+| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | 2 | 2145 |
 | `rgbasm` | rgbasm v1.0.4 | 2 | 874 |
-| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | 2 | 1859 |
+| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | 2 | 1698 |
 | `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | 1 | 2080 |
 <!-- /generated -->
 
