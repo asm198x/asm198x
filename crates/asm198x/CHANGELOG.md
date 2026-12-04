@@ -11,8 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* honour OPT --syntax=w on the Lang198x path
-- *(sjasmplus)* count Lang198x path addresses past $FFFF as SjASMPlus does
+- **`assemble_sjasmplus_lang198x` honours SjASMPlus's `OPT --syntax=w`,**
+  through lang198x-z80-asm 0.3.37: a warning given where it is on refuses
+  the program with the warning's text, as SjASMPlus 1.24.0 does, its own
+  warnings and the assembler's alike, unless `-ok` silences it first. With
+  that, every SjASMPlus verdict and fixture the migration gate replays
+  matches on the Lang198x path, and its list of differences is empty
+  ([#1215](https://github.com/asm198x/asm198x/pull/1215)).
+
+### Changed
+
+- **`assemble_sjasmplus_lang198x` counts addresses past $FFFF** as
+  SjASMPlus 1.24.0 does without a device: labels go on to $10000 and
+  beyond, the bytes go on in the output, and the first byte written there
+  warns `RAM limit exceeded`. It also sets a lone `DEVICE` before the last
+  pass, as SjASMPlus does, gives `[sldswap]`, `[noramtop]`, `[devramtop]`,
+  the `DG` warnings once an assembly, and "Temporary label has different
+  address", through lang198x-z80-asm 0.3.36
+  ([#1214](https://github.com/asm198x/asm198x/pull/1214)).
 
 ## [0.0.88](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.87...asm198x-v0.0.88) - 2026-12-04
 
