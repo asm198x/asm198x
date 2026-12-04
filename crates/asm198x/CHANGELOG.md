@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.90](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.89...asm198x-v0.0.90) - 2026-12-04
+
+### Added
+
+- *(lwasm)* assemble date records from a fixed UTC timestamp
+
+### Fixed
+
+- *(sjasmplus)* warn of an ORG jump only with --raw output
+- *(ecosystem)* qualify source builds against native tool results
+
 ## [0.0.89](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.88...asm198x-v0.0.89) - 2026-12-04
 
 ### Added
