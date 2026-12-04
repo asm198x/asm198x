@@ -1,48 +1,26 @@
 # Decision: assembly has no implicit wall-clock input
 
-**Status:** Active. Binding for Asm198x (accepted 2026-08-29).
+**Status:** Active. Binding for Asm198x.
 
-**Date:** 2026-08-29.
+**Date:** 2026-08-29. Updated 2026-12-04 for lwasm date directives.
 
-## The decision
+Ordinary assembly is a function of the source and the files and options
+supplied by its caller. The assembler library never reads the host clock or
+environment for date directives.
 
-Asm198x refuses lwasm's `dtb` and `dts` directives by name. Ordinary assembly
-is a function of the source and the explicit files and options supplied by its
-caller; the host clock is not an input.
+## lwasm date directives
 
-This is an intentional reproducibility boundary, not an unexamined language
-gap. The diagnostic continues to say that lwasm accepts the directive and
-Asm198x does not implement it, so valid lwasm source is never misreported as a
-typo.
+`dtb` writes six bytes for year minus 1900, month, day, hour, minute and second.
+`dts` writes the 24 ASCII characters of lwasm's English date string, without a
+newline or terminator. Both use UTC and accept signed Unix seconds from the
+start of 1900 through the end of 2155. Dates outside that range would wrap the
+binary year field, so the checked timestamp constructor rejects them.
 
-## Why
+Library callers pass an explicit `LwasmTimestamp`. CLI callers pass
+`--timestamp <seconds>` or set `SOURCE_DATE_EPOCH` as a fallback. A live
+directive without a timestamp fails at its source line.
 
-`dtb` emits six bytes derived from the current date and time, while `dts` emits
-their 24-byte textual representation. Two assemblies of unchanged source can
-therefore differ solely because they ran a second apart. That breaks the
-assumption behind verdict replay, differential comparison, release artifacts,
-and a caller's ability to cache an assembly by its declared inputs.
-
-Reading the clock implicitly would also make the library API less honest: no
-argument or loader operation would reveal the input responsible for the
-changed bytes.
-
-## What would permit them later
-
-A future explicit timestamp input may reopen this decision. It must be part of
-the public assembly options, be visible to library and CLI callers, and have
-one specified timezone and range. An ambient environment variable alone is
-not sufficient for the library contract, and silently substituting a fixed
-date would not match lwasm source semantics.
-
-Until that contract exists, `dtb` and `dts` remain deliberately unsupported.
-
-## Rejected alternatives
-
-- **Use the current clock.** This matches lwasm's bytes at one instant but
-  makes builds and tests nondeterministic.
-- **Read `SOURCE_DATE_EPOCH` implicitly.** This restores reproducibility for
-  configured processes but hides a library input and leaves unconfigured
-  behaviour unresolved.
-- **Emit a constant timestamp.** This is deterministic but silently changes
-  the meaning of valid lwasm source.
+Native lwasm uses the current local date and time. A supplied UTC instant
+preserves the native record layout and gives builds, release artefacts and
+verdict replays a stable result even when run at different times and in
+different time zones.

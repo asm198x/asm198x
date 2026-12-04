@@ -1673,6 +1673,8 @@ pub fn assemble_z8001_files(
     assemble_files(&dialects::Z8000 { seg: true }, source, input_path, loader)
 }
 
+pub use dialects::lwasm::timestamp::Timestamp as LwasmTimestamp;
+
 /// Assemble lwasm-syntax 6809 source into a flat big-endian binary — matching
 /// `lwasm --6809 --raw`. Covers every addressing mode the 6809 has — inherent,
 /// immediate, direct, extended, relative (short and long), and indexed in all
@@ -1684,7 +1686,19 @@ pub fn assemble_z8001_files(
 /// Returns an [`AsmError`] (with source line) on any parse, range, or
 /// symbol-resolution failure.
 pub fn assemble_lwasm(source: &str) -> Result<AssemblyResult, AsmError> {
-    engine::assemble(source, &dialects::Lwasm).map(AssemblyResult::from)
+    assemble_lwasm_with_timestamp(source, None)
+}
+
+/// Assemble lwasm source with a caller-supplied UTC timestamp for `dtb` and
+/// `dts`. Reaching either directive without a timestamp is an error.
+///
+/// # Errors
+/// Returns an [`AsmError`] on assembly failure.
+pub fn assemble_lwasm_with_timestamp(
+    source: &str,
+    timestamp: Option<LwasmTimestamp>,
+) -> Result<AssemblyResult, AsmError> {
+    engine::assemble(source, &dialects::Lwasm(timestamp)).map(AssemblyResult::from)
 }
 
 /// Assemble a **multi-file** lwasm program (language-surface U4): `source` is
@@ -1711,7 +1725,22 @@ pub fn assemble_lwasm_files(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    assemble_files(&dialects::Lwasm, source, input_path, loader)
+    assemble_lwasm_files_with_timestamp(source, input_path, loader, None)
+}
+
+/// Assemble lwasm with includes and a caller-supplied UTC timestamp for
+/// `dtb` and `dts`. The same timestamp applies to every source file.
+///
+/// # Errors
+/// Returns a [`MultiFileError`] on assembly failure, including a live date
+/// directive without a timestamp.
+pub fn assemble_lwasm_files_with_timestamp(
+    source: &str,
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+    timestamp: Option<LwasmTimestamp>,
+) -> Result<AssemblyResult, MultiFileError> {
+    assemble_files(&dialects::Lwasm(timestamp), source, input_path, loader)
 }
 
 /// Assemble PasmoNext 0.1.3 source into a flat binary for a **plain Z80**:
@@ -2262,7 +2291,7 @@ pub fn format_rgbasm(source: &str) -> Result<String, AsmError> {
 /// # Errors
 /// Returns an [`AsmError`] (with source line) on any parse failure.
 pub fn format_lwasm(source: &str) -> Result<String, AsmError> {
-    format_ast(&dialects::Lwasm, source)
+    format_ast(&dialects::Lwasm(None), source)
 }
 
 /// Format ACME (C64 6502) source (`asm198x fmt --cpu acme`): parse into the

@@ -50,6 +50,12 @@ asm198x [asm] [--dialect <name>] [--cpu <target>] [-I <dir>]... <input> [-o <out
 Reads one source file and writes a flat binary. With no `-o`, the output takes
 the input's name with a `.bin` extension.
 
+For lwasm, `--timestamp <seconds>` supplies the UTC date for `dtb` (six bytes)
+and `dts` (24 bytes of English text). The CLI uses `SOURCE_DATE_EPOCH` when
+the flag is absent. The value is signed Unix seconds with a UTC year from
+1900 through 2155. A date directive needs one of these inputs when assembly
+reaches it.
+
 ### `disasm` — disassemble
 
 ```
