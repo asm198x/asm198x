@@ -55,9 +55,12 @@ invalid, are recorded too; the reference refused 7,232 of them. Replay requires
 us to refuse those as well. 46 cases where we do not yet are listed, under 2
 open issues, and a listed case that starts agreeing fails the build.
 
-**The curriculum assembles byte-identically.** 419 assembly sources from the
-Code198x curriculum, across the C64, the Amiga, the NES and the Spectrum, in 617
-comparisons. Every one matches the reference tool.
+**The curriculum assembles byte-identically.** 258 assembly sources from the
+Code198x curriculum, across the C64, the Amiga and the NES, in 295 comparisons.
+Every one matches the reference tool.
+
+**So is the pattern library.** 2047 pattern-library sources across 30 machines,
+each built by its own machine's reference tool. Every one matches.
 
 **Where we differ is published.** 2 tracked differences across 10 recorded
 cases, and [the list](divergences.md) says what each one is. A tracked
