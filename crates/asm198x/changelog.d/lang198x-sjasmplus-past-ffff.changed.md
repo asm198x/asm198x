@@ -5,4 +5,4 @@
   pass, as SjASMPlus does, gives `[sldswap]`, `[noramtop]`, `[devramtop]`,
   the `DG` warnings once an assembly, and "Temporary label has different
   address", through lang198x-z80-asm 0.3.36
-  ([#PR](https://github.com/asm198x/asm198x/pull/PR)).
+  ([#1214](https://github.com/asm198x/asm198x/pull/1214)).
