@@ -42,7 +42,7 @@ type Case = (String, String, String);
 
 /// What the new path made of `source`: its bytes, or its error.
 fn assemble(source: &str, z80n: bool) -> Result<Vec<u8>, String> {
-    asm198x::assemble_sjasmplus_lang198x(source, z80n)
+    asm198x::assemble_sjasmplus_lang198x(source, z80n, true)
         .map(|result| result.bytes)
         .map_err(|error| error.message)
 }
@@ -50,7 +50,7 @@ fn assemble(source: &str, z80n: bool) -> Result<Vec<u8>, String> {
 /// As [`assemble`], with the files a fixture recorded beside its source for
 /// `INCLUDE` and `INCBIN` to read.
 fn assemble_with(source: &str, z80n: bool, files: &MemoryLoader) -> Result<Vec<u8>, String> {
-    asm198x::assemble_sjasmplus_lang198x_files(source, "input.asm", z80n, files)
+    asm198x::assemble_sjasmplus_lang198x_files(source, "input.asm", z80n, true, files)
         .map(|result| result.bytes)
         .map_err(|error| error.error.message)
 }
@@ -203,7 +203,7 @@ fn nex_cases() -> Vec<(String, Option<String>)> {
     for case in facts["cases"].as_array().into_iter().flatten() {
         let name = case["name"].as_str().expect("a case is named").to_owned();
         let source = case["source"].as_str().expect("a case has its source");
-        let made = asm198x::assemble_sjasmplus_lang198x(source, false);
+        let made = asm198x::assemble_sjasmplus_lang198x(source, false, true);
         let difference = match (case["exit"] == 0, made) {
             (false, Ok(_)) => Some("accepted what SjASMPlus refuses".to_owned()),
             (false, Err(_)) => None,
@@ -612,7 +612,7 @@ const RANGES: &[(&str, bool, &[u8], &[&str])] = &[
 #[test]
 fn values_past_sjasmplus_ranges_are_cut_with_its_warning() {
     for &(line, z80n, bytes, warnings) in RANGES {
-        let result = asm198x::assemble_sjasmplus_lang198x(&format!("{line}\n"), z80n)
+        let result = asm198x::assemble_sjasmplus_lang198x(&format!("{line}\n"), z80n, true)
             .unwrap_or_else(|error| panic!("{line}: {}", error.message));
         assert_eq!(result.bytes, bytes, "{line}");
         let given: Vec<&str> = result.warnings.iter().map(|w| w.message.as_str()).collect();
@@ -624,10 +624,10 @@ fn values_past_sjasmplus_ranges_are_cut_with_its_warning() {
 fn a_failed_assert_says_what_sjasmplus_says() {
     // Measured on SjASMPlus 1.24.0: the text after `ASSERT`, its space
     // included, and nothing after a comma is read.
-    let error = asm198x::assemble_sjasmplus_lang198x(" assert 0, \"x\"\n", false)
+    let error = asm198x::assemble_sjasmplus_lang198x(" assert 0, \"x\"\n", false, true)
         .expect_err("SjASMPlus refuses it");
     assert_eq!(error.message, "[ASSERT] Assertion failed:  0, \"x\"");
-    assert!(asm198x::assemble_sjasmplus_lang198x(" assert 2\n", false).is_ok());
+    assert!(asm198x::assemble_sjasmplus_lang198x(" assert 2\n", false, true).is_ok());
 }
 
 #[test]
@@ -639,6 +639,7 @@ fn an_included_file_is_read_through_the_loader_and_named_in_errors() {
         " db 1\n include \"data.inc\"\n",
         "input.asm",
         false,
+        true,
         &loader,
     )
     .expect("assembles");
@@ -648,6 +649,7 @@ fn an_included_file_is_read_through_the_loader_and_named_in_errors() {
         " nop\n include \"broken.inc\"\n",
         "input.asm",
         false,
+        true,
         &loader,
     )
     .expect_err("refused");
@@ -660,6 +662,7 @@ fn an_included_file_is_read_through_the_loader_and_named_in_errors() {
             " include \"missing.inc\"\n",
             "input.asm",
             false,
+            true,
             &loader,
         )
         .is_err()
@@ -683,7 +686,7 @@ fn the_runners_warnings_are_given_with_their_lines() {
              inside macro), change to EDUP or ENDR",
         ),
     ] {
-        let result = asm198x::assemble_sjasmplus_lang198x(source, false)
+        let result = asm198x::assemble_sjasmplus_lang198x(source, false, true)
             .unwrap_or_else(|error| panic!("{source}: {}", error.message));
         let given: Vec<(usize, &str)> = result
             .warnings
@@ -696,7 +699,7 @@ fn the_runners_warnings_are_given_with_their_lines() {
     // last: once where the label comes later, and in passes 1 and 2 where
     // it never comes, before the last pass refuses it.
     let result =
-        asm198x::assemble_sjasmplus_lang198x(" if later\n nop\n endif\nlater equ 1\n", false)
+        asm198x::assemble_sjasmplus_lang198x(" if later\n nop\n endif\nlater equ 1\n", false, true)
             .expect("it assembles");
     let given: Vec<(usize, &str)> = result
         .warnings
@@ -704,17 +707,17 @@ fn the_runners_warnings_are_given_with_their_lines() {
         .map(|w| (w.line, w.message.as_str()))
         .collect();
     assert_eq!(given, [(1, "forward reference of symbol: if later")]);
-    assert!(asm198x::assemble_sjasmplus_lang198x(" if never\n endif\n", false).is_err());
+    assert!(asm198x::assemble_sjasmplus_lang198x(" if never\n endif\n", false, true).is_err());
     // A module left open has no line.
-    let result =
-        asm198x::assemble_sjasmplus_lang198x(" module foo\n nop\n", false).expect("it assembles");
+    let result = asm198x::assemble_sjasmplus_lang198x(" module foo\n nop\n", false, true)
+        .expect("it assembles");
     let given: Vec<&str> = result.warnings.iter().map(|w| w.message.as_str()).collect();
     assert_eq!(given, ["ENDMODULE missing for module: foo"]);
 }
 
 /// The warnings `source` gives on the Lang198x path, each with its line.
 fn warned_at(source: &str) -> Vec<(usize, String)> {
-    asm198x::assemble_sjasmplus_lang198x(source, false)
+    asm198x::assemble_sjasmplus_lang198x(source, false, true)
         .unwrap_or_else(|error| panic!("{source}: {}", error.message))
         .warnings
         .iter()
@@ -724,8 +727,8 @@ fn warned_at(source: &str) -> Vec<(usize, String)> {
 
 #[test]
 fn an_org_jump_after_output_and_a_label_that_moves_are_warned_of() {
-    // Measured with `--raw`, which Asm198x's output matches: a second ORG
-    // that moves the address once bytes are out warns of the distance.
+    // Measured with `--raw`: a second ORG that moves the address once bytes
+    // are in the file warns of the distance.
     assert_eq!(
         warned_at(" org $8000\n nop\n org $9000\n nop\n"),
         [(
@@ -737,6 +740,19 @@ fn an_org_jump_after_output_and_a_label_that_moves_are_warned_of() {
     assert_eq!(
         warned_at(" org $8000\n nop\n org $9000 ; fileorg-ok\n nop\n"),
         []
+    );
+    // Without `--raw`, SjASMPlus has no output file open and gives no
+    // warning, so under `OPT --syntax=w` it accepts what `--raw` refuses.
+    let jumps = " org $8000\n nop\n org $9000\n nop\n";
+    let quiet = asm198x::assemble_sjasmplus_lang198x(jumps, false, false).expect("it assembles");
+    assert!(quiet.warnings.is_empty(), "{:?}", quiet.warnings);
+    let strict = format!(" opt --syntax=w\n{jumps}");
+    assert!(asm198x::assemble_sjasmplus_lang198x(&strict, false, false).is_ok());
+    let refused = asm198x::assemble_sjasmplus_lang198x(&strict, false, true)
+        .expect_err("SjASMPlus refuses it with `--raw`");
+    assert_eq!(
+        refused.message,
+        "ORG does not pad output file to reach target address, bytes skipped: 4095"
     );
     // A label whose last-pass value is not pass 2's.
     assert_eq!(
@@ -785,7 +801,7 @@ fn without_a_device_addresses_run_on_past_ffff() {
             vec![(3, crossed.clone())],
         ),
     ] {
-        let result = asm198x::assemble_sjasmplus_lang198x(source, false)
+        let result = asm198x::assemble_sjasmplus_lang198x(source, false, true)
             .unwrap_or_else(|error| panic!("{source}: {}", error.message));
         assert_eq!(result.bytes, bytes, "{source}");
         let given: Vec<(usize, String)> = result
@@ -799,6 +815,7 @@ fn without_a_device_addresses_run_on_past_ffff() {
     let error = asm198x::assemble_sjasmplus_lang198x(
         " device zxspectrum48\n org $fffe\n db 1,2,3,4\n",
         false,
+        true,
     )
     .expect_err("SjASMPlus refuses it");
     assert_eq!(error.message, "Write outside of device memory at: 65536");
@@ -851,7 +868,7 @@ fn a_lone_device_is_set_before_the_last_pass_and_once_warnings_stay_once() {
 fn opt_w_makes_each_warning_an_error_with_its_text() {
     // Measured on SjASMPlus 1.24.0.
     let refused = |source: &str| {
-        asm198x::assemble_sjasmplus_lang198x(source, false)
+        asm198x::assemble_sjasmplus_lang198x(source, false, true)
             .expect_err(source)
             .message
     };
@@ -881,7 +898,7 @@ fn opt_w_makes_each_warning_an_error_with_its_text() {
         " opt --syntax=abfw\n add (hl)\n adc c\n sbc (ix+1)\n",
     ] {
         assert!(
-            asm198x::assemble_sjasmplus_lang198x(source, false).is_ok(),
+            asm198x::assemble_sjasmplus_lang198x(source, false, true).is_ok(),
             "{source}"
         );
     }

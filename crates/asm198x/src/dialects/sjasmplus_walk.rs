@@ -43,9 +43,10 @@ const NOT_YET: &str = "(Lang198x's SjASMPlus front end)";
 /// where SjASMPlus's `OPT --syntax=w` makes a warning an error.
 type Walked = (Vec<Statement>, Vec<Warning>, HashSet<(u32, usize)>);
 
-/// Statements for a single source, with no includes.
-pub(crate) fn statements(source: &str, z80n: bool) -> Result<Walked, AsmError> {
-    Walk::new(z80n).run(source, &mut |_| None, &mut |_| None)
+/// Statements for a single source, with no includes. `raw` is whether the
+/// caller writes the file SjASMPlus's `--raw` names.
+pub(crate) fn statements(source: &str, z80n: bool, raw: bool) -> Result<Walked, AsmError> {
+    Walk::new(z80n, raw).run(source, &mut |_| None, &mut |_| None)
 }
 
 /// Statements for the program whose root `map` holds, reading the files it
@@ -56,9 +57,10 @@ pub(crate) fn statements_multi(
     map: &mut SourceMap,
     loader: &dyn SourceLoader,
     z80n: bool,
+    raw: bool,
 ) -> Result<Walked, AsmError> {
     let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
-    let walk = Walk::new(z80n);
+    let walk = Walk::new(z80n, raw);
     let files = Rc::clone(&walk.files);
     let mut load = |path: &str| {
         let id = map.load(loader, path, FileId(0), 0).ok()?;
@@ -109,6 +111,10 @@ struct Walk {
     /// The warnings SjASMPlus gives before its last pass only, as its
     /// `W_EARLY` ones, from the passes so far, in order.
     early: Vec<Warning>,
+    /// Whether the caller writes the file SjASMPlus's `--raw` names. With no
+    /// output file open, SjASMPlus has none for an `ORG` jump to skip bytes
+    /// in, and does not warn of one.
+    raw: bool,
     /// Whether this pass has put a byte in the output yet, as
     /// `DidWriteOutputByte` asks with `--raw`.
     written: bool,
@@ -140,7 +146,7 @@ enum Note {
 }
 
 impl Walk {
-    fn new(z80n: bool) -> Self {
+    fn new(z80n: bool, raw: bool) -> Self {
         let profile = if z80n {
             Profile::SJASMPLUS_1_24_0.with_zxnext()
         } else {
@@ -156,6 +162,7 @@ impl Walk {
             pc: 0,
             files: Rc::default(),
             early: Vec::new(),
+            raw,
             written: false,
             noted: Vec::new(),
             in_device: false,
@@ -376,8 +383,9 @@ impl Walk {
             }
             Some(Operation::Org(address)) => {
                 let address = self.read(address)? & 0xFFFF;
-                // `dirORG` warns of a jump once bytes are in the output.
-                if self.last() && self.written && address != self.pc {
+                // `dirORG` warns of a jump once bytes are in an open output
+                // file, which here is only the `--raw` one.
+                if self.last() && self.raw && self.written && address != self.pc {
                     self.noted
                         .push(Note::Named(lower::Warning::FileOrg(address - self.pc)));
                 }
@@ -667,7 +675,7 @@ mod tests {
 
     #[test]
     fn a_label_is_defined_once_a_pass_and_a_defl_again_and_again() {
-        let mut walk = Walk::new(false);
+        let mut walk = Walk::new(false, true);
         walk.define("x", 1, Kind::Fixed).expect("first");
         assert_eq!(
             walk.define("x", 1, Kind::Fixed),
@@ -683,7 +691,7 @@ mod tests {
 
     #[test]
     fn a_name_not_defined_yet_is_zero_until_the_last_pass() {
-        let mut walk = Walk::new(false);
+        let mut walk = Walk::new(false, true);
         assert_eq!(walk.read(&Expr::Sym("later".into())), Ok(0));
         assert!(walk.forward(&Expr::Sym("later".into())));
         walk.pass = PASSES;
@@ -699,7 +707,7 @@ mod tests {
         // `DISPLAY 1/0` was refused with "Division by zero".
         let by =
             |divisor: Expr, op: BinOp| Expr::Bin(op, Box::new(Expr::Num(12)), Box::new(divisor));
-        let mut walk = Walk::new(false);
+        let mut walk = Walk::new(false, true);
         for op in [BinOp::Div, BinOp::Mod] {
             assert_eq!(walk.read(&by(Expr::Sym("N".into()), op)), Ok(0));
             assert_eq!(walk.read(&Expr::Neg(Box::new(by(Expr::Num(0), op)))), Ok(0));
@@ -716,7 +724,7 @@ mod tests {
 
     #[test]
     fn a_value_needed_now_reads_names_as_any_value_does() {
-        let mut walk = Walk::new(false);
+        let mut walk = Walk::new(false, true);
         let read = |walk: &Walk| walk.read(&Expr::Sym("later".into())).ok();
         assert_eq!(Known::value(&walk, "later"), read(&walk));
         walk.define("later", 3, Kind::Fixed).expect("defined");

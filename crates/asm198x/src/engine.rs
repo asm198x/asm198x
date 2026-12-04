@@ -805,6 +805,7 @@ pub(crate) fn lua_memory_snapshot(
         &crate::dialects::Sjasmplus {
             z80n,
             lang198x: false,
+            raw: false,
             strict: Default::default(),
         },
     )?;
