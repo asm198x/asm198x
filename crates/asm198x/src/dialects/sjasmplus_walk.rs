@@ -105,6 +105,14 @@ struct Walk {
     /// The file each path the runner opened is in the source map, which
     /// the root, `ROOT`, is not: it is file 0.
     files: Rc<RefCell<HashMap<String, FileId>>>,
+    /// The warnings SjASMPlus gives before its last pass only, as its
+    /// `W_EARLY` ones, from the passes so far, in order.
+    early: Vec<Warning>,
+    /// Whether this pass has put a byte in the output yet, as
+    /// `DidWriteOutputByte` asks with `--raw`.
+    written: bool,
+    /// The warnings the walk itself has given for the line being applied.
+    noted: Vec<lower::Warning>,
 }
 
 impl Walk {
@@ -123,6 +131,9 @@ impl Walk {
             symbols: HashMap::new(),
             pc: 0,
             files: Rc::default(),
+            early: Vec::new(),
+            written: false,
+            noted: Vec::new(),
         }
     }
 
@@ -139,6 +150,10 @@ impl Walk {
             let last = pass == PASSES;
             self.pass_over(source, &mut *load, &mut *binaries, last.then_some(&mut out))?;
         }
+        // The early warnings were shown first, in the passes before.
+        let mut warnings = std::mem::take(&mut self.early);
+        warnings.append(&mut out.1);
+        out.1 = warnings;
         Ok(out)
     }
 
@@ -155,6 +170,7 @@ impl Walk {
         mut out: Option<&mut (Vec<Statement>, Vec<Warning>)>,
     ) -> Result<(), AsmError> {
         self.pc = 0;
+        self.written = false;
         let mut runner = Runner::new(
             ROOT,
             source,
@@ -167,6 +183,27 @@ impl Walk {
         loop {
             let line = runner.next_line(self);
             self.check(&runner)?;
+            // The runner's warnings, for what it read to reach this line,
+            // come before the line's own. An early one is kept from the
+            // passes before the last, any other from the last.
+            for (at, given) in runner.take_warnings() {
+                let last = self.last();
+                if given.is_early() == last {
+                    continue;
+                }
+                let span = at.map(|at| locate(&runner, &self.files.borrow(), at));
+                let mut warning = Warning::new(
+                    span.as_ref().map_or(0, |span| span.line as usize),
+                    given.message(),
+                );
+                if let Some(span) = span {
+                    warning.file = span.file;
+                }
+                match out.as_deref_mut() {
+                    Some((_, warnings)) if last => warnings.push(warning),
+                    _ => self.early.push(warning),
+                }
+            }
             let Some(line) = line else {
                 return Ok(());
             };
@@ -216,6 +253,14 @@ impl Walk {
                     statements.push(statement(&at, item.label, op));
                 }
             }
+            // The walk's own warnings follow lowering's, unless the line's
+            // comment silences them.
+            let noted: Vec<String> = std::mem::take(&mut self.noted)
+                .into_iter()
+                .filter(|warning| !line.silences(warning))
+                .map(|warning| warning.message())
+                .collect();
+            let messages = messages.into_iter().chain(noted);
             if let Some((_, warnings)) = out.as_deref_mut() {
                 for message in messages {
                     let mut warning = Warning::new(at.line as usize, message);
@@ -264,7 +309,12 @@ impl Walk {
                 Ok(Some(value))
             }
             Some(Operation::Org(address)) => {
-                self.pc = self.read(address)? & 0xFFFF;
+                let address = self.read(address)? & 0xFFFF;
+                // `dirORG` warns of a jump once bytes are in the output.
+                if self.last() && self.written && address != self.pc {
+                    self.noted.push(lower::Warning::FileOrg(address - self.pc));
+                }
+                self.pc = address;
                 Ok(None)
             }
             _ => {
@@ -276,6 +326,9 @@ impl Walk {
                 };
                 let next = next_pc(op, self.pc, self.set, self.ext, 1, 0)
                     .map_err(|error| error.message)?;
+                if next != self.pc {
+                    self.written = true;
+                }
                 self.pc = next & 0xFFFF;
                 Ok(None)
             }
@@ -352,6 +405,14 @@ impl Walk {
                 (Kind::Fixed, Kind::Defl) | (Kind::Defl, Kind::Fixed) => {
                     return Err(format!("Label already defined differently: {name}"));
                 }
+                // SjASMPlus keeps pass 2's values and warns where the last
+                // pass gives another.
+                (Kind::Fixed, Kind::Fixed) if self.last() && old.value != value => {
+                    self.noted.push(lower::Warning::LabelChanged {
+                        previous: old.value,
+                        now: value,
+                    });
+                }
                 _ => {}
             }
         }
@@ -421,6 +482,13 @@ impl Host for Walk {
     /// Which labels the program uses is not tracked yet.
     fn is_used(&mut self, _: Option<&str>) -> bool {
         false
+    }
+
+    /// A label with no value yet in this pass is a forward reference,
+    /// which SjASMPlus warns of before its last pass.
+    fn evaluate_condition(&mut self, expr: &SourceExpr) -> Result<Evaluated, String> {
+        self.now(expr)
+            .map(|(value, forward)| Evaluated::new(value, forward))
     }
 
     fn evaluate_repeat(&mut self, expr: &SourceExpr) -> Result<Evaluated, String> {
