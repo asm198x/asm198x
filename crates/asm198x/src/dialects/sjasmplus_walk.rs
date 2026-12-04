@@ -20,7 +20,7 @@ use std::rc::Rc;
 
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
-use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, GlobalDevice, Host, Runner};
+use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, GlobalDevice, Host, Names, Runner};
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{self, Cpu, Known};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
@@ -135,6 +135,9 @@ struct Walk {
     /// Each file and line where a warning is an error, under
     /// `OPT --syntax=w`.
     strict: HashSet<(u32, usize)>,
+    /// What the runner says the names in the expression it asks for next
+    /// are read under.
+    names: Option<Names>,
 }
 
 /// A warning the walk gives about a line itself.
@@ -171,6 +174,7 @@ impl Walk {
             first_device: None,
             once: HashSet::new(),
             strict: HashSet::new(),
+            names: None,
         }
     }
 
@@ -548,8 +552,11 @@ impl Walk {
 
     /// Evaluates an expression the runner needs now.
     fn now(&self, expr: &SourceExpr) -> Result<(i64, bool), String> {
-        let ir = lower::expression(expr, &self.profile, self)
-            .map_err(|diagnostic| diagnostic.message().to_owned())?;
+        let ir = match &self.names {
+            Some(names) => lower::expression_in(expr, &self.profile, self, names),
+            None => lower::expression(expr, &self.profile, self),
+        }
+        .map_err(|diagnostic| diagnostic.message().to_owned())?;
         let forward = self.forward(&ir);
         self.read(&ir).map(|value| (value, forward))
     }
@@ -580,6 +587,10 @@ impl Known for Walk {
 }
 
 impl Host for Walk {
+    fn names(&mut self, names: &Names) {
+        self.names = Some(names.clone());
+    }
+
     fn evaluate(&mut self, expr: &SourceExpr) -> Result<i64, String> {
         self.now(expr).map(|(value, _)| value)
     }

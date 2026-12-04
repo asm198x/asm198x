@@ -903,3 +903,34 @@ fn opt_w_makes_each_warning_an_error_with_its_text() {
         );
     }
 }
+
+#[test]
+fn names_the_runner_evaluates_are_read_as_a_lines_are() {
+    // Measured on SjASMPlus 1.24.0: a condition, a repeat count and a data
+    // line read a module's names, a local label and a temporary label
+    // reference as any line does.
+    for (source, bytes) in [
+        (
+            " module m\nx equ 1\n if x == 1\n nop\n endif\n endmodule\n",
+            &[0][..],
+        ),
+        ("a:\n.l equ 1\n if .l == 1\n nop\n endif\n", &[0]),
+        (
+            " module m\nn equ 2\n dup n\n nop\n edup\n endmodule\n",
+            &[0, 0],
+        ),
+        (
+            " macro mm\n.l equ 1\n if .l\n nop\n endif\n endm\n mm\n",
+            &[0],
+        ),
+        ("1: nop\n if 1_b == 0\n nop\n endif\n", &[0, 0]),
+        (" jr 1_f\n if 1_f == 0\n endif\n1:\n", &[0x18, 0]),
+        ("1: nop\n dw 1_b+1\n", &[0, 1, 0]),
+        ("1: nop\n dw 1_B\n", &[0, 0, 0]),
+        (" dw 1_f\n1: nop\n", &[2, 0, 0]),
+    ] {
+        let result = asm198x::assemble_sjasmplus_lang198x(source, false, true)
+            .unwrap_or_else(|error| panic!("{source}: {}", error.message));
+        assert_eq!(result.bytes, bytes, "{source}");
+    }
+}
