@@ -11,12 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(lwasm)* assemble date records from a fixed UTC timestamp
+- Assemble lwasm's `dtb` and `dts` with a reproducible UTC timestamp from `--timestamp` or `SOURCE_DATE_EPOCH`.
 
 ### Fixed
 
-- *(sjasmplus)* warn of an ORG jump only with --raw output
-- *(ecosystem)* qualify source builds against native tool results
+- Match ca65 V2.19's location counter in 65CE02 and HuC6280 bit branches, and in the supported M740 bit-branch forms.
+- **`assemble_sjasmplus_lang198x` warns of an `ORG` jump only when asked
+  for `--raw` output,** through a new `raw` argument, as SjASMPlus 1.24.0
+  warns only while an output file is open. Without it, a program with
+  several `ORG`s gives no warning, and under `OPT --syntax=w` it assembles
+  rather than being refused ([#1220](https://github.com/asm198x/asm198x/pull/1220)).
 
 ## [0.0.89](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.88...asm198x-v0.0.89) - 2026-12-04
 

@@ -1,1 +1,0 @@
-- Assemble lwasm's `dtb` and `dts` with a reproducible UTC timestamp from `--timestamp` or `SOURCE_DATE_EPOCH`.
