@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.88](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.87...asm198x-v0.0.88) - 2026-12-04
+
+### Added
+
+- *(sjasmplus)* give the Lang198x path's runner and walk warnings
+
+### Dependencies
+
+- *(deps)* take up lang198x-z80-asm 0.3.34
+
 ## [0.0.87](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.86...asm198x-v0.0.87) - 2026-12-04
 
 ### Changed
