@@ -4,4 +4,4 @@
   warnings and the assembler's alike, unless `-ok` silences it first. With
   that, every SjASMPlus verdict and fixture the migration gate replays
   matches on the Lang198x path, and its list of differences is empty
-  ([#PR](https://github.com/asm198x/asm198x/pull/PR)).
+  ([#1215](https://github.com/asm198x/asm198x/pull/1215)).
