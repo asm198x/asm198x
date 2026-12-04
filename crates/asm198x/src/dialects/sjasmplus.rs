@@ -42,7 +42,8 @@
 //! conditional spellings landed 2026-08-18; colon-inline blocks and conditions
 //! on forward symbols remain open under #67.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashSet};
 
 use crate::dialect::{Dialect, Oversize};
 use crate::dialects::macros::{self, Expand};
@@ -366,11 +367,31 @@ pub(crate) struct Sjasmplus {
     /// SjASMPlus walk, rather than the shared Z80 core: the second path the
     /// migration gate measures.
     pub(crate) lang198x: bool,
+    /// Where the Lang198x path found `OPT --syntax=w` on: each file and
+    /// line a warning there is an error.
+    pub(crate) strict: RefCell<HashSet<(u32, usize)>>,
 }
 
 impl Dialect for Sjasmplus {
     fn fixed_rebinds_assignment(&self) -> bool {
         true
+    }
+
+    /// Under `OPT --syntax=w`, SjASMPlus makes a warning an error with the
+    /// warning's text; the program is refused at the first.
+    fn refused_warning(&self, warnings: &[crate::engine::Warning]) -> Option<AsmError> {
+        let strict = self.strict.borrow();
+        warnings
+            .iter()
+            .find(|warning| {
+                warning.kind.is_advisory() && strict.contains(&(warning.file.0, warning.line))
+            })
+            .map(|warning| {
+                AsmError::at(
+                    crate::span::Span::in_file(warning.file, warning.line as u32, 0),
+                    warning.message.clone(),
+                )
+            })
     }
 
     /// Lang198x's path counts addresses as SjASMPlus does without a device:
@@ -413,7 +434,10 @@ impl Dialect for Sjasmplus {
         source: &str,
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
-            return super::sjasmplus_walk::statements(source, self.z80n);
+            let (statements, warnings, strict) =
+                super::sjasmplus_walk::statements(source, self.z80n)?;
+            *self.strict.borrow_mut() = strict;
+            return Ok((statements, warnings));
         }
         z80::assemble_keyword_warned(
             &SjasmplusSyntax,
@@ -451,7 +475,10 @@ impl Dialect for Sjasmplus {
         loader: &dyn SourceLoader,
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
-            return super::sjasmplus_walk::statements_multi(map, loader, self.z80n);
+            let (statements, warnings, strict) =
+                super::sjasmplus_walk::statements_multi(map, loader, self.z80n)?;
+            *self.strict.borrow_mut() = strict;
+            return Ok((statements, warnings));
         }
         z80::parse_program_multi_keyword_warned(
             &SjasmplusSyntax,

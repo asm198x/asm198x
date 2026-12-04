@@ -1796,6 +1796,7 @@ pub fn assemble_sjasmplus(source: &str) -> Result<AssemblyResult, AsmError> {
         &dialects::Sjasmplus {
             z80n: false,
             lang198x: false,
+            strict: Default::default(),
         },
     )
     .map(AssemblyResult::from)
@@ -1879,6 +1880,7 @@ pub fn assemble_sjasmplus_files(
         &dialects::Sjasmplus {
             z80n: false,
             lang198x: false,
+            strict: Default::default(),
         },
         source,
         input_path,
@@ -1899,6 +1901,7 @@ pub fn assemble_sjasmplus_next_files(
         &dialects::Sjasmplus {
             z80n: true,
             lang198x: false,
+            strict: Default::default(),
         },
         source,
         input_path,
@@ -1963,6 +1966,7 @@ pub fn assemble_sjasmplus_next(source: &str) -> Result<AssemblyResult, AsmError>
         &dialects::Sjasmplus {
             z80n: true,
             lang198x: false,
+            strict: Default::default(),
         },
     )
     .map(AssemblyResult::from)
@@ -1987,6 +1991,7 @@ pub fn assemble_sjasmplus_lang198x(source: &str, z80n: bool) -> Result<AssemblyR
         &dialects::Sjasmplus {
             z80n,
             lang198x: true,
+            strict: Default::default(),
         },
     )
     .map(AssemblyResult::from)
@@ -2013,6 +2018,7 @@ pub fn assemble_sjasmplus_lang198x_files(
         &dialects::Sjasmplus {
             z80n,
             lang198x: true,
+            strict: Default::default(),
         },
         source,
         input_path,
@@ -2053,6 +2059,7 @@ pub fn format_sjasmplus(source: &str) -> Result<String, AsmError> {
         &dialects::Sjasmplus {
             z80n: false,
             lang198x: false,
+            strict: Default::default(),
         },
         source,
     )
@@ -2067,6 +2074,7 @@ pub fn format_sjasmplus_next(source: &str) -> Result<String, AsmError> {
         &dialects::Sjasmplus {
             z80n: true,
             lang198x: false,
+            strict: Default::default(),
         },
         source,
     )

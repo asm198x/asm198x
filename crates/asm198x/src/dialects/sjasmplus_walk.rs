@@ -39,11 +39,12 @@ const PASSES: u8 = 3;
 /// What this path says where it has not caught up with SjASMPlus.
 const NOT_YET: &str = "(Lang198x's SjASMPlus front end)";
 
+/// What a walk gives: the statements, the warnings, and each file and line
+/// where SjASMPlus's `OPT --syntax=w` makes a warning an error.
+type Walked = (Vec<Statement>, Vec<Warning>, HashSet<(u32, usize)>);
+
 /// Statements for a single source, with no includes.
-pub(crate) fn statements(
-    source: &str,
-    z80n: bool,
-) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
+pub(crate) fn statements(source: &str, z80n: bool) -> Result<Walked, AsmError> {
     Walk::new(z80n).run(source, &mut |_| None, &mut |_| None)
 }
 
@@ -55,7 +56,7 @@ pub(crate) fn statements_multi(
     map: &mut SourceMap,
     loader: &dyn SourceLoader,
     z80n: bool,
-) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
+) -> Result<Walked, AsmError> {
     let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
     let walk = Walk::new(z80n);
     let files = Rc::clone(&walk.files);
@@ -125,6 +126,9 @@ struct Walk {
     first_device: Option<Operation>,
     /// The warnings SjASMPlus gives once an assembly already given.
     once: HashSet<String>,
+    /// Each file and line where a warning is an error, under
+    /// `OPT --syntax=w`.
+    strict: HashSet<(u32, usize)>,
 }
 
 /// A warning the walk gives about a line itself.
@@ -159,6 +163,7 @@ impl Walk {
             global: None,
             first_device: None,
             once: HashSet::new(),
+            strict: HashSet::new(),
         }
     }
 
@@ -168,7 +173,7 @@ impl Walk {
         source: &str,
         load: Load<'_>,
         binaries: Binaries<'_>,
-    ) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
+    ) -> Result<Walked, AsmError> {
         let mut out = (Vec::new(), Vec::new());
         for pass in 1..=PASSES {
             self.pass = pass;
@@ -178,8 +183,7 @@ impl Walk {
         // The early warnings were shown first, in the passes before.
         let mut warnings = std::mem::take(&mut self.early);
         warnings.append(&mut out.1);
-        out.1 = warnings;
-        Ok(out)
+        Ok((out.0, warnings, std::mem::take(&mut self.strict)))
     }
 
     fn last(&self) -> bool {
@@ -224,6 +228,7 @@ impl Walk {
             // The runner's warnings, for what it read to reach this line,
             // come before the line's own. An early one is kept from the
             // passes before the last, any other from the last.
+            let strict = runner.warnings_are_errors();
             for (at, given) in runner.take_warnings() {
                 let last = self.last();
                 if given.is_early() == last {
@@ -237,6 +242,9 @@ impl Walk {
                 if let Some(span) = span {
                     warning.file = span.file;
                 }
+                if strict {
+                    self.strict.insert((warning.file.0, warning.line));
+                }
                 match out.as_deref_mut() {
                     Some((_, warnings)) if last => warnings.push(warning),
                     _ => self.early.push(warning),
@@ -249,6 +257,9 @@ impl Walk {
                 return Ok(());
             };
             let at = place(&runner, &self.files.borrow(), &line);
+            if self.last() && line.warnings_are_errors() {
+                self.strict.insert((at.file.0, at.line as usize));
+            }
             let lowered = lower::line(&line, &self.profile, self.cpu, self, &mut *binaries)
                 .map_err(|diagnostic| {
                     let span = syntax::Span::new(line.text(), diagnostic.range());
