@@ -40,7 +40,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "This is ACME, release 0.97 (\"Zem\"), 28 June 2020"
+                  "This is ACME, release 0.97 (\"Zem\"), 1 Aug 2025"
                 ]
               }
             ],
@@ -124,7 +124,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "This is ACME, release 0.97 (\"Zem\"), 28 June 2020"
+                  "This is ACME, release 0.97 (\"Zem\"), 1 Aug 2025"
                 ]
               }
             ],
@@ -213,7 +213,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "This is ACME, release 0.97 (\"Zem\"), 28 June 2020"
+                  "This is ACME, release 0.97 (\"Zem\"), 1 Aug 2025"
                 ]
               }
             ],
@@ -311,7 +311,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "ca65 V2.18 - N/A"
+                  "ca65 V2.19 - Git 8d86ca7"
                 ]
               },
               {
@@ -320,7 +320,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "ld65 V2.18 - N/A"
+                  "ld65 V2.19 - Git 8d86ca7"
                 ]
               }
             ],
@@ -428,7 +428,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "ca65 V2.18 - N/A"
+                  "ca65 V2.19 - Git 8d86ca7"
                 ]
               },
               {
@@ -437,7 +437,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "ld65 V2.18 - N/A"
+                  "ld65 V2.19 - Git 8d86ca7"
                 ]
               }
             ],
@@ -548,7 +548,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "ca65 V2.18 - N/A"
+                  "ca65 V2.19 - Git 8d86ca7"
                 ]
               },
               {
@@ -557,7 +557,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "ld65 V2.18 - N/A"
+                  "ld65 V2.19 - Git 8d86ca7"
                 ]
               }
             ],
@@ -668,7 +668,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "ca65 V2.18 - N/A"
+                  "ca65 V2.19 - Git 8d86ca7"
                 ]
               },
               {
@@ -677,7 +677,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "ld65 V2.18 - N/A"
+                  "ld65 V2.19 - Git 8d86ca7"
                 ]
               }
             ],
@@ -936,7 +936,7 @@
                   "--version"
                 ],
                 "versions": [
-                  "SjASMPlus Z80 Cross-Assembler v1.21.0 (https://github.com/z00m128/sjasmplus)"
+                  "SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus)"
                 ]
               }
             ],
