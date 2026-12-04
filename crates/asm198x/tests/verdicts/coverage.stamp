@@ -56,7 +56,7 @@ Z8001	312/312	100.0%
 # TMS7000	form=203 mutant=300
 # TMS9900	form=69 mutant=300 sweep-chunk=56
 # W65C02	mutant=300 probe=215
-# Z80	curriculum=322 form=1596 fuzz=300 mutant=600 pattern=589 probe=278
+# Z80	form=1596 fuzz=300 mutant=600 pattern=589 probe=278
 # Z8000	form=312 mutant=300 sweep-chunk=96
 # Z8001	form=312 mutant=300 sweep-chunk=96
 # Z80N	form=62 fuzz=100 mutant=308 probe=10
