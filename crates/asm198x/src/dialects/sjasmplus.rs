@@ -373,6 +373,12 @@ impl Dialect for Sjasmplus {
         true
     }
 
+    /// Lang198x's path counts addresses as SjASMPlus does without a device:
+    /// past $FFFF, its raw output going on. The frozen path keeps 64K.
+    fn address_bits(&self) -> u32 {
+        if self.lang198x { 32 } else { 16 }
+    }
+
     /// SjASMPlus's raw output is an emission log, not an address-placed
     /// image. `ORG` changes the address claimed by following bytes but never
     /// seeks within (or pads) that stream; a backward `ORG` is therefore

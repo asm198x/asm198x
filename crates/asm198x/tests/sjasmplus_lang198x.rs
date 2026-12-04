@@ -750,3 +750,99 @@ fn an_org_jump_after_output_and_a_label_that_moves_are_warned_of() {
         ]
     );
 }
+
+#[test]
+fn without_a_device_addresses_run_on_past_ffff() {
+    // Measured on SjASMPlus 1.24.0 with `--raw`: the address keeps
+    // counting, the bytes go on in the output, and the first byte written
+    // at $10000 or beyond warns, once.
+    let crossed = "RAM limit exceeded 0x10000 by ORG".to_owned();
+    for (source, bytes, warnings) in [
+        (
+            " org $fffe\n db 1,2,3,4\nx:\n dd x\n",
+            &[1, 2, 3, 4, 2, 0, 1, 0][..],
+            vec![(2, crossed.clone())],
+        ),
+        (
+            " org $fffe\n nop\n nop\n nop\nx: jp x\n",
+            &[0, 0, 0, 0xC3, 1, 0],
+            vec![
+                (4, crossed.clone()),
+                (
+                    5,
+                    "value 0x10001 is truncated to 16bit value: 0x0001".to_owned(),
+                ),
+            ],
+        ),
+        (
+            " org $ffff\n ld hl,$1234\n",
+            &[0x21, 0x34, 0x12],
+            vec![(2, crossed.clone())],
+        ),
+        (
+            " org $fffe\n jr $\n jr $\n",
+            &[0x18, 0xFE, 0x18, 0xFE],
+            vec![(3, crossed.clone())],
+        ),
+    ] {
+        let result = asm198x::assemble_sjasmplus_lang198x(source, false)
+            .unwrap_or_else(|error| panic!("{source}: {}", error.message));
+        assert_eq!(result.bytes, bytes, "{source}");
+        let given: Vec<(usize, String)> = result
+            .warnings
+            .iter()
+            .map(|w| (w.line, w.message.clone()))
+            .collect();
+        assert_eq!(given, warnings, "{source}");
+    }
+    // A device's memory ends at $FFFF.
+    let error = asm198x::assemble_sjasmplus_lang198x(
+        " device zxspectrum48\n org $fffe\n db 1,2,3,4\n",
+        false,
+    )
+    .expect_err("SjASMPlus refuses it");
+    assert_eq!(error.message, "Write outside of device memory at: 65536");
+}
+
+#[test]
+fn a_temporary_label_that_moves_is_warned_of() {
+    // Measured: an ordinary label's condition moves both labels.
+    assert_eq!(
+        warned_at(" if x == 0\n nop\n endif\n1:\nx:\n"),
+        [
+            (1, "forward reference of symbol: if x == 0".to_owned()),
+            (4, "Temporary label has different address".to_owned()),
+            (
+                5,
+                "Label has different value in pass 3: previous value 0 not equal 1".to_owned()
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_lone_device_is_set_before_the_last_pass_and_once_warnings_stay_once() {
+    let ignored = "current device doesn't init memory in any way (RAMTOP is ignored)".to_owned();
+    // Measured on SjASMPlus 1.24.0: a lone DEVICE is set before the pass,
+    // so its line makes nothing and gives no warning; two make each.
+    assert_eq!(warned_at(" device zxspectrumnext, $8000\n nop\n"), []);
+    assert_eq!(
+        warned_at(" device zxspectrum48\n device zxspectrumnext, $8000\n nop\n"),
+        [(2, ignored)]
+    );
+    assert_eq!(
+        warned_at(" DEVICE ZXSPECTRUM48, $8000\n DEVICE ZXSPECTRUM48, $9000\n nop\n"),
+        [(
+            2,
+            "[DEVICE] this device was already opened with different RAMTOP value".to_owned()
+        )]
+    );
+    // Each DG warning is given once an assembly.
+    assert_eq!(
+        warned_at(" dg \"11xx0000\"\n dg \"11xx0000\"\n dg 0000----\n"),
+        [
+            (1, "[DG] multiple characters used for 'ones'".to_owned()),
+            (1, "[DG] character '0' in DG works as value 1".to_owned()),
+        ]
+    );
+}

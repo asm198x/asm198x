@@ -15,12 +15,12 @@
 //! later step shrinks that list. The shared Z80 core stays the default.
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
-use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, Host, Runner};
+use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, GlobalDevice, Host, Runner};
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{self, Cpu, Known};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
@@ -112,7 +112,27 @@ struct Walk {
     /// `DidWriteOutputByte` asks with `--raw`.
     written: bool,
     /// The warnings the walk itself has given for the line being applied.
-    noted: Vec<lower::Warning>,
+    noted: Vec<Note>,
+    /// Whether a device is set, which keeps the address in its 64K.
+    in_device: bool,
+    /// Whether the address has gone past $FFFF since it was last below,
+    /// which SjASMPlus warns of once each time.
+    past_limit: bool,
+    /// The device a pass that ran one `DEVICE` line only sets before the
+    /// next begins, with the device's description from that line.
+    global: Option<(GlobalDevice, Box<Operation>)>,
+    /// This pass's first `DEVICE` operation.
+    first_device: Option<Operation>,
+    /// The warnings SjASMPlus gives once an assembly already given.
+    once: HashSet<String>,
+}
+
+/// A warning the walk gives about a line itself.
+enum Note {
+    /// One with a name, which the line's `-ok` comment may silence.
+    Named(lower::Warning),
+    /// One SjASMPlus gives without a name, as worded.
+    Text(String),
 }
 
 impl Walk {
@@ -134,6 +154,11 @@ impl Walk {
             early: Vec::new(),
             written: false,
             noted: Vec::new(),
+            in_device: false,
+            past_limit: false,
+            global: None,
+            first_device: None,
+            once: HashSet::new(),
         }
     }
 
@@ -171,6 +196,8 @@ impl Walk {
     ) -> Result<(), AsmError> {
         self.pc = 0;
         self.written = false;
+        self.in_device = false;
+        self.past_limit = false;
         let mut runner = Runner::new(
             ROOT,
             source,
@@ -180,6 +207,17 @@ impl Walk {
             Defines::predefined(u32::from(self.pass), 0, 0),
         )
         .map_err(|error| AsmError::new(0, error.to_string()))?;
+        self.first_device = None;
+        self.once.clear();
+        // A lone `DEVICE` in the pass before sets the device before this
+        // one begins, so every line is assembled for it.
+        if let Some((device, op)) = self.global.take() {
+            runner.set_global_device(device);
+            self.in_device = true;
+            if let Some((statements, _)) = out.as_deref_mut() {
+                statements.push(statement(&Span::in_file(FileId(0), 0, 0), None, Some(*op)));
+            }
+        }
         loop {
             let line = runner.next_line(self);
             self.check(&runner)?;
@@ -205,6 +243,9 @@ impl Walk {
                 }
             }
             let Some(line) = line else {
+                self.global = runner
+                    .global_device()
+                    .zip(self.first_device.take().map(Box::new));
                 return Ok(());
             };
             let at = place(&runner, &self.files.borrow(), &line);
@@ -231,7 +272,19 @@ impl Walk {
                     format!("this line is not assembled yet {NOT_YET}"),
                 ));
             }
-            let messages: Vec<String> = lowered.warnings().collect();
+            // A warning SjASMPlus gives once an assembly is kept the first
+            // time only.
+            let repeated: Vec<String> = lowered
+                .warned
+                .iter()
+                .filter(|warning| warning.is_once())
+                .map(|warning| warning.message())
+                .filter(|message| !self.once.insert(message.clone()))
+                .collect();
+            let messages: Vec<String> = lowered
+                .warnings()
+                .filter(|message| !repeated.contains(message))
+                .collect();
             for item in lowered.items {
                 let value = self
                     .apply(item.label.as_deref(), item.op.as_ref())
@@ -257,8 +310,10 @@ impl Walk {
             // comment silences them.
             let noted: Vec<String> = std::mem::take(&mut self.noted)
                 .into_iter()
-                .filter(|warning| !line.silences(warning))
-                .map(|warning| warning.message())
+                .filter_map(|note| match note {
+                    Note::Named(warning) => (!line.silences(&warning)).then(|| warning.message()),
+                    Note::Text(text) => Some(text),
+                })
                 .collect();
             let messages = messages.into_iter().chain(noted);
             if let Some((_, warnings)) = out.as_deref_mut() {
@@ -312,9 +367,21 @@ impl Walk {
                 let address = self.read(address)? & 0xFFFF;
                 // `dirORG` warns of a jump once bytes are in the output.
                 if self.last() && self.written && address != self.pc {
-                    self.noted.push(lower::Warning::FileOrg(address - self.pc));
+                    self.noted
+                        .push(Note::Named(lower::Warning::FileOrg(address - self.pc)));
                 }
                 self.pc = address;
+                self.past_limit = false;
+                Ok(None)
+            }
+            Some(Operation::Device(spec)) => {
+                if let Some(label) = label {
+                    self.define(label, self.pc, Kind::Fixed)?;
+                }
+                self.in_device = spec.is_some();
+                if self.first_device.is_none() {
+                    self.first_device = op.cloned();
+                }
                 Ok(None)
             }
             _ => {
@@ -329,7 +396,21 @@ impl Walk {
                 if next != self.pc {
                     self.written = true;
                 }
-                self.pc = next & 0xFFFF;
+                // Without a device SjASMPlus keeps counting past $FFFF,
+                // warning once as it writes the first byte there.
+                if self.in_device {
+                    self.pc = next & 0xFFFF;
+                } else {
+                    if next > 0x1_0000 && !self.past_limit {
+                        self.past_limit = true;
+                        if self.last() {
+                            let at = self.pc.max(0x1_0000);
+                            self.noted
+                                .push(Note::Text(format!("RAM limit exceeded 0x{at:X} by ORG")));
+                        }
+                    }
+                    self.pc = next;
+                }
                 Ok(None)
             }
         }
@@ -408,9 +489,14 @@ impl Walk {
                 // SjASMPlus keeps pass 2's values and warns where the last
                 // pass gives another.
                 (Kind::Fixed, Kind::Fixed) if self.last() && old.value != value => {
-                    self.noted.push(lower::Warning::LabelChanged {
-                        previous: old.value,
-                        now: value,
+                    // A temporary label is named `number:n`.
+                    self.noted.push(if name.contains(':') {
+                        Note::Text("Temporary label has different address".to_owned())
+                    } else {
+                        Note::Named(lower::Warning::LabelChanged {
+                            previous: old.value,
+                            now: value,
+                        })
                     });
                 }
                 _ => {}
