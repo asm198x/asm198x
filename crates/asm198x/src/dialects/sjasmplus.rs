@@ -367,6 +367,10 @@ pub(crate) struct Sjasmplus {
     /// SjASMPlus walk, rather than the shared Z80 core: the second path the
     /// migration gate measures.
     pub(crate) lang198x: bool,
+    /// Whether the caller writes the file SjASMPlus's `--raw` names. On the
+    /// Lang198x path, an `ORG` that jumps after bytes are written warns
+    /// only then, as SjASMPlus warns only with an output file open.
+    pub(crate) raw: bool,
     /// Where the Lang198x path found `OPT --syntax=w` on: each file and
     /// line a warning there is an error.
     pub(crate) strict: RefCell<HashSet<(u32, usize)>>,
@@ -435,7 +439,7 @@ impl Dialect for Sjasmplus {
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
             let (statements, warnings, strict) =
-                super::sjasmplus_walk::statements(source, self.z80n)?;
+                super::sjasmplus_walk::statements(source, self.z80n, self.raw)?;
             *self.strict.borrow_mut() = strict;
             return Ok((statements, warnings));
         }
@@ -476,7 +480,7 @@ impl Dialect for Sjasmplus {
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
             let (statements, warnings, strict) =
-                super::sjasmplus_walk::statements_multi(map, loader, self.z80n)?;
+                super::sjasmplus_walk::statements_multi(map, loader, self.z80n, self.raw)?;
             *self.strict.borrow_mut() = strict;
             return Ok((statements, warnings));
         }

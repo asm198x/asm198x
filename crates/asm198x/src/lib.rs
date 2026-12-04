@@ -1825,6 +1825,7 @@ pub fn assemble_sjasmplus(source: &str) -> Result<AssemblyResult, AsmError> {
         &dialects::Sjasmplus {
             z80n: false,
             lang198x: false,
+            raw: false,
             strict: Default::default(),
         },
     )
@@ -1909,6 +1910,7 @@ pub fn assemble_sjasmplus_files(
         &dialects::Sjasmplus {
             z80n: false,
             lang198x: false,
+            raw: false,
             strict: Default::default(),
         },
         source,
@@ -1930,6 +1932,7 @@ pub fn assemble_sjasmplus_next_files(
         &dialects::Sjasmplus {
             z80n: true,
             lang198x: false,
+            raw: false,
             strict: Default::default(),
         },
         source,
@@ -1995,6 +1998,7 @@ pub fn assemble_sjasmplus_next(source: &str) -> Result<AssemblyResult, AsmError>
         &dialects::Sjasmplus {
             z80n: true,
             lang198x: false,
+            raw: false,
             strict: Default::default(),
         },
     )
@@ -2005,7 +2009,9 @@ pub fn assemble_sjasmplus_next(source: &str) -> Result<AssemblyResult, AsmError>
 /// (`lang198x-z80-asm`) and the SjASMPlus walk, rather than the shared Z80
 /// core: the second path the migration gate compares against every verdict.
 /// `z80n` selects the Spectrum Next's instructions, as
-/// [`assemble_sjasmplus_next`] does.
+/// [`assemble_sjasmplus_next`] does. `raw` assembles as SjASMPlus does when
+/// given `--raw`: only then does an `ORG` that jumps after bytes are
+/// written warn that the file skips them.
 ///
 /// Not a stable interface: it goes once the gate holds and the new path is
 /// the default.
@@ -2014,12 +2020,17 @@ pub fn assemble_sjasmplus_next(source: &str) -> Result<AssemblyResult, AsmError>
 /// Returns an [`AsmError`] on anything SjASMPlus 1.24.0 rejects, or that the
 /// new front end does not assemble yet.
 #[doc(hidden)]
-pub fn assemble_sjasmplus_lang198x(source: &str, z80n: bool) -> Result<AssemblyResult, AsmError> {
+pub fn assemble_sjasmplus_lang198x(
+    source: &str,
+    z80n: bool,
+    raw: bool,
+) -> Result<AssemblyResult, AsmError> {
     engine::assemble(
         source,
         &dialects::Sjasmplus {
             z80n,
             lang198x: true,
+            raw,
             strict: Default::default(),
         },
     )
@@ -2041,12 +2052,14 @@ pub fn assemble_sjasmplus_lang198x_files(
     source: &str,
     input_path: &str,
     z80n: bool,
+    raw: bool,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
     assemble_files(
         &dialects::Sjasmplus {
             z80n,
             lang198x: true,
+            raw,
             strict: Default::default(),
         },
         source,
@@ -2088,6 +2101,7 @@ pub fn format_sjasmplus(source: &str) -> Result<String, AsmError> {
         &dialects::Sjasmplus {
             z80n: false,
             lang198x: false,
+            raw: false,
             strict: Default::default(),
         },
         source,
@@ -2103,6 +2117,7 @@ pub fn format_sjasmplus_next(source: &str) -> Result<String, AsmError> {
         &dialects::Sjasmplus {
             z80n: true,
             lang198x: false,
+            raw: false,
             strict: Default::default(),
         },
         source,

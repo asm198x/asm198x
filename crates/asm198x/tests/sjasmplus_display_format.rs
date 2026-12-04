@@ -176,7 +176,7 @@ fn display_notes_match_through_lang198x() {
             continue;
         }
         for z80n in [false, true] {
-            let Ok(result) = asm198x::assemble_sjasmplus_lang198x(source, z80n) else {
+            let Ok(result) = asm198x::assemble_sjasmplus_lang198x(source, z80n, true) else {
                 // A refusal is the gate's to name.
                 continue;
             };
