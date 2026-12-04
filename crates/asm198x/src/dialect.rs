@@ -419,6 +419,14 @@ pub(crate) trait Dialect {
         true
     }
 
+    /// The error the dialect's tool refuses the program with for one of
+    /// `warnings`, as SjASMPlus's `OPT --syntax=w` makes a warning an error
+    /// with its text; `None` where it refuses none, as most do.
+    fn refused_warning(&self, warnings: &[crate::engine::Warning]) -> Option<AsmError> {
+        let _ = warnings;
+        None
+    }
+
     /// How many bits of address the CPU's addresses are counted in, which
     /// bounds where a program may put bytes. Sixteen unless the toolchain
     /// counts further.

@@ -846,3 +846,43 @@ fn a_lone_device_is_set_before_the_last_pass_and_once_warnings_stay_once() {
         ]
     );
 }
+
+#[test]
+fn opt_w_makes_each_warning_an_error_with_its_text() {
+    // Measured on SjASMPlus 1.24.0.
+    let refused = |source: &str| {
+        asm198x::assemble_sjasmplus_lang198x(source, false)
+            .expect_err(source)
+            .message
+    };
+    assert_eq!(
+        refused(" opt --syntax=w\n db 1.5\n"),
+        "decimal part is ignored: 1.5"
+    );
+    // The assembler's own warnings too.
+    assert_eq!(
+        refused(" opt --syntax=w\n db 300\n"),
+        "value 0x12C is truncated to 8bit value: 0x2C"
+    );
+    // An early warning is an error in the pass it is given in.
+    assert_eq!(
+        refused(" opt --syntax=w\n if later\n endif\nlater equ 1\n"),
+        "forward reference of symbol: if later"
+    );
+    assert_eq!(
+        refused(" opt --syntax=w\n undefine foo\n"),
+        "[UNDEFINE] Identifier not found: foo"
+    );
+    // Not before it, not after `OPT reset`, and not where `-ok` silences it.
+    for source in [
+        " db 1.5\n opt --syntax=w\n",
+        " opt --syntax=w\n opt reset\n db 1.5\n",
+        " opt --syntax=w\n db 1.5 ; decimaln-ok\n",
+        " opt --syntax=abfw\n add (hl)\n adc c\n sbc (ix+1)\n",
+    ] {
+        assert!(
+            asm198x::assemble_sjasmplus_lang198x(source, false).is_ok(),
+            "{source}"
+        );
+    }
+}

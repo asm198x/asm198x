@@ -512,6 +512,9 @@ pub(crate) fn assemble(source: &str, dialect: &dyn Dialect) -> Result<Assembly, 
     let (statements, warnings) = dialect.parse_warned(source)?;
     dialect.cycle_assumptions(&crate::cycles::workspace_assertions(&[("input", source)]));
     let a = assemble_statements(statements, warnings, dialect)?;
+    if let Some(error) = dialect.refused_warning(&a.warnings) {
+        return Err(error);
+    }
     // Budget assertions (#497) hold wherever assembly happens, so they run
     // here rather than in any one front-end.
     if dialect.engine_checks_budgets() {
@@ -543,6 +546,9 @@ pub(crate) fn assemble_multi(
         .collect();
     dialect.cycle_assumptions(&crate::cycles::workspace_assertions(&sources));
     let a = assemble_statements(statements, warnings, dialect)?;
+    if let Some(error) = dialect.refused_warning(&a.warnings) {
+        return Err(error);
+    }
     if dialect.engine_checks_budgets() {
         crate::cycles::check_cycle_budgets(&sources, &a.debug, &a.areas)?;
     }
@@ -799,6 +805,7 @@ pub(crate) fn lua_memory_snapshot(
         &crate::dialects::Sjasmplus {
             z80n,
             lang198x: false,
+            strict: Default::default(),
         },
     )?;
     result
