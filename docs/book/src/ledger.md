@@ -5,7 +5,7 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.89`
-- **Corpus hash:** `12b23c841dda5976b02c618593febf42e843fe469a70870bf5abd504392a182c`
+- **Corpus hash:** `b2ad453d92888e36d35028d3fa6bc0bf73310ff146ca05d1a4287873a1f8b55d`
 - **Pinned curriculum:** `e626033b23f3170c8ea9024fa800d7d6306d18f2` (2026-12-03)
 - **CPUs:** 33, holding 24183 verdict(s)
 
