@@ -5,10 +5,11 @@
 Its upstream BSD-3-Clause license is retained in `LICENSE.sjasmplus`.
 
 `verdicts.ndjson` uses the normal verdict-corpus schema, including the reference
-executable's version and SHA-256. It lives separately because replay requires
+tool's own version report. It lives separately because replay requires
 the optional `lua` feature; the default library and WASM deliberately refuse Lua.
 
-Record observations with the installed 1.21.0 reference:
+Record observations with the installed reference, the SjASMPlus version
+`ops/arbiter/identities` names (1.24.0):
 
 ```sh
 cargo test -p asm198x --features lua --test lua lua_reference_probes -- --ignored
