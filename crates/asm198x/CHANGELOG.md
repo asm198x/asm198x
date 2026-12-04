@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.89](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.88...asm198x-v0.0.89) - 2026-12-04
+
+### Added
+
+- *(sjasmplus)* honour OPT --syntax=w on the Lang198x path
+- *(sjasmplus)* count Lang198x path addresses past $FFFF as SjASMPlus does
+
 ## [0.0.88](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.87...asm198x-v0.0.88) - 2026-12-04
 
 ### Added
