@@ -1,0 +1,1 @@
+- **vasm branch diagnostics** report multiple out-of-range branches in one assembly, so you can fix them together. ([#1230](https://github.com/asm198x/asm198x/pull/1230))
