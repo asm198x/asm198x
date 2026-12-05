@@ -164,3 +164,45 @@ fn included_failure_keeps_code_location_and_human_explain_hint() {
     }
     assert!(!dir.join("main.bin").exists());
 }
+
+#[test]
+fn vasm_reports_all_out_of_range_branches_without_an_image() {
+    let dir = scratch::dir("vasm-branch-ranges");
+    let source = format!(
+        " section code,code\nstart:\n bra.s far1\n bra.s far2\n{}far1: rts\nfar2: rts\n",
+        " nop\n".repeat(80),
+    );
+    std::fs::write(dir.join("main.asm"), source).expect("source");
+    let result = Command::new(env!("CARGO_BIN_EXE_asm198x"))
+        .current_dir(&dir)
+        .args([
+            "--dialect",
+            "vasm",
+            "--message-format=json",
+            "main.asm",
+            "-o",
+            "main.bin",
+        ])
+        .output()
+        .expect("CLI");
+    assert!(!result.status.success());
+    let diagnostics: Vec<serde_json::Value> = serde_json::from_slice(&result.stdout).expect("JSON");
+    let locations: Vec<_> = diagnostics
+        .iter()
+        .map(|diagnostic| (&diagnostic["code"], &diagnostic["span"]["line"]))
+        .collect();
+    assert_eq!(
+        locations,
+        [
+            (
+                &serde_json::json!("BranchOutOfRange"),
+                &serde_json::json!(3)
+            ),
+            (
+                &serde_json::json!("BranchOutOfRange"),
+                &serde_json::json!(4)
+            ),
+        ],
+    );
+    assert!(!dir.join("main.bin").exists());
+}
