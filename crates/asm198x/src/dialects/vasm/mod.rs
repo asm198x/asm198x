@@ -752,6 +752,7 @@ fn assemble_core(
         })
         .collect();
     let mut dbg_lines: Vec<(FileId, u32, debug198x::SectionId, u64, u64)> = Vec::new();
+    let mut branch_errors = Vec::new();
     let mut cycles = Vec::new();
     let mut cycle_coverage = crate::engine::CycleCoverage::Full;
     let flags: Vec<MemFlag> = sec_meta.iter().map(|(_, _, flag)| *flag).collect();
@@ -900,8 +901,17 @@ fn assemble_core(
                 .map_err(stamp)?;
                 for c in &settled.insns {
                     let at = buf.bytes.len() as i64;
-                    let (bytes, relocs) =
-                        encode(c, &syms, sec, at, s.line, warnings).map_err(stamp)?;
+                    let (bytes, relocs) = match encode(c, &syms, sec, at, s.line, warnings) {
+                        Ok(encoded) => encoded,
+                        Err(error) if error.code == crate::contract::Code::BranchOutOfRange => {
+                            branch_errors.push(stamp(error));
+                            // Preserve the settled address of every later statement.
+                            let size = concrete_size(c, s.line).map_err(stamp)? as usize;
+                            buf.bytes.resize(buf.bytes.len() + size, 0);
+                            continue;
+                        }
+                        Err(error) => return Err(stamp(error)),
+                    };
                     let waits = pricing
                         .map(|p| {
                             instruction_waits(
@@ -945,6 +955,10 @@ fn assemble_core(
                 emitted as u64,
             ));
         }
+    }
+
+    if let Some(error) = AsmError::gather(branch_errors) {
+        return Err(error);
     }
 
     // The debug read-out's symbols: every label at its `(section, offset)`
