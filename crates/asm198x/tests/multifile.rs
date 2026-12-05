@@ -4156,6 +4156,63 @@ fn cli_assembles_a_vasm_include_via_a_search_dir() {
     );
 }
 
+#[test]
+fn vasm_cli_searches_working_directory_then_root_source_then_include_dirs() {
+    let dir = temp_tree(&format!("vasm-search-{}", std::process::id()));
+    for child in ["src/nested", "first", "second"] {
+        std::fs::create_dir_all(dir.join(child)).expect("create source directories");
+    }
+    std::fs::write(
+        dir.join("src/main.s"),
+        " section code,code\n include \"nested/part.i\"\n",
+    )
+    .expect("write root source");
+    std::fs::write(
+        dir.join("src/nested/part.i"),
+        " incbin \"payload.bin\"\n include \"payload.i\"\n",
+    )
+    .expect("write nested source");
+    // Native vasm uses the top-level file's directory even for a nested request.
+    for (base, value) in [
+        (".", 1),
+        ("src", 2),
+        ("src/nested", 3),
+        ("first", 4),
+        ("second", 5),
+    ] {
+        let base = dir.join(base);
+        std::fs::write(base.join("payload.bin"), [value]).expect("write payload");
+        std::fs::write(base.join("payload.i"), format!(" dc.b {}\n", value + 10))
+            .expect("write include");
+    }
+    for (base, value) in [(".", 1), ("src", 2), ("first", 4), ("second", 5)] {
+        let result = bin()
+            .current_dir(&dir)
+            .args([
+                "--dialect",
+                "vasm",
+                "-I",
+                "first",
+                "-I",
+                "second",
+                "-o",
+                "out.bin",
+                "src/main.s",
+            ])
+            .output()
+            .expect("run asm198x");
+        assert!(result.status.success(), "{result:?}");
+        assert_eq!(
+            std::fs::read(dir.join("out.bin")).expect("assembled output"),
+            [value, value + 10],
+            "expected both requests to use {base}"
+        );
+        std::fs::remove_file(dir.join(base).join("payload.bin")).expect("remove tested binary");
+        std::fs::remove_file(dir.join(base).join("payload.i")).expect("remove tested source");
+    }
+    std::fs::remove_dir_all(&dir).expect("remove fixture");
+}
+
 /// The CLI's vasm human failure path (U6): an error inside an included file
 /// renders `file:line` with the `included from` note.
 #[test]
