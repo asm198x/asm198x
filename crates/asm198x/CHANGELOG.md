@@ -11,8 +11,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(vasm)* search the working directory for include files
-- *(sjasmplus)* read names in conditions as lines read them
+- **`assemble_sjasmplus_lang198x` reads names in a condition or repeat
+  count as any line reads them,** through lang198x-z80-asm 0.3.38: a
+  module's names, a local label and a temporary label reference such as
+  `1_b` or `1_f` now resolve in `IF`, `DUP` and the other lines the
+  runner evaluates, as SjASMPlus 1.24.0 resolves them
+  ([#1224](https://github.com/asm198x/asm198x/pull/1224)).
+- vasm `include` and `incbin` now find paths relative to the working
+  directory, so projects can build from their root without adding `-I .`.
+  Both directives then search the top-level source directory and the `-I`
+  paths in order. ([#1228](https://github.com/asm198x/asm198x/pull/1228))
 
 ## [0.0.90](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.89...asm198x-v0.0.90) - 2026-12-04
 
