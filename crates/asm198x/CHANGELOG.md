@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(vasm)* report multiple branch range errors
+- **vasm branch diagnostics** report multiple out-of-range branches in one assembly, so you can fix them together. ([#1230](https://github.com/asm198x/asm198x/pull/1230))
 
 ## [0.0.91](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.90...asm198x-v0.0.91) - 2026-12-05
 
