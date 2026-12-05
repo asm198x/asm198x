@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.92](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.91...asm198x-v0.0.92) - 2026-12-05
+
+### Fixed
+
+- *(vasm)* report multiple branch range errors
+
 ## [0.0.91](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.90...asm198x-v0.0.91) - 2026-12-05
 
 ### Fixed
