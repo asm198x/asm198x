@@ -2229,6 +2229,14 @@ fn fs_loader(
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
+    if matches!(assembler, Assembler::Vasm) {
+        // Native vasm searches the working directory, then the top-level
+        // source directory, then -I, even for requests inside an include.
+        let search = std::iter::once(base)
+            .chain(include_dirs.iter().cloned())
+            .collect();
+        return asm198x::source::FsLoader::with_fixed_base(".", search);
+    }
     asm198x::source::FsLoader::new(base, include_dirs.to_vec())
 }
 
