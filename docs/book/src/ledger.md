@@ -5,9 +5,9 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.92`
-- **Corpus hash:** `c3f82602ef6da667e7cac0a6ee4cc77de6d3e5d05acca1342bf1292db5eef2df`
+- **Corpus hash:** `589f7978a5dd9d8e59cb41465555f5fe10799955a8fc0cd38d25033d951c71ee`
 - **Pinned curriculum:** `e626033b23f3170c8ea9024fa800d7d6306d18f2` (2026-12-03)
-- **CPUs:** 33, holding 24183 verdict(s)
+- **CPUs:** 33, holding 24597 verdict(s)
 
 ## 1802
 
@@ -124,7 +124,7 @@ Form coverage: **838/838** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | curriculum 106, form 838, fuzz 91, mutant 300, pattern 442, probe 143, sweep-chunk 160 |
+| `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | curriculum 106, form 838, fuzz 191, mutant 300, pattern 442, probe 143, sweep-chunk 160 |
 
 No tracked divergences.
 
@@ -266,8 +266,8 @@ Form coverage: **798/798** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 798, fuzz 200, mutant 300, pattern 589, probe 73 |
-| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 798, fuzz 100, mutant 300, probe 205 |
+| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 798, fuzz 300, mutant 300, pattern 589, probe 73 |
+| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 798, fuzz 200, mutant 300, probe 205 |
 
 Tracked divergences — differences we know about and check:
 
@@ -279,7 +279,7 @@ Form coverage: **312/312** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 312, mutant 300, sweep-chunk 96 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 312, mutant 300, sweep-chunk 103 |
 
 No tracked divergences.
 
@@ -289,7 +289,7 @@ Form coverage: **312/312** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 312, mutant 300, sweep-chunk 96 |
+| `asl` | Macro Assembler 1.42 Beta [Bld 311] | form 312, mutant 300, sweep-chunk 103 |
 
 No tracked divergences.
 
@@ -298,7 +298,7 @@ No tracked divergences.
 | arbiter | version | verdicts |
 |---|---|---|
 | `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 31, mutant 154 |
-| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 31, fuzz 100, mutant 154, probe 10 |
+| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 31, fuzz 200, mutant 154, probe 10 |
 
 No tracked divergences.
 
