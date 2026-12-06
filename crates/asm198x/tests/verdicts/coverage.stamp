@@ -41,7 +41,7 @@ Z8001	312/312	100.0%
 # 65CE02	mutant=300 probe=264
 # 65SC02	mutant=300 probe=181
 # 6800	form=197 mutant=300
-# 68000	curriculum=106 form=838 fuzz=91 mutant=300 pattern=442 probe=143 sweep-chunk=160
+# 68000	curriculum=106 form=838 fuzz=191 mutant=300 pattern=442 probe=143 sweep-chunk=160
 # 6809	form=277 fuzz=198 mutant=300 pattern=29 probe=50 sweep-chunk=98
 # 8039	form=210
 # 8048	form=214 mutant=300
@@ -56,9 +56,9 @@ Z8001	312/312	100.0%
 # TMS7000	form=203 mutant=300
 # TMS9900	form=69 mutant=300 sweep-chunk=56
 # W65C02	mutant=300 probe=215
-# Z80	form=1596 fuzz=300 mutant=600 pattern=589 probe=278
-# Z8000	form=312 mutant=300 sweep-chunk=96
-# Z8001	form=312 mutant=300 sweep-chunk=96
-# Z80N	form=62 fuzz=100 mutant=308 probe=10
+# Z80	form=1596 fuzz=500 mutant=600 pattern=589 probe=278
+# Z8000	form=312 mutant=300 sweep-chunk=103
+# Z8001	form=312 mutant=300 sweep-chunk=103
+# Z80N	form=62 fuzz=200 mutant=308 probe=10
 # huc6280	form=234 mutant=300 probe=3
 # sm83	form=504 mutant=300 pattern=11
