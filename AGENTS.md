@@ -85,7 +85,7 @@ Keep assemblers featherweight: no GUI, audio, emulator, or graphics dependencies
 - [`decisions/`](decisions/) — Asm198x-only decisions.
 - [`docs/`](docs/) — plans and implementation notes.
 - [`examples/`](examples/) — sample source.
-- [`../docs/`](../docs/) — org-level public docs, including external format docs such as Debug198x.
+- [`../docs/`](../docs/) — org-level public docs: the ISA spec format, the CLI and dialect references.
 - [`../../decisions/`](../../decisions/) — cross-project decisions.
 - [`../../reference/`](../../reference/) and [`../../syntheses/`](../../syntheses/) — hardware source-of-truth layers.
 
@@ -103,7 +103,7 @@ Keep assemblers featherweight: no GUI, audio, emulator, or graphics dependencies
   when a release is cut
   ([`release-candidate-qualification.md`](decisions/release-candidate-qualification.md)).
 - Read the relevant decision record before changing crate boundaries, ISA modelling, syntax compatibility, diagnostics, or external formats.
-- Do not copy facts from emulator implementations into `isa`; use primary references and cite upward.
+- Do not copy facts from emulator implementations into `isa198x`; use primary references and cite upward.
 - Prefer existing dialect/encoding patterns over adding special cases.
 - Before building something for one assembler, look at how the family's other
   assemblers do the same thing, and build it once where they share it, not
