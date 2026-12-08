@@ -15,10 +15,8 @@ repository.workspace = true
 # was here — and release-plz runs `cargo package` to work out the next
 # versions, so nothing could be released at all.
 #
-# Publication is prevented where it is actually decided: release-plz.toml sets
-# `publish = false` for the whole workspace, and no crate here has ever been
-# pushed to crates.io. That is the same footing `isa`, `isa-disasm`,
-# `debug198x` and `asm198x` already stand on.
+# release-plz.toml excludes this crate from release discovery and publishing.
+# It still inherits the assembler's workspace version.
 
 # serde for the on-disk NDJSON; isa + isa-disasm for the shared case derivation
 # that recording and replay must agree on. The dependency direction is one-way:
