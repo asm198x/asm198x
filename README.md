@@ -86,8 +86,8 @@ finished image, bypassing the flat engine while reusing the shared core.
 See the top of [`crates/asm198x/src/lib.rs`](crates/asm198x/src/lib.rs) and
 [`decisions/syntax-stance.md`](decisions/syntax-stance.md).
 
-Asm198x owns the assembler/disassembler and executable ISA-spec layer for the 198x family, built on the same shared hardware reference as the curriculum, emulator, build-tools, catalogue, and future workbench projects. The binding architecture decision lives in the umbrella record:
-`198x/decisions/asm198x-and-shared-isa-spec.md`.
+Asm198x owns the assembler/disassembler and executable ISA-spec layer for the 198x family, built on the same shared hardware reference as the curriculum, emulator, build-tools, catalogue, and future workbench projects. The binding architecture decision lives in the umbrella record (private):
+*Asm198x is a third sibling, built on a shared declarative ISA-spec layer*.
 
 ## Build and test
 

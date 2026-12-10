@@ -30,7 +30,7 @@ specifies, within the additive-change rules of
 one file (`std::fs::write(&out_path, &result.bytes)`). The record mandates
 multi-output and the type cannot express it. This is a gap between two binding
 records, not a new feature: `SAVETAP` is named in-scope for Asm198x by the
-umbrella [`tape-framing-vs-mastering.md`](../../../decisions/tape-framing-vs-mastering.md),
+umbrella decision *Tape framing vs tape mastering — the seam runs through the tape, not around it* (private),
 which calls stub parity "entailed, not optional".
 
 ## Why the library must not write
@@ -95,14 +95,14 @@ here is handled by more than one sibling: Asm198x **writes** it, Emu198x
 **loads** it, Build198x **masters** media containing it, and Cat198x
 **identifies** it. Four readings of one byte layout.
 
-So a container's layout is a fact under
-[`shared-hardware-reference-canon.md`](../../../decisions/shared-hardware-reference-canon.md)
+So a container's layout is a fact under the umbrella decision
+*Shared Hardware Reference Canon* (private)
 like any other: it goes to `reference/`/`syntheses/` first, and the serialiser
 here cites upward. It is not derived from an emulator's loader, and it is not
 worked out at the keyboard from a file that happened to load.
 
 That upstream already exists for the first two Spectrum targets.
-`syntheses/sinclair-zx-spectrum/tape-loading-format.md` documents the TAP file format
+the project's tape-loading-format notes (unpublished) document the TAP file format
 (§4) and the TZX file format (§5) alongside the physical encoding they frame,
 so `SAVETAP` has something to cite on the day it is written.
 

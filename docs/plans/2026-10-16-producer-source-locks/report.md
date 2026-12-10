@@ -37,7 +37,7 @@ fixtures. Fresh five-host CI results are retained with
 The receipt is unsigned workflow evidence of build-time lock identity. It does
 not establish a cryptographic signer or each executable's compiled dependency/
 feature graph. This is the Asm-only first slice of
-[umbrella #137](https://github.com/stevehill1981/198x/issues/137); rollout to other
+umbrella issue #137 (private); rollout to other
 producers remains separate. Release publication itself is not exercised by a PR.
 
 Task-created compile caches were removed after confirming they had no open

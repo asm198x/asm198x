@@ -2771,8 +2771,9 @@ impl DeviceMemory {
     }
 }
 
-/// The 48K ROM's deterministic START initialisation, derived in
-/// `syntheses/sinclair-zx-spectrum/post-boot-ram.md`. Larger classic Spectrum devices
+/// The 48K ROM's deterministic START initialisation, derived from the "initialisation routine" in
+/// Logan and O'Hara's *The Complete Spectrum ROM Disassembly* (Melbourne House,
+/// 1983). Larger classic Spectrum devices
 /// expose this same initial 64K window and leave every additional page zero.
 fn seed_spectrum_48k(pages: &mut [Vec<u8>], slots: &[usize]) {
     pages[slots[1]][0x1800..0x1b00].fill(0x38);
@@ -2888,7 +2889,8 @@ fn seed_spectrum_48k(pages: &mut [Vec<u8>], slots: &[usize]) {
     pages[slots[3]][0x3f58..].copy_from_slice(&UDG_A_TO_U);
 }
 
-/// RIFF CPR layout from `reference/by-system/amstrad-cpc/formats.md` §CPR.
+/// RIFF CPR layout from the project's reference notes on CPC formats
+/// (unpublished), §CPR.
 fn cpr_image(pages: &[Vec<u8>]) -> Vec<u8> {
     let payload_len = 4 + pages.iter().map(|page| 8 + page.len()).sum::<usize>();
     let mut out = Vec::with_capacity(payload_len + 8);

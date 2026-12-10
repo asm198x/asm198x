@@ -14,7 +14,7 @@ line at a time. Asm198x's walk (`dialects/pasmo_walk.rs`) runs PasmoNext's
 passes over it, keeps the symbols and the address, and hands the last pass's
 statements to the shared engine.** z80-asm does no layout, runs no passes and
 computes no bytes. That keeps the umbrella's
-[assembly source layer decision](../../../decisions/assembly-source-layer-moves-to-lang198x.md):
+decision *The assembly source layer moves to Lang198x* (private):
 layout, encoding and artifacts stay here.
 
 The walk is the same kind of thing as the SjASMPlus walk in
@@ -71,7 +71,7 @@ Read from its `asm.cpp` (`processfile`, `dopass`, `setequorlabel`, `setdefl`,
   as PasmoNext's stands at the line: what each address last held at or
   before it, or else what it ends holding, or else 0.
 - **PasmoNext's bugs are copied,** under the umbrella's
-  [`reference-behaviour-is-copied.md`](../../../decisions/reference-behaviour-is-copied.md)
+  decision *Reference assemblers' behaviour is copied, bugs included* (private)
   (2026-12-02), which reverses the earlier rule to fix them. z80-asm
   assembles the miscompiles, `org 5 junk` and the Next's `push nn` as
   PasmoNext does, each with a warning. The walk keeps the bytes an earlier

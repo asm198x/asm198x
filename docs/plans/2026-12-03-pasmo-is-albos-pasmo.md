@@ -2,7 +2,7 @@
 
 **Status:** Agreed 2026-12-03 with Steve.
 **Binding record:** 198x's
-[`pasmo-means-albos-pasmo.md`](https://github.com/stevehill1981/198x/blob/main/decisions/pasmo-means-albos-pasmo.md).
+decision *`pasmo` means Julian Albo's Pasmo* (private).
 
 `pasmo` named PasmoNext 0.1.3 with a plain-Z80 default, a mode PasmoNext does
 not have. It now means Julian Albo's Pasmo, which Asm198x does not assemble

@@ -1,8 +1,9 @@
 //! Deterministic no-screen NEX V1.2 and V1.3 serialization, independent of
 //! the assembler.
 //!
-//! Layout and original-writer provenance:
-//! <https://github.com/stevehill1981/198x/blob/2f50de4ff77f136a1edf65f8412fe35377553bf4/reference/by-system/sinclair-zx-spectrum/sjasmplus-nex-v1.2.md>.
+//! Layout and original-writer provenance: SjASMPlus 1.21.0's NEX writer,
+//! `sjasm/io_nex.cpp`
+//! (<https://github.com/z00m128/sjasmplus/blob/v1.21.0/sjasm/io_nex.cpp>).
 //! Native SjASMPlus 1.21.0 differential images cover the complete byte stream,
 //! and 1.24.0 gives the same images.
 //!

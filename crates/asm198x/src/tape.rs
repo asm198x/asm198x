@@ -34,8 +34,9 @@ pub enum TapeFormat {
     Tzx,
 }
 
-/// TZX's signature and terminator (`syntheses/sinclair-zx-spectrum/tape-loading-format.md`
-/// §5, citing fuse's `tzx_read.c`).
+/// TZX's signature and terminator (the TZX format specification,
+/// Tomaz Kac, <https://worldofspectrum.net/TZXformat.html>, as implemented in
+/// fuse's libspectrum `tzx_read.c`).
 /// The version pasmo writes. **1.13, not the format's current 1.20** — every
 /// byte here is diffed against pasmo, so this follows it rather than the spec.
 const TZX_VERSION: tzx::Version = tzx::Version::new(1, 13);

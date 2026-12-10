@@ -42,7 +42,8 @@ better *for this project's goals*." It is not.
 2. **LLVM detonates the single-binary rescue premise.** Asm198x exists because
    period assemblers need dead-OS emulation and modern ones are fragmented — the
    answer is one small, statically-linked, runs-anywhere binary (see the
-   umbrella `asm198x-and-shared-isa-spec.md` and `packaging-and-cpu-roadmap.md`).
+   umbrella decision *Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private) and
+   `packaging-and-cpu-roadmap.md`).
    LLVM is hundreds of MB, a heavy C++ build, constant version churn. Bundling it
    into a learner-facing tool is the opposite of boring/featherweight, and
    contradicts the single-binary packaging decision.

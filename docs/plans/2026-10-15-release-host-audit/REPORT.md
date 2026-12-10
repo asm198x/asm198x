@@ -143,9 +143,7 @@ existing candidate/package checks with this small real-project, structured
 failure and output-safety set on all five targets. Required failures or
 unavailable cases should block qualification; collection success should not.
 This reuses the existing release plan and coordinates with umbrella
-[#72](https://github.com/stevehill1981/198x/issues/72),
-[#65](https://github.com/stevehill1981/198x/issues/65) and
-[#108](https://github.com/stevehill1981/198x/issues/108).
+issues #72, #65 and #108 (private).
 
 No claim covers all OS versions/distributions, minimum supported OS releases,
 Windows client editions, installer upgrades/uninstalls, all package-manager

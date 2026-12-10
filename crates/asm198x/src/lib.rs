@@ -12,7 +12,8 @@
 //! span many CPUs and many source dialects: a new dialect is a new module in
 //! `dialects`, a new CPU is a new spec in [`isa`], and the engine is reused
 //! unchanged. See `decisions/syntax-stance.md` and the umbrella decision
-//! `asm198x-and-shared-isa-spec.md`.
+//! *Asm198x is a third sibling, built on a shared declarative ISA-spec layer*
+//! (private).
 //!
 //! ## Two output shapes: flat vs linked
 //!

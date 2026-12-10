@@ -28,7 +28,7 @@ Run `node docs/plans/2026-10-16-release-0067-checkpoint/verify.cjs` to verify re
 
 ## Audit acceptance
 
-The [initial joined report](https://github.com/stevehill1981/198x/blob/99cf0c3b184610fb88c6a2af507cf254c1ac14cd/docs/plans/2026-10-15-joined-workflow-audit-evidence/report.md) retains all five journeys, source/tool/environment identities, raw probes and repeated failures. Its downloaded Asm198x 0.0.65 executable is a different identity from later source builds and releases. The report distinguishes pass, mixed, not run and unknown; later fixes do not rewrite its historical results.
+The umbrella's initial joined report (private) retains all five journeys, source/tool/environment identities, raw probes and repeated failures. Its downloaded Asm198x 0.0.65 executable is a different identity from later source builds and releases. The report distinguishes pass, mixed, not run and unknown; later fixes do not rewrite its historical results.
 
 | Required journey | Recorded outcome and limits | Follow-through |
 | --- | --- | --- |

@@ -60,8 +60,9 @@ The fixture's arithmetic is `slot_addr = 0x4000 * slot`, so slot 3 is `$C000`,
 covering `$C000–$FFFF`. It further assumes this is the window RAM banks page
 *into*.
 
-Our source layer agrees — `syntheses/sinclair-zx-spectrum/128k-extras.md` § *The memory
-map*: `$C000–$FFFF: RAM bank 0–7 (paged via $7FFD bits 0–2)`, with `$4000` (bank
+Our source layer agrees — the memory map in the project's 128K notes
+(unpublished; derived from the Amstrad *ZX Spectrum +3 Manual* and Chris Smith,
+*The ZX Spectrum ULA*, chapter 18): `$C000–$FFFF: RAM bank 0–7 (paged via $7FFD bits 0–2)`, with `$4000` (bank
 5) and `$8000` (bank 2) fixed.
 
 **Falsified if** Emu198x's model maps the switchable window elsewhere, or indexes
@@ -69,7 +70,7 @@ slots such that the switchable one is not 3.
 
 ### H2 — pages 1 and 3 are both legally pageable into slot 3
 
-`syntheses/sinclair-zx-spectrum/128k-extras.md`: *"The remaining six banks (0, 1, 3, 4, 6,
+The project's 128K notes (unpublished): *"The remaining six banks (0, 1, 3, 4, 6,
 7) can be paged into `$C000–$FFFF` one at a time."* Both 1 and 3 are in that set.
 
 **Falsified if** Emu198x's model refuses either bank in that window, or treats

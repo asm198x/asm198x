@@ -2,8 +2,8 @@
 
 **Status:** Agreed 2026-12-02 with Steve.
 **Carries out:** the umbrella's
-[`reference-behaviour-is-copied.md`](https://github.com/stevehill1981/198x/blob/main/decisions/reference-behaviour-is-copied.md),
-which supersedes `reference-bugs-are-fixed-not-copied.md`.
+decision *Reference assemblers' behaviour is copied, bugs included* (private),
+which supersedes *Reference assemblers' bugs are fixed, not copied* (private).
 
 ## What changes
 

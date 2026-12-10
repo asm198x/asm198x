@@ -25,8 +25,8 @@ build. The one twist is that `asl` addresses in *decles* (word units), so a labe
 is a decle number, not a byte offset — the engine gained an `addr_unit` for this
 (2 for the CP1610, 1 everywhere else) in increment 5, once absolute-address
 operands made it load-bearing (see increment 5 below). The genuinely sub-byte
-machines (HP-Saturn nibble, SM5xx 4-bit) stay in Wave E. See the umbrella
-[`asm198x-cpu-coverage-roadmap.md`](../../../decisions/asm198x-cpu-coverage-roadmap.md)
+machines (HP-Saturn nibble, SM5xx 4-bit) stay in Wave E. See the umbrella decision
+*Asm198x full-CPU-coverage roadmap + the `isa198x` extraction trigger* (private)
 § Wave E for the reclassification.
 
 ## Architecture
@@ -130,10 +130,10 @@ directive on the way back in. (The accepted CPU spelling is also fussy:
 
 ## Reference
 
-Facts from the umbrella primary library: distilled
-[`cpu-cp1610-reference.md`](../../../reference/by-topic/cpu-cp1610/cpu-cp1610-reference.md)
-(register set, addressing modes, SDBD, flags) and the Intellivision manual set in
-`reference/by-system/intellivision/`. `asl` (`cpu CP-1600`) is the byte arbiter,
+Facts from published sources: General Instrument, *CP-1600 Microprocessor User's
+Manual* (May 1975) (register set, addressing modes, SDBD, flags) and the
+Intellivision service manuals (Mattel Electronics, *Service Manual, Model 2609*,
+1981; *Intellivision II Service Manual*, 1982). `asl` (`cpu CP-1600`) is the byte arbiter,
 exactly as it is for the other field-based CPUs. Exact opcode encodings are
 probed from `asl` — the prose reference defers the opcode map to the CP-1600
 User's Manual appendix, so the byte-level ground truth is the reference assembler.
