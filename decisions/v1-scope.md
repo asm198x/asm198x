@@ -32,8 +32,8 @@ only.
 
 Not caution — mechanics. Nothing is published:
 [`release-plz.toml`](../release-plz.toml) sets `publish = false` at the
-workspace, and the umbrella
-[`rung1-wiring.md`](../../../decisions/rung1-wiring.md) holds that position with a
+workspace, and the umbrella decision
+*Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private) holds that position with a
 drift trigger (`isa` is too generic a name to claim; revisit only with a rename
 and a new decision). Emu198x, the only external consumer, pins git revs.
 
@@ -47,7 +47,7 @@ than letting the number quietly start claiming more than it can deliver.
 is re-cut into per-CPU crates (`isa-6502`, `isa-z80`, …) and moved to a neutral
 home. Freezing an API on a crate that a fired trigger would dismantle is the
 worst available timing. The trigger has **not** fired and does not gate 1.0 — see
-[`rung1-wiring.md`](../../../decisions/rung1-wiring.md) § *Escalation trigger* — but
+the same decision (private) § *Escalation trigger* — but
 the shape of the deferred work argues against promising anything about `isa` now.
 
 ## What this scope dissolves

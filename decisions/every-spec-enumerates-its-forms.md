@@ -128,8 +128,8 @@ Recorded as open rather than guessed, because each one could change the shape:
 
   Two constraints follow from that, and they are not stylistic. `isa` is
   consumed by Emu198x over a git dependency, and its promotion to the reserved
-  `isa198x` org is a live question governed by
-  [`rung1-wiring.md`](../../../decisions/rung1-wiring.md). So the seam must not
+  `isa198x` org is a live question governed by the umbrella decision
+  *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private). So the seam must not
   reach for anything in `asm198x` — no `AsmError`, no engine types, no dialect
   vocabulary — and must not require a consumer to compile the assembler to read
   a spec. A seam that couples them would make the extraction a rewrite instead

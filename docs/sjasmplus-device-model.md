@@ -113,8 +113,8 @@ one emission. Both views are implemented: the raw image remains the emission
 log, while #563 added the independently routed device-memory image used by
 `SAVECPR` and future page-reading save directives.
 
-The classic Spectrum devices use the ROM-derived 48K initial state recorded in
-`syntheses/sinclair-zx-spectrum/post-boot-ram.md`; all their additional pages are zero.
+The classic Spectrum devices use the ROM-derived 48K initial state derived from the "initialisation routine" in Logan and O'Hara's *The Complete
+Spectrum ROM Disassembly* (Melbourne House, 1983); all their additional pages are zero.
 The Next, CPC, Plus, and NOSLOT devices start entirely empty (#318).
 
 Initial slot mappings are not universally sequential. SjASMPlus 1.21.0

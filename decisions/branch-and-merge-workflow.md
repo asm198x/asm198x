@@ -1,7 +1,7 @@
 # Decision: work lands through a pull request, and merges are squashes
 
-**Status:** Superseded on 2026-10-07 by the approved rebase-merge update in
-[`releasing-published-crates.md`](../../../decisions/releasing-published-crates.md).
+**Status:** Superseded on 2026-10-07 by the approved rebase-merge update in the umbrella decision
+*how a published crate lands work and describes a release* (private).
 Work still lands through checked pull requests. Rebase-merge them, with a
 conventional-commit subject on every shipping commit and on the PR title; do
 not put merge commits in a task branch. Changelogs remain authored.

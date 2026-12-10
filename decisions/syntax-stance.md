@@ -83,7 +83,8 @@ genuinely conflict, document the choice here.
 
 A unified syntax would be cleaner to teach and document, but it would make
 every existing body of source need porting — which defeats the rescue mission
-(see [`../../../decisions/asm198x-and-shared-isa-spec.md`](../../../decisions/asm198x-and-shared-isa-spec.md)).
+(see the umbrella decision
+*Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private)).
 The whole reason Asm198x exists is that the *tools* are hard to run, not that
 the *source* is wrong. Keep the source working.
 
@@ -364,7 +365,7 @@ The 2026-06-02 entries made `pasmo` an alias for PasmoNext with a plain-Z80
 default, "rejecting Z80N for tool fidelity". PasmoNext 0.1.3 has no such mode:
 it assembles `swapnib` and `push 1234` with no option. Only Julian Albo's Pasmo
 rejects them. Steve decided `pasmo` means Albo's Pasmo and `pasmonext` alone
-means PasmoNext, under 198x's [`pasmo-means-albos-pasmo.md`](https://github.com/stevehill1981/198x/blob/main/decisions/pasmo-means-albos-pasmo.md).
+means PasmoNext, under 198x's decision *`pasmo` means Julian Albo's Pasmo* (private).
 
 `--dialect pasmonext --cpu z80` still refuses the Z80N's instructions, as
 Asm198x's own target check: a Z80 cannot run them, though PasmoNext would

@@ -10,8 +10,9 @@
 # saving and links the browser packaging decision.
 #
 # wasm-pack derives the package name from the crate, so `--scope asm198x`
-# emits `@asm198x/asm198x-web` — the stutter 198x/decisions/crate-naming.md
-# § "Scoped registries" calls the tool's default rather than a decision.
+# emits `@asm198x/asm198x-web` — the stutter the umbrella's decision
+# "Published crates carry their org as a prefix" (private), § "Scoped registries",
+# calls the tool's default rather than a decision.
 set -euo pipefail
 
 crate_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

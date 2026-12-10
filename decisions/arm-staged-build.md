@@ -42,8 +42,8 @@ important.
 ## Scope: ARM2 (ARMv2, 26-bit) — the Archimedes
 
 The first ARM target is the **ARM2 / VL86C010, 26-bit** part — exactly what the
-umbrella primary sources document (`reference/by-topic/cpu-arm/cpu-arm-reference.md`
-+ the Docling-extracted VTI ARM Databook 1990). Its defining traits:
+published ARM2 source documents (VLSI Technology, *Acorn RISC Machine (ARM) Family
+Data Manual*, 1990). Its defining traits:
 
 - **32-bit RISC, load/store**, fixed 32-bit word-aligned instructions.
 - **26-bit address space** (64 MB); the **PC and PSR are packed into R15** (PC in
@@ -127,7 +127,7 @@ handled from increment 1.
 
 ## Reference
 
-`reference/by-topic/cpu-arm/cpu-arm-reference.md` (distilled) + the VTI ARM
-Databook 1990 (`vti-arm-databook-1990.md`). `vasmarm_std -m2` is the byte
-arbiter. This is the roadmap's **Wave D** opener — see the umbrella
-[`asm198x-cpu-coverage-roadmap.md`](../../../decisions/asm198x-cpu-coverage-roadmap.md).
+VLSI Technology's *Acorn RISC Machine (ARM) Family Data Manual* (1990).
+`vasmarm_std -m2` is the byte
+arbiter. This is the roadmap's **Wave D** opener — see the umbrella decision
+*Asm198x full-CPU-coverage roadmap + the `isa198x` extraction trigger* (private).

@@ -3,7 +3,7 @@
 **Status:** Agreed 2026-11-02 as option 2, and built the same day.
 **Binding records:** `decisions/layouts-are-data.md` (the bounded ld65
 config reader grows by evidence), and 198x's
-[assembly source layer decision](https://github.com/stevehill1981/198x/blob/main/decisions/assembly-source-layer-moves-to-lang198x.md)
+decision *The assembly source layer moves to Lang198x* (private)
 (Lang198x lowers, Asm198x keeps state and links).
 
 ca65's `.bank(expr)` gives the `bank` attribute of the memory area that

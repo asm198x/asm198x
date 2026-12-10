@@ -191,8 +191,8 @@ casual feature add. The fused stance stands; this is *why* it's principled.
 
 ### 2026-06-04 — Decided
 
-Crystallised during the dev-tooling-migration discussion (umbrella
-[`code198x-dev-tooling-migration.md`](../../../decisions/code198x-dev-tooling-migration.md)),
+Crystallised during the dev-tooling-migration discussion (the umbrella's decision
+*Code198x's dev workflow migrates onto Emu198x + Asm198x* (private)),
 which surfaced that Asm198x emits flat `.bin` for the 6502/Z80 dialects where the
 curriculum needs `.prg` (C64) and `.sna` (Spectrum). Working through the output
 question raised, and rejected, a tempting wrong turn — a single "standard" Asm198x
@@ -221,7 +221,7 @@ orchestration) and its own umbrella record are still to be settled.
 Build198x's tape-master demand gate (Gloaming's cassette packaging, fired
 2026-07-03) reopened where a bootable tape sits on the seam. Resolved at the
 umbrella —
-[`tape-framing-vs-mastering.md`](../../../decisions/tape-framing-vs-mastering.md)
+the decision *Tape framing vs tape mastering — the seam runs through the tape, not around it* (private)
 — by splitting on **composition**, which *confirms* this record rather than
 amending it: a `.tap`/`.tzx` whose content is the assembled program and
 nothing else stays an Asm198x framing, **including** the minimal auto-run
