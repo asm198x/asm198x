@@ -30,7 +30,7 @@ specifies, within the additive-change rules of
 one file (`std::fs::write(&out_path, &result.bytes)`). The record mandates
 multi-output and the type cannot express it. This is a gap between two binding
 records, not a new feature: `SAVETAP` is named in-scope for Asm198x by the
-umbrella decision *Tape framing vs tape mastering — the seam runs through the tape, not around it* (private),
+198x family decision *Tape framing vs tape mastering — the seam runs through the tape, not around it* (private),
 which calls stub parity "entailed, not optional".
 
 ## Why the library must not write
@@ -95,7 +95,7 @@ here is handled by more than one sibling: Asm198x **writes** it, Emu198x
 **loads** it, Build198x **masters** media containing it, and Cat198x
 **identifies** it. Four readings of one byte layout.
 
-So a container's layout is a fact under the umbrella decision
+So a container's layout is a fact under the 198x family's decision
 *Shared Hardware Reference Canon* (private)
 like any other: it goes to `reference/`/`syntheses/` first, and the serialiser
 here cites upward. It is not derived from an emulator's loader, and it is not

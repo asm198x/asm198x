@@ -83,7 +83,7 @@ genuinely conflict, document the choice here.
 
 A unified syntax would be cleaner to teach and document, but it would make
 every existing body of source need porting — which defeats the rescue mission
-(see the umbrella decision
+(see the 198x family's decision
 *Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private)).
 The whole reason Asm198x exists is that the *tools* are hard to run, not that
 the *source* is wrong. Keep the source working.

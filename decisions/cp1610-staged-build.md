@@ -25,7 +25,7 @@ build. The one twist is that `asl` addresses in *decles* (word units), so a labe
 is a decle number, not a byte offset — the engine gained an `addr_unit` for this
 (2 for the CP1610, 1 everywhere else) in increment 5, once absolute-address
 operands made it load-bearing (see increment 5 below). The genuinely sub-byte
-machines (HP-Saturn nibble, SM5xx 4-bit) stay in Wave E. See the umbrella decision
+machines (HP-Saturn nibble, SM5xx 4-bit) stay in Wave E. See the 198x family's decision
 *Asm198x full-CPU-coverage roadmap + the `isa198x` extraction trigger* (private)
 § Wave E for the reclassification.
 

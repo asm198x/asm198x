@@ -17,7 +17,7 @@ blind spot described below.
 The shared workflows enforce this. A releasing pull request without a
 fragment fails, unless it is labelled `no-changelog`. A release PR whose
 entry was not written from fragments fails, unless it is labelled
-`changelog-by-hand`. The umbrella's decision *how a published crate lands work and describes a release* (private) and
+`changelog-by-hand`. The 198x family's decision *how a published crate lands work and describes a release* (private) and
 `stevehill1981/198x-workflows`' `docs/plans/2026-12-02-changelog-fragments.md`
 are the family records. What follows is the original decision. Its reasons
 still hold, and its advice to edit the entry last now applies only to a

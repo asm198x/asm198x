@@ -13,7 +13,7 @@ the assembler (vasm dialect, `m68k::SET.instruction()`) and the disassembler
 subset**: 46 mnemonics, roughly half the base-68000 ISA. The spec was authored to
 match the Amiga curriculum and validated byte-identical against vasm on that
 corpus, which is why the roadmap read "✅ done." The rung-1 cross-check against
-Emu198x's independent decoder made the gap measurable — see the umbrella decision
+Emu198x's independent decoder made the gap measurable — see the 198x family's decision
 *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private; 2026-06-04 entries).
 
 All seven families below are now landed: the spec covers the full base-68000
@@ -141,7 +141,7 @@ rung-1 68000 disasm cross-check (2026-06-04); the two decoders now agree on thes
 
 ## Provenance
 
-Surfaced by the rung-1 cross-check (the umbrella decision *Wire Emu198x to consume the Asm198x ISA
+Surfaced by the rung-1 cross-check (the 198x family's decision *Wire Emu198x to consume the Asm198x ISA
 disassembler (rung 1)*, private; 2026-06-03/04) and
 verified directly: `assemble_vasm` rejects `jsr`/`jmp`/`movea`/`muls`/`asl` as
 "unknown instruction", and `disassemble_68000` renders ~16k opcodes as `dc.w`.

@@ -3,7 +3,7 @@ name: Candidate packages
 on:
   pull_request:
     # Only changes that can alter a package, or the workflow that builds it
-    # (the umbrella's plan *Faster CI without losing what it proves* (private), A4).
+    # (the 198x family's plan *Faster CI without losing what it proves* (private), A4).
     paths:
       - 'Cargo.toml'
       - 'Cargo.lock'

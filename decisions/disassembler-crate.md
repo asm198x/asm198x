@@ -67,7 +67,7 @@ then calls `isa_disasm::disassemble_6502(code, origin)` /
 Nothing else from the toolchain is pulled in. This mirrors the existing plan
 for `isa` (the neutral spec layer Emu198x validates its hand-written decoders
 against) — `isa-disasm` is the second neutral crate on that seam. See the
-umbrella decision *Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private).
+198x family decision *Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private).
 
 ## Drift triggers
 

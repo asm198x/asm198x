@@ -3,7 +3,7 @@
 **Status:** Active. Binding for how the variable-length CISC dialects (68000
 now; x86 and the 68020+/68080 line later) route through the semantic AST.
 Extends [`roadmap-sequencing.md`](roadmap-sequencing.md) (the AST layer) and is
-constrained by the *seam-first* stance in the umbrella decision
+constrained by the *seam-first* stance in the 198x family's decision
 *Asm198x full-CPU-coverage roadmap + the `isa198x` extraction trigger* (private).
 
 **Date:** 2026-07-06.
@@ -76,7 +76,7 @@ one `ast::Operand` model rich enough for 68000 + x86 + (someday) ARM/SH effectiv
 addresses. It fails three ways:
 
 1. **It trips a binding drift trigger.** The CPU-coverage roadmap's
-   drift triggers (in that umbrella decision, private)
+   drift triggers (in that 198x family decision, private)
    say: *"This CPU needs a new `OperandKind` … → First try the computed-operand
    seam (`Operation::Encoded`/`Piece`)."* A universal structured-operand model is
    exactly the new `OperandKind` the project already decided against.
