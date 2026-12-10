@@ -2204,6 +2204,16 @@ const PROBES: &[Probe] = &[
         "\tsection c,code\n\tlea d,a0\n\tmove.w d,d0\n\tsection dd,data\nd:\tdc.w 1\n"),
     ok ("vasm-exe", "an immediate holding a label is not optimised",
         "\tsection c,code\n\tadd.l #v,d0\n\tmove.l #v,d1\n\tcmp.l #v,d2\nv:\tnop\n"),
+    // The immediate forms relocate their immediate too, and list the
+    // destination's relocation ahead of it, as `move` does.
+    ok ("vasm-exe", "an immediate form relocates its immediate and its absolute destination",
+        "\tsection c,code\n\tcmpi.l #b,v\n\taddi.l #b,v\n\tsubi.l #b,v\n\tandi.l #b,v\n\tori.l #b,v\n\teori.l #b,v\n\trts\n\tsection d,bss\nv:\tds.l 1\nb:\tds.l 1\n"),
+    ok ("vasm-exe", "an immediate form written as cmp, add and and relocates its immediate",
+        "\tsection c,code\n\tcmp.l #b,v\n\tcmp.l #b,d0\n\tmove.l #b,v\n\tadd.l #b,v\n\tand.l #b,v\n\trts\n\tsection d,bss\nv:\tds.l 1\nb:\tds.l 1\n"),
+    ok ("vasm-exe", "an immediate form relocates its immediate into a register or register-indirect destination",
+        "\tsection c,code\n\tcmpi.l #b,d0\n\taddi.l #b,(a0)\n\tsubi.l #b,4(a1)\n\tori.l #b,(a2)+\n\trts\n\tsection d,bss\nb:\tds.l 1\n"),
+    ok ("vasm-exe", "an immediate and a destination in different hunks",
+        "\tsection c,code\ns:\tcmpi.l #s,v\n\taddi.l #b,l\n\trts\nl:\tdc.l 0\n\tsection d,bss\nv:\tds.l 1\nb:\tds.l 1\n"),
     ok ("vasm-exe", "an equ of a forward label is relocatable",
         "\tsection c,code\nX equ v\n\tlea X,a0\n\tmove.l #X,d0\nv:\tnop\n"),
     ok ("vasm-exe", "movea.l of a label is lea, then PC-relative",

@@ -1263,10 +1263,9 @@ fn encode(
 
     let mut word = form.base | size_bits(form.size, sz);
     let mut ext: Vec<u8> = Vec::new();
-    let mut relocs: Vec<Reloc> = Vec::new();
-    // Parallel to `relocs`: whether each came from the destination operand.
-    // Used only to order them; see the reordering below.
-    let mut reloc_is_dest: Vec<bool> = Vec::new();
+    // Each relocation with the index of the operand it came from. The index
+    // is used only to order them; see the reordering below.
+    let mut relocs: Vec<(usize, Reloc)> = Vec::new();
     let mut branch: Option<i64> = None;
     // MOVEM reverses its register mask when the effective address predecrements.
     let predec = operands
@@ -1290,7 +1289,7 @@ fn encode(
         ext.extend_from_slice(&mask.to_be_bytes());
     }
 
-    for (slot, op) in form.operands.iter().zip(operands) {
+    for (index, (slot, op)) in form.operands.iter().zip(operands).enumerate() {
         match (slot, op) {
             (Slot::Dn { shift }, Opnd::DReg(n)) => word |= u16::from(*n) << shift,
             (Slot::An { shift }, Opnd::AReg(n)) => word |= u16::from(*n) << shift,
@@ -1348,6 +1347,14 @@ fn encode(
             }
             (Slot::ImmSized, Opnd::Imm(e)) => {
                 let v = eval(e, syms, here, line)?;
+                // The immediate of `addi`/`subi`/`cmpi`/`andi`/`ori`/`eori`
+                // holding a relocatable address is relocated like the `#label`
+                // of an effective address (`resolve_ea`).
+                if matches!(sz, Size::L)
+                    && let Some(target_sec) = relocation(e, syms, cur_sec)
+                {
+                    relocs.push((index, ((here + 2 + ext.len() as i64) as u32, target_sec)));
+                }
                 emit_immediate(&mut ext, v, sz, line)?;
             }
             // Already emitted, ahead of the loop, so that it lands
@@ -1362,8 +1369,7 @@ fn encode(
                     resolve_ea(op, sz, *dest, syms, cur_sec, pc_ext, here, line)?;
                 word |= field6 << shift;
                 if let Some(target_sec) = reloc {
-                    relocs.push((pc_ext as u32, target_sec));
-                    reloc_is_dest.push(*dest);
+                    relocs.push((index, (pc_ext as u32, target_sec)));
                 }
                 ext.extend_from_slice(&words);
             }
@@ -1375,26 +1381,19 @@ fn encode(
         }
     }
 
-    // vasm records an instruction's relocations destination-first, not in the
+    // vasm records an instruction's relocations last operand first, not in the
     // order its extension words are laid out. `move.w abs,abs` puts the source
     // address at the lower offset and the destination at the higher one, and
     // vasm still lists the destination first — so the RELOC32 table is not
-    // ascending, and sorting it or emitting in slot order both diverge.
+    // ascending, and sorting it or emitting in slot order both diverge. The
+    // immediate forms do the same: `cmpi.l #label,abs` lists the absolute
+    // address ahead of the immediate.
     //
     // Invisible at runtime, since a loader applies every entry whatever the
     // order, and fatal to byte-identity, which is the claim. Found by flock
     // units 15-18, the first curriculum source to use the two-absolute form.
-    if reloc_is_dest.iter().any(|d| *d) {
-        let mut ordered: Vec<Reloc> = Vec::with_capacity(relocs.len());
-        for want_dest in [true, false] {
-            for (r, is_dest) in relocs.iter().zip(&reloc_is_dest) {
-                if *is_dest == want_dest {
-                    ordered.push(*r);
-                }
-            }
-        }
-        relocs = ordered;
-    }
+    relocs.sort_by_key(|(index, _)| std::cmp::Reverse(*index));
+    let relocs: Vec<Reloc> = relocs.into_iter().map(|(_, reloc)| reloc).collect();
 
     if let Some(target) = branch {
         // 68000 branch displacement is relative to PC after the opcode word.
