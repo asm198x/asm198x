@@ -674,7 +674,7 @@ fn artifact_path_never_clobbers_the_output_image() {
 /// pad — the AE4 shape.
 const VASM_SRC: &str = "\
 \tsection code,code\n\
-start:\tlea data(pc),a0\n\
+start:\tlea loop(pc),a0\n\
 \tmoveq #5,d0\n\
 loop:\tdbf d0,loop\n\
 \trts\n\
