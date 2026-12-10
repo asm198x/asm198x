@@ -2290,6 +2290,9 @@ const PROBES: &[Probe] = &[
     ok ("vasm-bin", "dc reads * at each item and dcb at its start",
         "\tnop\n\tdc.l *\n\tdc.w *,*\n\tdcb.w 2,*\n\tdc.b *-1,*\n"),
     ok ("vasm-exe", "dc.l * is relocated", "\tsection c,code\n\tnop\n\tdc.l *\n"),
+    // Every copy of a `dcb.l` of a label is relocated, last copy first.
+    ok ("vasm-exe", "each copy of a dcb.l of a label is relocated",
+        "\tsection c,code\n\tnop\n\tdcb.l 3,b\n\tdc.l b,v,b\n\tdcb.l 1,s\ns:\trts\n\tsection d,bss\nv:\tds.l 1\nb:\tds.l 1\n"),
 
     // ---- ca65-816 / 65816 ---------------------------------------------------
     ok ("ca65-816", "imm / dp / long",   " lda #$12\n lda $12\n lda $123456\n"),
