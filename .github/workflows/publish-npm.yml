@@ -6,8 +6,7 @@
 # or forget. Provenance is attested automatically as a side effect: the tarball
 # on the registry can be traced to this workflow and this commit.
 #
-# Only a release publishes (umbrella
-# decisions/browser-bundles-ship-as-npm-packages.md): this runs after the
+# Only a release publishes (the umbrella's decision *Browser bundles ship as npm packages, built once by their producer* (private)): this runs after the
 # Release workflow succeeds for an asm198x-vX.Y.Z tag, and builds from that
 # tag, so a site only ever pins a build that passed release qualification. A
 # manual dispatch names a tag, for the first publish of a new package or to
