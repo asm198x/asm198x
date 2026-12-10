@@ -191,7 +191,7 @@ casual feature add. The fused stance stands; this is *why* it's principled.
 
 ### 2026-06-04 — Decided
 
-Crystallised during the dev-tooling-migration discussion (the umbrella's decision
+Crystallised during the dev-tooling-migration discussion (the 198x family's decision
 *Code198x's dev workflow migrates onto Emu198x + Asm198x* (private)),
 which surfaced that Asm198x emits flat `.bin` for the 6502/Z80 dialects where the
 curriculum needs `.prg` (C64) and `.sna` (Spectrum). Working through the output

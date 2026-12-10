@@ -210,4 +210,4 @@ See the per-idea plans in [`../docs/plans/`](../docs/plans/), the contract's
 span/symbol decisions (`docs/plans/2026-07-03-003-feat-core-contract-plan.md`
 KTD1/KTD4), and [`conditional-assembly-framework.md`](conditional-assembly-framework.md)
 (adopt-on-demand). Cross-project consumption triggers (Emu198x reading debug198x /
-`isa`) live in the umbrella's decisions (private).
+`isa`) live in the 198x family's decisions (private).

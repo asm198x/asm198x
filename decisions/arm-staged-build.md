@@ -129,5 +129,5 @@ handled from increment 1.
 
 VLSI Technology's *Acorn RISC Machine (ARM) Family Data Manual* (1990).
 `vasmarm_std -m2` is the byte
-arbiter. This is the roadmap's **Wave D** opener — see the umbrella decision
+arbiter. This is the roadmap's **Wave D** opener — see the 198x family's decision
 *Asm198x full-CPU-coverage roadmap + the `isa198x` extraction trigger* (private).

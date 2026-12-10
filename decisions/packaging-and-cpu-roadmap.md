@@ -81,7 +81,7 @@ dispatch in `crates/asm198x/src/main.rs`):
 Both launch-platform output containers now exist, so the C64/Spectrum Docker
 build images can retire on the assembler side (their remaining hold is
 assembler-coverage gaps, not the container). Driver and the keep-vs-retire
-decision: umbrella decision
+decision: 198x family decision
 *Code198x's dev workflow migrates onto Emu198x + Asm198x* (private).
 What each does:
 

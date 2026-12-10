@@ -164,7 +164,7 @@ Stop and re-consult if a change would:
   shared `Item::Conditional`. ACME's `process_block` was retired for exactly this
   reason (idea 4).
 
-See the umbrella decision
+See the 198x family's decision
 *Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private)
 (the AST layer) and the plan `docs/plans/2026-07-04-005-feat-ir-ast-layer-plan.md`
 (U6 / idea 4).

@@ -13,7 +13,7 @@ kept as UnsupportedFeature by the agreed V1.2 scope. The original 53-case
 research capture and compressed images remain intact alongside it.
 
 Primary writer facts were added first to the umbrella reference library and
-merged in umbrella PR #182 (private). The serializer cites that source;
+merged in private 198x pull request #182. The serializer cites that source;
 its typed error and byte-layout helper depend only on the standard library,
 not assembler/contract types. No emulator-loader code was used as layout truth.
 

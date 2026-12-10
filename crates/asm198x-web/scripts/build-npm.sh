@@ -10,7 +10,7 @@
 # saving and links the browser packaging decision.
 #
 # wasm-pack derives the package name from the crate, so `--scope asm198x`
-# emits `@asm198x/asm198x-web` — the stutter the umbrella's decision
+# emits `@asm198x/asm198x-web` — the stutter the 198x family's decision
 # "Published crates carry their org as a prefix" (private), § "Scoped registries",
 # calls the tool's default rather than a decision.
 set -euo pipefail

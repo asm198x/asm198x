@@ -141,4 +141,4 @@ isolated pipeline.
 - [`roadmap-sequencing.md`](roadmap-sequencing.md)
 - [`ast-native-payload-for-multipass-cisc.md`](ast-native-payload-for-multipass-cisc.md)
 - [`arm-staged-build.md`](arm-staged-build.md)
-- The umbrella decision *Asm198x full-CPU-coverage roadmap + the `isa198x` extraction trigger* (private)
+- The 198x family's decision *Asm198x full-CPU-coverage roadmap + the `isa198x` extraction trigger* (private)

@@ -32,7 +32,7 @@ only.
 
 Not caution — mechanics. Nothing is published:
 [`release-plz.toml`](../release-plz.toml) sets `publish = false` at the
-workspace, and the umbrella decision
+workspace, and the 198x family's decision
 *Wire Emu198x to consume the Asm198x ISA disassembler (rung 1)* (private) holds that position with a
 drift trigger (`isa` is too generic a name to claim; revisit only with a rename
 and a new decision). Emu198x, the only external consumer, pins git revs.
