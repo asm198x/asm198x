@@ -32,7 +32,7 @@ exactly which build of which assembler produced the bytes we compare with:
 | `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | 2 | 2245 |
 | `rgbasm` | rgbasm v1.0.4 | 2 | 874 |
 | `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | 2 | 1898 |
-| `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | 1 | 2180 |
+| `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | 1 | 2207 |
 <!-- /generated -->
 
 The version column says **what we measured against**, not what is current. That
