@@ -854,6 +854,16 @@ fn assemble_core(
                 let n = count_of(count, &syms, s.line).map_err(stamp)?;
                 // One value for every copy, so `*` is where the first lands.
                 let v = eval(value, &syms, buf.bytes.len() as i64, s.line).map_err(stamp)?;
+                // Each copy of a relocatable longword is relocated, as one
+                // `dc.l` is. vasm lists them last copy first.
+                if size.bytes() == 4
+                    && let Base::Rel(target) = syms.base(value, sec)
+                {
+                    let start = buf.bytes.len() as u32;
+                    for k in (0..n as u32).rev() {
+                        buf.relocs.push((start + 4 * k, target));
+                    }
+                }
                 for _ in 0..n {
                     push_sized(&mut buf.bytes, v, *size);
                 }
