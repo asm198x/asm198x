@@ -1,5 +1,5 @@
 	section code,code
-start:	lea data(pc),a0
+start:	lea loop(pc),a0
 	moveq #5,d0
 loop:	dbf d0,loop
 	rts
