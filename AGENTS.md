@@ -4,7 +4,7 @@
 
 Asm198x is the 198x family’s assembler/disassembler workspace: modern, single-binary, cross-platform tooling for the project’s target CPUs. It is a sibling of Code198x and Emu198x, not a child of either.
 
-For umbrella context and cross-project rules, read [`../../AGENTS.md`](../../AGENTS.md). For the sibling/project boundary, read [`../../decisions/sibling-project-coordination.md`](../../decisions/sibling-project-coordination.md). For the Asm198x/ISA architecture, read [`../../decisions/asm198x-and-shared-isa-spec.md`](../../decisions/asm198x-and-shared-isa-spec.md).
+For umbrella context and cross-project rules, read the umbrella's project context (private; not part of this repository). For the sibling/project boundary, read the umbrella's decision *The 198x projects are siblings, not parent and child* (private). For the Asm198x/ISA architecture, read the umbrella's decision *Asm198x is a third sibling, built on a shared declarative ISA-spec layer* (private).
 
 ## Current role
 
@@ -15,7 +15,7 @@ Asm198x owns:
 - emission of debug sidecars using the independent [Debug198x format](https://github.com/debug198x/debug198x), also consumed by Emu198x;
 - the command-line contract for diagnostics, JSON output, formatting, listings, symbols, and debug sidecars.
 
-Hardware facts come from the umbrella primary library at [`../../reference/`](../../reference/) and syntheses at [`../../syntheses/`](../../syntheses/). The ISA spec is the executable distillation of instruction encoding facts and should cite those sources, not emulator code.
+Hardware facts come from the project's private reference library, which is never cited by path; cite the published source by name (title, publisher or author, year, page or section). The ISA spec is the executable distillation of instruction encoding facts and should cite those sources, not emulator code.
 
 ## Crate layout
 
@@ -50,7 +50,7 @@ When adding or changing a CPU, prefer the existing encoding models before introd
 - computed operands via the existing operand seam;
 - field-packed bespoke tables for word-oriented or CISC-like encodings.
 
-The engine ↔ dialect ↔ spec seam is documented in `crates/asm198x/src/lib.rs`. The encoding-model taxonomy and CPU roadmap live in [`decisions/packaging-and-cpu-roadmap.md`](decisions/packaging-and-cpu-roadmap.md) and [`../../decisions/asm198x-cpu-coverage-roadmap.md`](../../decisions/asm198x-cpu-coverage-roadmap.md).
+The engine ↔ dialect ↔ spec seam is documented in `crates/asm198x/src/lib.rs`. The encoding-model taxonomy and CPU roadmap live in [`decisions/packaging-and-cpu-roadmap.md`](decisions/packaging-and-cpu-roadmap.md) and the umbrella's decision *Asm198x full-CPU-coverage roadmap + the `isa198x` extraction trigger* (private).
 
 ## Layers above the encoder
 
@@ -86,15 +86,15 @@ Keep assemblers featherweight: no GUI, audio, emulator, or graphics dependencies
 - [`docs/`](docs/) — plans and implementation notes.
 - [`examples/`](examples/) — sample source.
 - [`../docs/`](../docs/) — org-level public docs: the ISA spec format, the CLI and dialect references.
-- [`../../decisions/`](../../decisions/) — cross-project decisions.
-- [`../../reference/`](../../reference/) and [`../../syntheses/`](../../syntheses/) — hardware source-of-truth layers.
+- The umbrella's cross-project decisions (private; not part of this repository).
+- The project's private reference library — the hardware source-of-truth layer. It is never cited by path; cite the published source by name (title, publisher or author, year, page or section).
 
 ## Working rules for agents
 
 - Land work through a checked pull request and rebase-merge it. Every commit
   subject and the PR title must be conventional commits; do not merge main
   into the task branch. The approved 2026-10-07 update in
-  [`releasing-published-crates.md`](../../decisions/releasing-published-crates.md)
+  the umbrella's decision *How a published crate lands work and describes a release* (private)
   supersedes the older local squash instructions in
   [`decisions/branch-and-merge-workflow.md`](decisions/branch-and-merge-workflow.md).
   `main` requires pull requests and status checks; this convention also requires
