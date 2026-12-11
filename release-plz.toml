@@ -53,3 +53,6 @@ release = true
 publish = true
 git_release_enable = false
 semver_check = false
+# The binary Release workflow fires on `asm198x-v*` tags. With one package
+# releasing, release-plz would otherwise tag plain `v0.0.93`.
+git_tag_name = "asm198x-v{{ version }}"
