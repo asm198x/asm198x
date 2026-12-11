@@ -159,9 +159,9 @@ checksum = "e4c928433229f3f10c30b25ad8238cc30dac3997dd905d3702f99b6504d7f928"
 
 [[package]]
 name = "format198x-tzx"
-version = "0.1.0"
+version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f02c9359896c1afca79a6396751c948f86927d187bfbe3d84aad385e41138fc4"
+checksum = "cc062e600935b5ddb7bfbffcfe6079aabc127fac2bbe168862cf71129dd68ca6"
 
 [[package]]
 name = "hybrid-array"
