@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.93](https://github.com/asm198x/asm198x/compare/v0.0.92...v0.0.93) - 2026-12-11
+
+### Fixed
+
+- *(vasm)* refuse a label in a field a hunk executable cannot relocate
+- *(vasm)* relocate every copy of a dcb.l of a label
+- *(vasm)* relocate the immediate of addi, subi, cmpi, andi, ori and eori
+
 ## [0.0.92](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.91...asm198x-v0.0.92) - 2026-12-05
 
 ### Fixed
