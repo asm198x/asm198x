@@ -4058,6 +4058,47 @@ fn vasm_section_switch_inside_include_persists_in_the_exe() {
     assert_eq!(r.files, vec!["main.s", "sw.inc"]);
 }
 
+#[test]
+fn vasm_hunk_executable_rejects_unrepresentable_relocations() {
+    for statement in [
+        "move.l #(tree>>16),d0",
+        "move.l #(tree&$ffff),d1",
+        "move.l #(1<<16)|(tree>>16),d2",
+        "move.l #part,d0",
+        "addi.l #(tree>>16),d0",
+        "move.l (tree&$ffff).l,d0",
+        "move.w #(tree&$ffff),d0",
+        "dc.l tree>>16",
+        "dcb.l 2,tree&$ffff",
+    ] {
+        let source = format!(
+            "\tsection text,code\npart equ tree>>16\n\t{statement}\n\trts\n\tsection pic,data\n\tds.b $12340\ntree:\tdc.l 0\n"
+        );
+        let error = asm198x::assemble_vasm_exe(&source).expect_err(statement);
+        assert_eq!(error.line, 3, "{statement}");
+        assert!(error.message.contains("illegal relocation"), "{error:?}");
+    }
+}
+
+#[test]
+fn vasm_address_arithmetic_works_when_the_section_base_cancels() {
+    let exe = |expression| {
+        let source = format!(
+            "\tsection text,code\n\tmove.l #({expression}),d0\n\tdc.l tree+4\n\tsection pic,data\nbase:\tds.b $12340\ntree:\tdc.l 0\n"
+        );
+        asm198x::assemble_vasm_exe(&source).expect("hunk executable")
+    };
+    assert_eq!(exe("(tree-base)>>16").bytes, exe("1").bytes);
+
+    let source = "\tmove.l #(tree>>16),d0\n\tds.b $12000\ntree:\trts\n";
+    assert_eq!(
+        assemble_vasm(source).expect("absolute flat binary").bytes,
+        assemble_vasm("\tmove.l #1,d0\n\tds.b $12000\ntree:\trts\n")
+            .expect("flat binary with a literal")
+            .bytes
+    );
+}
+
 /// The single-source vasm entries still mean "one file": an `include` or
 /// `incbin` is a clear pointer to the multi-file entry, on both the flat and
 /// the hunk-exe paths.

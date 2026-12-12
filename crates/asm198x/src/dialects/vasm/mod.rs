@@ -836,8 +836,15 @@ fn assemble_core(
                     {
                         buf.relocs.push((buf.bytes.len() as u32, target));
                     } else if output == Output::Hunks {
-                        refuse_narrow_reloc(e, &syms, sec, size.bytes() as u32 * 8, false, s.line)
-                            .map_err(stamp)?;
+                        check_hunk_relocation(
+                            e,
+                            &syms,
+                            sec,
+                            size.bytes() as u32 * 8,
+                            false,
+                            s.line,
+                        )
+                        .map_err(stamp)?;
                     }
                     // `*` is each item's own address: `dc.w *,*` is two
                     // different words.
@@ -867,8 +874,15 @@ fn assemble_core(
                         buf.relocs.push((start + 4 * k, target));
                     }
                 } else if output == Output::Hunks {
-                    refuse_narrow_reloc(value, &syms, sec, size.bytes() as u32 * 8, false, s.line)
-                        .map_err(stamp)?;
+                    check_hunk_relocation(
+                        value,
+                        &syms,
+                        sec,
+                        size.bytes() as u32 * 8,
+                        false,
+                        s.line,
+                    )
+                    .map_err(stamp)?;
                 }
                 for _ in 0..n {
                     push_sized(&mut buf.bytes, v, *size);
@@ -1285,9 +1299,8 @@ fn encode(
     // is used only to order them; see the reordering below.
     let mut relocs: Vec<(usize, Reloc)> = Vec::new();
     let mut branch: Option<i64> = None;
-    // A field narrower than 32 bits cannot be relocated in a hunk executable.
-    let narrow = |e: &Expr, bits: u32, pc_relative: bool| match output {
-        Output::Hunks => refuse_narrow_reloc(e, syms, cur_sec, bits, pc_relative, line),
+    let check_reloc = |e: &Expr, bits: u32, pc_relative: bool| match output {
+        Output::Hunks => check_hunk_relocation(e, syms, cur_sec, bits, pc_relative, line),
         Output::Flat => Ok(()),
     };
     // MOVEM reverses its register mask when the effective address predecrements.
@@ -1320,7 +1333,7 @@ fn encode(
                 word |= u16::from(*reg) << shift;
             }
             (Slot::Quick8, Opnd::Imm(e)) => {
-                narrow(e, 8, false)?;
+                check_reloc(e, 8, false)?;
                 let v = signed_operand(eval(e, syms, here, line)?);
                 check_operand(v, -128, 255, line)?;
                 if v > 127 {
@@ -1336,19 +1349,19 @@ fn encode(
                     reg, disp: Some(e), ..
                 },
             ) => {
-                narrow(e, 16, false)?;
+                check_reloc(e, 16, false)?;
                 word |= u16::from(*reg);
                 let v = eval(e, syms, here, line)?;
                 ext.extend_from_slice(&(v as i16).to_be_bytes());
             }
             (Slot::Vec4, Opnd::Imm(e)) => {
-                narrow(e, 4, false)?;
+                check_reloc(e, 4, false)?;
                 let v = signed_operand(eval(e, syms, here, line)?);
                 check_operand(v, 0, 15, line)?;
                 word |= v as u16;
             }
             (Slot::Quick3 { shift }, Opnd::Imm(e)) => {
-                narrow(e, 3, false)?;
+                check_reloc(e, 3, false)?;
                 let v = signed_operand(eval(e, syms, here, line)?);
                 check_operand(v, 1, 8, line)?;
                 word |= ((v as u16) & 7) << shift;
@@ -1359,7 +1372,7 @@ fn encode(
                     "BTST" | "BCHG" | "BCLR" | "BSET" | "STOP" => {
                         let v = signed_operand(v);
                         let hi = if mnemonic == "STOP" { 65535 } else { 255 };
-                        narrow(e, if mnemonic == "STOP" { 16 } else { 8 }, false)?;
+                        check_reloc(e, if mnemonic == "STOP" { 16 } else { 8 }, false)?;
                         check_operand(v, 0, hi, line)?;
                         ext.extend_from_slice(&(v as u16).to_be_bytes());
                     }
@@ -1369,7 +1382,7 @@ fn encode(
                         } else {
                             Size::W
                         };
-                        narrow(e, size_bits_wide(size), false)?;
+                        check_reloc(e, size_bits_wide(size), false)?;
                         emit_immediate(&mut ext, v, size, line)?;
                     }
                 }
@@ -1379,12 +1392,11 @@ fn encode(
                 // The immediate of `addi`/`subi`/`cmpi`/`andi`/`ori`/`eori`
                 // holding a relocatable address is relocated like the `#label`
                 // of an effective address (`resolve_ea`).
+                check_reloc(e, size_bits_wide(sz), false)?;
                 if matches!(sz, Size::L)
                     && let Some(target_sec) = relocation(e, syms, cur_sec)
                 {
                     relocs.push((index, ((here + 2 + ext.len() as i64) as u32, target_sec)));
-                } else if !matches!(sz, Size::L) {
-                    narrow(e, size_bits_wide(sz), false)?;
                 }
                 emit_immediate(&mut ext, v, sz, line)?;
             }
@@ -1393,14 +1405,15 @@ fn encode(
             (Slot::RegList, _) => {}
             (Slot::Ea { shift, dest, .. }, _) => {
                 match op {
-                    Opnd::Imm(e) if !matches!(sz, Size::L) => narrow(e, size_bits_wide(sz), false)?,
-                    Opnd::AbsW(e) => narrow(e, 16, false)?,
+                    Opnd::Imm(e) => check_reloc(e, size_bits_wide(sz), false)?,
+                    Opnd::Abs(e) | Opnd::AbsL(e) => check_reloc(e, 32, false)?,
+                    Opnd::AbsW(e) => check_reloc(e, 16, false)?,
                     Opnd::Mem {
                         mode,
                         disp: Some(e),
                         ..
-                    } => narrow(e, 16, *mode == 7)?,
-                    Opnd::Idx { disp, bit, .. } => narrow(disp, 8, *bit == ea::PCX)?,
+                    } => check_reloc(e, 16, *mode == 7)?,
+                    Opnd::Idx { disp, bit, .. } => check_reloc(disp, 8, *bit == ea::PCX)?,
                     _ => {}
                 }
                 // PC-relative displacement, when chosen, is measured from this
@@ -1417,7 +1430,7 @@ fn encode(
             }
             (Slot::BranchW | Slot::DispW, Opnd::Abs(e)) => {
                 let short = matches!(slot, Slot::BranchW) && matches!(size, Some(Size::B));
-                narrow(e, if short { 8 } else { 16 }, true)?;
+                check_reloc(e, if short { 8 } else { 16 }, true)?;
                 branch = Some(eval(e, syms, here, line)?)
             }
             // `match_form` guarantees shapes fit, so other pairings can't occur.
@@ -1689,16 +1702,12 @@ fn size_bits_wide(size: Size) -> u32 {
     }
 }
 
-/// Refuse a value that moves when the hunk loads in a field narrower than 32
-/// bits. A hunk executable's HUNK_RELOC32 fixes up only longwords, so vasm
-/// refuses these (`reloc type abs, size 16 ... not supported`) rather than
-/// store an offset that is wrong once the hunk loads. A flat binary places
-/// every section itself and has nothing to relocate, so only a hunk
-/// executable is checked.
-///
-/// A PC-relative field holds a distance, which needs no relocation while its
-/// target is in the same section: only a target in another section is refused.
-fn refuse_narrow_reloc(
+/// Check whether the hunk loader can represent a field's relocation.
+/// HUNK_RELOC32 adds a single section base to a longword, so expressions
+/// such as a shifted or masked label cannot be represented at any width.
+/// PC-relative fields may refer to their own section because its base
+/// cancels in the displacement.
+fn check_hunk_relocation(
     e: &Expr,
     syms: &Syms,
     cur_sec: usize,
@@ -1707,14 +1716,18 @@ fn refuse_narrow_reloc(
     line: usize,
 ) -> Result<(), AsmError> {
     let a = if bits == 8 { "an" } else { "a" };
-    match relocation(e, syms, cur_sec) {
-        Some(target) if pc_relative && target != cur_sec => Err(AsmError::new(
+    match syms.base(e, cur_sec) {
+        Base::Complex => Err(AsmError::new(
+            line,
+            "illegal relocation: a hunk executable needs an absolute value or a single section plus an offset",
+        )),
+        Base::Rel(target) if pc_relative && target != cur_sec => Err(AsmError::new(
             line,
             format!(
                 "{a} {bits}-bit PC-relative displacement cannot reach another section of a hunk executable"
             ),
         )),
-        Some(_) if !pc_relative => Err(AsmError::new(
+        Base::Rel(_) if !pc_relative && bits < 32 => Err(AsmError::new(
             line,
             format!(
                 "{a} {bits}-bit field cannot hold a relocatable address: a hunk executable relocates only 32-bit values"
