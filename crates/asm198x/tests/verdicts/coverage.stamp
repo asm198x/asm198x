@@ -41,7 +41,7 @@ Z8001	312/312	100.0%
 # 65CE02	mutant=300 probe=264
 # 65SC02	mutant=300 probe=181
 # 6800	form=197 mutant=300
-# 68000	curriculum=106 form=838 fuzz=191 mutant=300 pattern=442 probe=143 sweep-chunk=160
+# 68000	curriculum=106 form=838 fuzz=191 mutant=300 pattern=442 probe=170 sweep-chunk=160
 # 6809	form=277 fuzz=198 mutant=300 pattern=29 probe=50 sweep-chunk=98
 # 8039	form=210
 # 8048	form=214 mutant=300

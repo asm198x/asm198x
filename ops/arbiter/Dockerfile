@@ -102,11 +102,26 @@ RUN curl -fsSL --retry 5 --retry-all-errors "${VASM_URL}" -o /tmp/vasm.tar.gz \
     && rm -rf /tmp/vasm /tmp/vasm.tar.gz
 
 # --- PasmoNext ---------------------------------------------------------------
-# A fork with no tags, so a commit is the pin; this is its latest.
+# A fork with no tags, so a commit is the pin; this is its latest, and the fork
+# is no longer maintained.
+#
+# Three flags are never initialised: `snasmerrors` and `tracedata` in pasmo.cpp's
+# Options, and `usesnasmerrors` in asm.cpp's Asm::In. Each run read whatever was
+# in memory, so a rejection's diagnostic came out as `ERROR on line N of file F`
+# in one run and `F(N): ERROR: ...` (the --snasmerrors form) in the next, and
+# every growth run rewrote recorded diagnostics both ways. Defaulting them to
+# false, which is what the tool does without --snasmerrors, removes only that
+# undefined behaviour: the arbiter never passes either flag, and outcomes and
+# bytes are unchanged. The grep fails the build if the declarations ever move.
 ARG PASMO_REV=60957e69ed97eadf0f1546a8bfcd2c10a987f64a
 RUN git clone -q https://github.com/Ckirby101/pasmoNext.git /tmp/pn \
     && git -C /tmp/pn checkout -q "${PASMO_REV}" \
-    && cd /tmp/pn/pasmo && g++ -O2 -o pasmo *.cpp \
+    && cd /tmp/pn/pasmo \
+    && sed -i -E 's/^([[:space:]]*bool (snasmerrors|tracedata|usesnasmerrors));/\1 = false;/' \
+         pasmo.cpp asm.cpp \
+    && test "$(grep -c -E 'bool (snasmerrors|tracedata|usesnasmerrors) = false;' pasmo.cpp asm.cpp \
+         | awk -F: '{n += $2} END {print n}')" = 3 \
+    && g++ -O2 -o pasmo *.cpp \
     && install -m 0755 pasmo /usr/local/bin/ \
     && rm -rf /tmp/pn
 
