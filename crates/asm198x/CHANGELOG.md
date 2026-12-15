@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Performance
 
-- *(pasmonext)* keep memory flat however many lines a repeat runs
+- **PasmoNext memory no longer grows with the lines a repeat runs.** Each
+  pass now keeps a map of the addresses it wrote instead of a copy of every
+  statement that wrote them, so a source whose nested `REPT`s run ten million
+  lines stops at the line limit in under 5 MB instead of about 3.5 GB. Output
+  is unchanged ([#1252](https://github.com/asm198x/asm198x/pull/1252)).
 
 ## [0.0.94](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.93...asm198x-v0.0.94) - 2026-12-14
 
