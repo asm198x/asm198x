@@ -264,16 +264,39 @@ struct Walk {
     reserve: i64,
     /// The bank each 8K slot holds, which `SETBANK` sets.
     banks: [i64; 8],
-    /// What each pass wrote, in order: where each statement started, how
-    /// many bytes it wrote, and the statement with each name read as that
-    /// pass read it.
-    writes: Vec<Vec<Written>>,
+    /// Which addresses each pass wrote, in order. Only these maps are kept
+    /// while the passes run, so memory does not grow with the lines run.
+    wrote: Vec<Coverage>,
+    /// While earlier passes are run again: the addresses the last pass
+    /// wrote. A statement that writes any other address is kept.
+    keep: Option<Box<[bool]>>,
+    /// What the run again kept, in order.
+    kept: Vec<Written>,
+    /// What this walk was made from, so that earlier passes can be run
+    /// again from the start.
+    made_from: (bool, Vec<FileId>, Options),
 }
 
-/// A statement that wrote bytes, in some pass.
+/// The addresses one pass wrote, and where the first statement that wrote
+/// any stands.
+struct Coverage {
+    written: Box<[bool]>,
+    first: Option<Span>,
+}
+
+impl Coverage {
+    fn new() -> Self {
+        Self {
+            written: vec![false; 0x1_0000].into_boxed_slice(),
+            first: None,
+        }
+    }
+}
+
+/// A statement that wrote bytes in an earlier pass, kept because the last
+/// pass did not write all of them.
 struct Written {
     pc: i64,
-    len: i64,
     at: Span,
     statement: Statement,
 }
@@ -286,6 +309,7 @@ impl Walk {
     /// A walk with PasmoNext's `options`. Names given by `--equ` are defined
     /// now, before pass 1, as `addpredef` defines them.
     fn new(z80n: bool, files: Vec<FileId>, options: &Options) -> Result<Self, AsmError> {
+        let files_made_from = files.clone();
         let profile = options.profile();
         let predefined = options
             .predefined
@@ -324,7 +348,10 @@ impl Walk {
             structure: None,
             reserve: 0,
             banks: DEFAULT_BANKS,
-            writes: Vec::new(),
+            wrote: Vec::new(),
+            keep: None,
+            kept: Vec::new(),
+            made_from: (z80n, files_made_from, options.clone()),
         })
     }
 
@@ -346,7 +373,7 @@ impl Walk {
             self.pass(program, binaries, Some(&mut out))?;
         }
         self.stale(&mut out);
-        self.earlier_bytes(&mut out.0);
+        self.earlier_bytes(program, binaries, &mut out.0)?;
         Ok(out)
     }
 
@@ -397,38 +424,69 @@ impl Walk {
     /// its pass read it, so the last pass's bytes overwrite them wherever
     /// both wrote. A program whose passes write the same addresses gains
     /// nothing.
-    fn earlier_bytes(&mut self, statements: &mut Vec<Statement>) {
-        let Some((last, earlier)) = self.writes.split_last() else {
-            return;
+    ///
+    /// Each pass keeps only a map of the addresses it wrote. Where every
+    /// address an earlier pass wrote is written again by the last, which is
+    /// the usual case, nothing is put first and nothing more is needed.
+    /// Otherwise the earlier passes are run again from the start, keeping
+    /// each statement that writes an address the last pass did not, in the
+    /// order they ran. The passes are deterministic, so the run again reads
+    /// each name as the first run did.
+    fn earlier_bytes(
+        &mut self,
+        program: &Program,
+        binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+        statements: &mut Vec<Statement>,
+    ) -> Result<(), Stop> {
+        let Some((last, earlier)) = self.wrote.split_last_mut() else {
+            return Ok(());
         };
-        let mut covered = vec![false; 0x1_0000];
-        for written in last {
-            for offset in 0..written.len {
-                covered[((written.pc + offset) & 0xFFFF) as usize] = true;
-            }
+        let Some(span) = earlier.iter_mut().find_map(|pass| pass.first.take()) else {
+            return Ok(());
+        };
+        let uncovered = earlier.iter().any(|pass| {
+            pass.written
+                .iter()
+                .zip(last.written.iter())
+                .any(|(earlier, last)| *earlier && !*last)
+        });
+        if !uncovered {
+            return Ok(());
         }
+        let covered = std::mem::take(&mut last.written);
+        let kept = self.run_earlier_again(program, binaries, covered)?;
         let mut first = Vec::new();
-        for written in earlier.iter().flatten() {
-            let uncovered =
-                (0..written.len).any(|offset| !covered[((written.pc + offset) & 0xFFFF) as usize]);
-            if !uncovered {
-                continue;
-            }
+        for written in kept {
             first.push(statement(
                 &written.at,
                 None,
                 Some(Operation::Org(Expr::Num(written.pc))),
             ));
-            first.push(written.statement.clone());
-        }
-        let Some(span) = earlier.iter().flatten().next().map(|w| w.at.clone()) else {
-            return;
-        };
-        if first.is_empty() {
-            return;
+            first.push(written.statement);
         }
         first.push(statement(&span, None, Some(Operation::Org(Expr::Num(0)))));
         statements.splice(0..0, first);
+        Ok(())
+    }
+
+    /// Runs the passes before the last again, as [`Walk::run`] ran them,
+    /// keeping each statement that writes an address `covered` leaves out.
+    fn run_earlier_again(
+        &self,
+        program: &Program,
+        binaries: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
+        covered: Box<[bool]>,
+    ) -> Result<Vec<Written>, Stop> {
+        let (z80n, files, options) = &self.made_from;
+        let mut again = Walk::new(*z80n, files.clone(), options)?;
+        again.keep = Some(covered);
+        again.pass(program, binaries, None)?;
+        if self.last_pass == 3 {
+            again.pass = 2;
+            let mut out = (Vec::new(), Vec::new());
+            again.pass(program, binaries, Some(&mut out))?;
+        }
+        Ok(again.kept)
     }
 
     /// PasmoNext's `dopass`. `out` collects the statements on the last pass.
@@ -444,7 +502,7 @@ impl Walk {
         // PasmoNext never resets its reserve counter, so a pass starts where
         // the last left off and `RB` without `RSSET` ends in a phase error.
         // That is copied.
-        self.writes.push(Vec::new());
+        self.wrote.push(Coverage::new());
         self.structure = None;
         self.banks = DEFAULT_BANKS;
         self.symbols.retain(|_, symbol| symbol.def != Def::Defl);
@@ -844,20 +902,30 @@ impl Walk {
         if len == 0 {
             return;
         }
+        let addresses = || (0..len).map(|offset| ((start + offset) & 0xFFFF) as usize);
+        if let Some(coverage) = self.wrote.last_mut() {
+            for address in addresses() {
+                coverage.written[address] = true;
+            }
+            coverage.first.get_or_insert_with(|| at.clone());
+        }
+        let Some(covered) = &self.keep else {
+            return;
+        };
+        if addresses().all(|address| covered[address]) {
+            return;
+        }
         let pass = self.pass;
         let read = map_syms(op.clone(), &mut |name| match self.symbols.get(&name) {
             Some(symbol) => Expr::Num(symbol.value),
             None if pass == 1 => Expr::Num(0),
             None => Expr::Sym(name),
         });
-        if let Some(writes) = self.writes.last_mut() {
-            writes.push(Written {
-                pc: start,
-                len,
-                at: at.clone(),
-                statement: statement(at, None, Some(read)),
-            });
-        }
+        self.kept.push(Written {
+            pc: start,
+            at: at.clone(),
+            statement: statement(at, None, Some(read)),
+        });
     }
 
     fn apply(
@@ -1127,6 +1195,40 @@ fn label_first(line: &ActiveLine, profile: Profile) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Each pass keeps a map of the addresses it wrote, not a record per
+    /// line, and only a statement the last pass did not overwrite is kept
+    /// when the earlier passes run again. Here pass 1 writes `db 1` at 0,
+    /// which no later pass writes, and every pass writes the same thousand
+    /// `nop`s, so 2,000 earlier statements come down to one.
+    #[test]
+    fn earlier_passes_keep_only_what_the_last_pass_left() {
+        let source = "x equ later\n org x\n db 1\n org 100h\n rept 1000\n nop\n endm\n\
+                      later equ 5\n";
+        let options = Options::default();
+        let program = Program::load(ROOT, source, options.profile(), |_| None).expect("loads");
+        let mut binaries = |_: &str| None;
+        let mut walk = Walk::new(false, vec![FileId(0)], &options).expect("walk");
+        walk.pass(&program, &mut binaries, None).expect("pass 1");
+        walk.pass = 2;
+        let mut out = (Vec::new(), Vec::new());
+        walk.pass(&program, &mut binaries, Some(&mut out))
+            .expect("pass 2");
+        assert_eq!(walk.last_pass, 3);
+        walk.pass = 3;
+        let mut out = (Vec::new(), Vec::new());
+        walk.pass(&program, &mut binaries, Some(&mut out))
+            .expect("pass 3");
+        assert_eq!(walk.wrote.len(), 3);
+        assert!(walk.kept.is_empty());
+        let covered = std::mem::take(&mut walk.wrote[2].written);
+        let kept = walk
+            .run_earlier_again(&program, &mut binaries, covered)
+            .expect("runs again");
+        assert_eq!(kept.iter().map(|w| w.pc).collect::<Vec<_>>(), [0]);
+        let result = crate::assemble_pasmonext(source).expect("assembles");
+        assert_eq!(result.bytes[..6], [0x01, 0, 0, 0, 0, 0x01]);
+    }
 
     fn walk(pass: u8) -> Walk {
         let mut walk = Walk::new(false, vec![FileId(0)], &Options::default()).expect("no options");
