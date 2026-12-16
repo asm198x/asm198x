@@ -3916,8 +3916,11 @@ impl macros::MacroSyntax for VasmMacros {
         (1..=count.max(9)).map(|n| format!("\\{n}")).collect()
     }
 
-    /// A backslash opens a positional parameter, so it must be inside the token
-    /// for substitution to see it.
+    fn numbered_parameters(&self) -> bool {
+        true
+    }
+
+    /// A backslash opens a parameter, so it belongs to the token.
     fn is_symbol_char(&self, c: u8) -> bool {
         c.is_ascii_alphanumeric() || c == b'_' || c == b'.' || c == b'\\'
     }
@@ -3936,6 +3939,63 @@ impl macros::MacroSyntax for VasmMacros {
         args: Vec<String>,
     ) -> Result<Vec<String>, String> {
         Ok(args)
+    }
+}
+
+#[cfg(test)]
+mod macro_parameters {
+    //! vasm replaces `\1` to `\9` wherever they appear in a body, not only
+    //! where one stands alone. Every expected byte here is vasmm68k_mot's.
+
+    use crate::assemble_vasm as asm;
+
+    fn expands(body: &str, args: &str, bytes: &[u8]) {
+        let src = format!("P macro\n{body}\n endm\n P {args}\n");
+        let got = asm(&src).unwrap_or_else(|e| panic!("{src}: {e}")).bytes;
+        assert_eq!(got, bytes, "{src}");
+    }
+
+    #[test]
+    fn inside_an_operand() {
+        expands(" move.w (a1,\\1.w),d5", "d0", &[0x3A, 0x31, 0, 0]);
+        expands(" move.l d\\1,a\\2", "3,4", &[0x28, 0x43]);
+        expands(" dc.w $\\1f", "1", &[0, 0x1F]);
+        expands(" dc.w \\1\\2", "1,2", &[0, 12]);
+        // There is no tenth: it is the first, then a nought.
+        expands(" dc.w \\10", "1", &[0, 10]);
+    }
+
+    #[test]
+    fn inside_a_mnemonic_or_its_size() {
+        expands(" move.\\1 d0,d1", "w", &[0x32, 0]);
+        expands(" b\\1.w .x\n.x: nop", "ra", &[0x60, 0, 0, 2, 0x4E, 0x71]);
+    }
+
+    #[test]
+    fn inside_a_name() {
+        expands("n\\1 equ 5\n dc.b n\\1", "q", &[5]);
+        expands(
+            "l\\1: dc.b \\1\n dc.b l\\1_end-l\\1\nl\\1_end:",
+            "1",
+            &[1, 2],
+        );
+    }
+
+    /// This one used to assemble, to the two characters `\1`.
+    #[test]
+    fn inside_a_string() {
+        expands(" dc.b \"\\1\"", "ab", b"ab");
+        expands(" dc.b '\\1'", "a", b"a");
+    }
+
+    #[test]
+    fn an_escaped_backslash_keeps_its_digit() {
+        expands(" dc.b \"\\\\1\"", "a", b"\\1");
+    }
+
+    #[test]
+    fn a_missing_argument_is_nothing() {
+        expands(" dc.b 1\\2", "3", &[1]);
     }
 }
 
