@@ -16,7 +16,7 @@ permissions:
 jobs:
   release-plz:
     name: Release-plz
-    uses: stevehill1981/198x-workflows/.github/workflows/release-plz.yml@v1
+    uses: stevehill1981/198x-workflows/.github/workflows/release-plz.yml@fix/raise-dependents
     # Named, not `inherit`: GitHub passes inherited secrets only within one
     # organisation or enterprise, and the shared workflow is in a personal
     # account. A secret this org lacks is passed empty.
@@ -37,3 +37,5 @@ jobs:
       # The entry is written from crates/asm198x/changelog.d/ fragments
       # (decisions/changelog-is-authored.md), before the command above runs.
       changelog-fragments: true
+      # Pilot of stevehill1981/198x-workflows#31; goes back to v1 once it has run.
+      workflows-ref: fix/raise-dependents
