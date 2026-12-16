@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.96](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.95...asm198x-v0.0.96) - 2026-12-16
+
+### Fixed
+
+- *(vasm)* replace macro arguments inside names, sizes, numbers and strings
+
 ## [0.0.95](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.94...asm198x-v0.0.95) - 2026-12-15
 
 ### Performance
