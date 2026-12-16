@@ -100,6 +100,16 @@ pub(crate) trait MacroSyntax {
         declared.to_vec()
     }
 
+    /// Whether a body names its arguments by number behind a backslash, `\1`
+    /// to `\9`.
+    ///
+    /// Such a parameter is not a word. It is replaced wherever it appears,
+    /// inside a longer name, a size suffix, a number or a string, so the
+    /// word-boundary rules of [`substitute`] would miss most of its uses.
+    fn numbered_parameters(&self) -> bool {
+        false
+    }
+
     /// A token the body may use to make a name unique per expansion, replaced
     /// by the expansion's number wherever it appears.
     ///
@@ -334,6 +344,9 @@ pub(crate) fn substitute<S: MacroSyntax>(
     if names.is_empty() {
         return line.to_string();
     }
+    if syntax.numbered_parameters() {
+        return substitute_numbered(line, values);
+    }
     let bytes = line.as_bytes();
     let word = |c: u8| syntax.is_symbol_char(c);
     let mut out = String::with_capacity(line.len());
@@ -376,6 +389,29 @@ pub(crate) fn substitute<S: MacroSyntax>(
         }
         out.push(c as char);
         i += 1;
+    }
+    out
+}
+
+/// Replace `\1` to `\9` with the argument of that number, or with nothing if
+/// the call gave fewer, wherever they appear. `\\` is a plain backslash, so
+/// `\\1` keeps its digit. Any other escape is left for its own rule.
+fn substitute_numbered(line: &str, values: &[String]) -> String {
+    let mut out = String::with_capacity(line.len());
+    let mut chars = line.chars().peekable();
+    while let Some(c) = chars.next() {
+        match (c, chars.peek()) {
+            ('\\', Some(&next @ '1'..='9')) => {
+                chars.next();
+                let number = next as usize - '1' as usize;
+                out.push_str(values.get(number).map_or("", String::as_str));
+            }
+            ('\\', Some('\\')) => {
+                chars.next();
+                out.push(c);
+            }
+            _ => out.push(c),
+        }
     }
     out
 }
