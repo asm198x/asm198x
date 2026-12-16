@@ -53,8 +53,10 @@ Each unsigned `asm198x-<target>-source-lock.json` names the source commit, commi
 before/after lock digests, target, version, producer run/attempt/job and archive/
 executable digests. It travels with the producer artifacts and is included in the
 release asset upload. Required pre-host candidate qualification rechecks those
-identities against the checkout and actual archive, including the run/attempt;
-missing or stale receipts cannot fall back to artifact-only qualification.
+identities against the checkout and actual archive, including the run. The
+producer attempt may be this one or an earlier one of the same run (§ Retries
+keep finished builds). Missing or stale receipts cannot fall back to
+artifact-only qualification.
 
 Published reconciliation validates an available receipt against the public tag's
 resolved commit, source lock and downloaded archive. Historical releases without
@@ -70,6 +72,23 @@ including unsuccessful outcomes and bounded status/rate-limit/request-ID
 diagnostics, so failure can be retained before qualification starts. A successful
 acquisition is not qualification; source, receipt and archive checks remain
 mandatory. Response bodies and credentials are not acquisition evidence.
+
+## Retries keep finished builds
+
+Since 2026-12-16, an archive built in an earlier attempt of the same run can be
+qualified in a later one. Before that the attempts had to match, so any retry
+had to rebuild all five archives. v0.0.96 took three full attempts because
+GitHub twice had no Apple Silicon runner for one job, and each attempt needed
+two of those runners. Steve chose this; Emu198x has retried only the failed jobs
+since 2026-11-02.
+
+Every attempt of a run builds the same commit, and the receipt still has to
+match the checkout's commit and lock and the archive's and executable's
+digests. A receipt from another run, or with an attempt later than the current
+one, still fails. Every archive is still qualified before hosting.
+
+`.github/workflows/capacity-retry.yml` re-runs the failed jobs of a release
+that GitHub found no runner for. By hand, that is `gh run rerun <id> --failed`.
 
 ## Pull requests qualify the Linux archives
 

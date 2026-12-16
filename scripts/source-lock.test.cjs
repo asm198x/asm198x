@@ -69,7 +69,24 @@ test('every receipt identity is checked against independent source and artifact 
   }
   assert.throws(() => verifyReceipt(null, artifact, source, env));
   assert.throws(() => verifyReceipt(receipt, artifact, source, { ...env, GITHUB_RUN_ID: '124' }), /producer run differs/);
-  assert.throws(() => verifyReceipt(receipt, artifact, source, { ...env, GITHUB_RUN_ATTEMPT: '1' }), /producer attempt differs/);
+  assert.throws(() => verifyReceipt(receipt, artifact, source, { ...env, GITHUB_RUN_ATTEMPT: '1' }), /attempt is later/);
+  for (const attempt of ['0', '-1', '1.5', 'local', 'latest']) {
+    const changed = structuredClone(receipt);changed.build.run_attempt = attempt;
+    assert.throws(() => verifyReceipt(changed, artifact, source, env), /invalid producer attempt/, attempt);
+  }
+  assert.throws(() => verifyReceipt(receipt, artifact, source, { GITHUB_RUN_ID: '123' }), /producer attempt differs/);
+});
+test('a retry keeps an archive from an earlier attempt of the same run, with every other check', t => {
+  const root = fixture(t);const source = sourceIdentity(root);
+  const artifact = { target: 'aarch64-apple-darwin', archive: 'archive.tar.xz', archive_sha256: sha(Buffer.from('archive')), executable_sha256: sha(Buffer.from('executable')), version: '1.0.0' };
+  const receipt = { schema_version: 1, kind: 'producer-source-lock', signed: false, source_commit: source.commit,
+    committed_lock_sha256: source.cargo_lock_sha256, before_lock_sha256: source.cargo_lock_sha256, after_lock_sha256: source.cargo_lock_sha256,
+    ...artifact, build: { job: 'build', run_id: '123', run_attempt: '2' }, compiled_dependency_graph: 'unknown' };
+  const env = { GITHUB_RUN_ID: '123', GITHUB_RUN_ATTEMPT: '10' };
+  verifyReceipt(receipt, artifact, source, env);
+  assert.throws(() => verifyReceipt(receipt, artifact, source, { ...env, GITHUB_RUN_ID: '124' }), /producer run differs/);
+  assert.throws(() => verifyReceipt(receipt, { ...artifact, archive_sha256: sha(Buffer.from('other')) }, source, env), /archive_sha256 differs/);
+  assert.throws(() => verifyReceipt(receipt, artifact, { ...source, commit: 'b'.repeat(40) }, env), /source commit differs/);
 });
 test('generation requires the lock guard and receipt upload exactly once', () => {
   const text = fs.readFileSync(path.join(__dirname, '../.github/workflows/asm198x-release.yml'), 'utf8').replaceAll('\r\n', '\n');
