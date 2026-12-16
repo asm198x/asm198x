@@ -29,6 +29,14 @@ function guardedCommand(root, argv, manifest) {
   assert.deepEqual(sourceIdentity(root), before, 'producer source changed during packaging');
   return before;
 }
+// A retry re-runs only what failed, so a finished archive may come from an
+// earlier attempt of this run. Every attempt of a run builds the same commit.
+// A later attempt than the current one cannot exist.
+function verifyAttempt(producer, current) {
+  if (current === 'local') return assert.equal(producer, current, 'receipt producer attempt differs');
+  assert.match(producer, /^[1-9][0-9]*$/, 'invalid producer attempt');
+  assert(Number(producer) <= Number(current), 'receipt producer attempt is later than this one');
+}
 function verifyReceipt(receipt, artifact, source, env = null) {
   assert.equal(receipt.schema_version, 1, 'source-lock receipt schema differs');
   assert.equal(receipt.kind, 'producer-source-lock', 'source-lock receipt kind differs');
@@ -46,7 +54,7 @@ function verifyReceipt(receipt, artifact, source, env = null) {
   for (const value of Object.values(receipt.build)) assert(value.length > 0, 'empty producer build identity');
   if (env) {
     assert.equal(receipt.build.run_id, env.GITHUB_RUN_ID || 'local', 'receipt producer run differs');
-    assert.equal(receipt.build.run_attempt, env.GITHUB_RUN_ATTEMPT || 'local', 'receipt producer attempt differs');
+    verifyAttempt(receipt.build.run_attempt, env.GITHUB_RUN_ATTEMPT || 'local');
   }
 }
 function build(root, target, manifest, dist, argv, env = process.env) {
