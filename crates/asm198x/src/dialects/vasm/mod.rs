@@ -2666,6 +2666,117 @@ mod operand_parsing {
             [0x30, 0x38, 0x12, 0x34, 0x30, 0x39, 0x00, 0x00, 0x12, 0x34],
         );
     }
+
+    #[test]
+    fn absolute_operands_with_parenthesised_subexpressions_assemble() {
+        for (src, expected) in [
+            (
+                "\tlea\tlab+3*(4+5),a1\nlab:\tdc.w\t0\n",
+                vec![0x43, 0xF8, 0x00, 0x1F, 0x00, 0x00],
+            ),
+            (
+                "\tlea\tlab+(3*(4+5)),a1\nlab:\tdc.w\t0\n",
+                vec![0x43, 0xF8, 0x00, 0x1F, 0x00, 0x00],
+            ),
+            (
+                "\tlea\t(3*(4+5))+lab,a1\nlab:\tdc.w\t0\n",
+                vec![0x43, 0xF8, 0x00, 0x1F, 0x00, 0x00],
+            ),
+            ("\tlea\t(3*(4+5)),a1\n", vec![0x43, 0xF8, 0x00, 0x1B]),
+            (
+                "foo\tequ\t4\n\tlea\t(foo),a1\n",
+                vec![0x43, 0xF8, 0x00, 0x04],
+            ),
+            ("\tmove.w\t-(1+2),d0\n", vec![0x30, 0x38, 0xFF, 0xFD]),
+            ("\tlea\t(1+2)+(3+4),a1\n", vec![0x43, 0xF8, 0x00, 0x0A]),
+            (
+                "\tlea\tlab-(4+5),a1\nlab:\tdc.w\t0\n",
+                vec![0x43, 0xF8, 0xFF, 0xFB, 0x00, 0x00],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t((A-B)*4).w,a1\n",
+                vec![0x43, 0xF8, 0x00, 0x0C],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t((A-B)*4).l,a1\n",
+                vec![0x43, 0xF9, 0x00, 0x00, 0x00, 0x0C],
+            ),
+        ] {
+            assert_eq!(
+                assemble_vasm(src).expect(src).bytes,
+                expected,
+                "operand: {src:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn displacements_starting_with_parenthesised_expressions_assemble() {
+        for (src, expected) in [
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t(A-B)*4(a1),a1\n",
+                vec![0x43, 0xE9, 0x00, 0x0C],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t(A-B)*4(a1,d0.w),a1\n",
+                vec![0x43, 0xF1, 0x00, 0x0C],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t(A-B)*4(pc),a1\n",
+                vec![0x43, 0xFA, 0x00, 0x0A],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t((A-B)*4,a1),a1\n",
+                vec![0x43, 0xE9, 0x00, 0x0C],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t((A-B)*4,a1,d0.w),a1\n",
+                vec![0x43, 0xF1, 0x00, 0x0C],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t-(A-B)*4(a1),a1\n",
+                vec![0x43, 0xE9, 0xFF, 0xF4],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\tlab+(A-B)(a1),a1\nlab:\tdc.w\t0\n",
+                vec![0x5A, 0x89, 0x00, 0x00],
+            ),
+            (
+                "A\tequ\t6\nB\tequ\t3\n\tlea\t(A-B)(a1),a1\n",
+                vec![0x56, 0x89],
+            ),
+            ("\tlea\t(1+(2*3),a1),a2\n", vec![0x45, 0xE9, 0x00, 0x07]),
+            (
+                "\tnop\n\tlea\t*(pc),a0\n",
+                vec![0x4E, 0x71, 0x41, 0xFA, 0xFF, 0xFE],
+            ),
+            (
+                "\tnop\n\tlea\t*(a1),a0\n",
+                vec![0x4E, 0x71, 0x41, 0xE9, 0x00, 0x02],
+            ),
+            ("\tmove.w\t(a0)+,d0\n", vec![0x30, 0x18]),
+            ("\tmove.w\t-(a0),d0\n", vec![0x30, 0x20]),
+            ("\tlea\t(a0),a1\n", vec![0x43, 0xD0]),
+        ] {
+            assert_eq!(
+                assemble_vasm(src).expect(src).bytes,
+                expected,
+                "operand: {src:?}"
+            );
+        }
+        assert!(
+            assemble_vasm("\tmove.w\t-(d0),d1\n")
+                .expect_err("data register pre-dec refused")
+                .to_string()
+                .contains("expected an address register")
+        );
+        assert!(
+            assemble_vasm("\tlea\t(d0),a1\n")
+                .expect_err("data register indirect refused")
+                .to_string()
+                .contains("expected an address register")
+        );
+    }
 }
 
 #[cfg(test)]
@@ -3645,15 +3756,9 @@ fn parse_reg(t: &str) -> Option<Opnd> {
 }
 
 fn parse_ea(t: &str, line: usize) -> Result<Opnd, AsmError> {
-    if let Some(inner) = t.strip_prefix("-(").and_then(|s| s.strip_suffix(')')) {
-        return Ok(Opnd::Mem {
-            mode: 4,
-            reg: areg(inner, line)?,
-            bit: ea::PD,
-            disp: None,
-        });
-    }
-    if let Some(inner) = t.strip_prefix('(').and_then(|s| s.strip_suffix(")+")) {
+    if let Some(rest) = t.strip_suffix('+')
+        && let Some(("", inner)) = trailing_paren_group(rest)
+    {
         return Ok(Opnd::Mem {
             mode: 3,
             reg: areg(inner, line)?,
@@ -3661,78 +3766,63 @@ fn parse_ea(t: &str, line: usize) -> Result<Opnd, AsmError> {
             disp: None,
         });
     }
-    if let Some(inner) = t.strip_prefix('(').and_then(|s| s.strip_suffix(')')) {
-        // New-style parenthesised EA — `(d,An)`, `(d,An,Xn.size)`, `(An,Xn.size)`
-        // — where the whole effective address sits inside the parentheses.
-        // Rewrite it to the equivalent old-style `d(An…)` and re-dispatch, so
-        // the displacement/index/PC handling below is reused, not duplicated.
-        if let Some((first, rest)) = inner.split_once(',') {
-            let (first, rest) = (first.trim(), rest.trim());
-            let rewritten = if matches!(parse_reg(first), Some(Opnd::AReg(_))) {
-                // Base register first: an implicit zero displacement.
-                format!("0({inner})")
-            } else {
-                // Displacement first.
-                format!("{first}({rest})")
-            };
-            return parse_ea(&rewritten, line);
-        }
-        return Ok(Opnd::Mem {
-            mode: 2,
-            reg: areg(inner, line)?,
-            bit: ea::AI,
-            disp: None,
-        });
-    }
-    // disp(An) / disp(PC) / disp(An,Xn.size) / disp(PC,Xn.size)
-    if let (Some(open), Some(stripped)) = (t.find('('), t.strip_suffix(')')) {
-        let disp = parse_value(&t[..open], line)?;
-        let base = stripped[open + 1..].trim();
-        if let Some((reg_part, index_part)) = base.split_once(',') {
-            // Indexed addressing: an index register, optionally `.w`/`.l`.
-            let (idx_name, long) = match index_part.trim().rsplit_once('.') {
-                Some((r, "l" | "L")) => (r, true),
-                Some((r, "w" | "W")) => (r, false),
-                Some((_, other)) => {
-                    return Err(AsmError::new(line, format!("bad index size `.{other}`")));
-                }
-                None => (index_part.trim(), false),
-            };
-            let index = reg_index(idx_name)
-                .ok_or_else(|| AsmError::new(line, format!("bad index register `{idx_name}`")))?
-                as u8;
-            let reg_part = reg_part.trim();
-            if reg_part.eq_ignore_ascii_case("pc") {
-                return Ok(Opnd::Idx {
-                    reg: 3,
-                    disp,
-                    index,
-                    long,
-                    bit: ea::PCX,
+    if let Some((before, inner)) = trailing_paren_group(t) {
+        let before_trimmed = before.trim_end();
+        if before_trimmed == "-" {
+            let trimmed = inner.trim();
+            if matches!(parse_reg(trimmed), Some(Opnd::AReg(_))) {
+                return Ok(Opnd::Mem {
+                    mode: 4,
+                    reg: areg(trimmed, line)?,
+                    bit: ea::PD,
+                    disp: None,
                 });
             }
-            return Ok(Opnd::Idx {
-                reg: areg(reg_part, line)?,
-                disp,
-                index,
-                long,
-                bit: ea::IX,
-            });
+            if parse_reg(trimmed).is_some() {
+                return Err(AsmError::new(
+                    line,
+                    format!("expected an address register, got `{trimmed}`"),
+                ));
+            }
+            // Otherwise `-(expr)` is a negated absolute address expression.
+        } else if before_trimmed.is_empty() {
+            // New-style parenthesised EA — `(d,An)`, `(d,An,Xn.size)`,
+            // `(An,Xn.size)` — where the whole effective address sits inside
+            // the parentheses.
+            if let Some((first, rest)) = split_top_level_comma(inner) {
+                let (first, rest) = (first.trim(), rest.trim());
+                return if matches!(parse_reg(first), Some(Opnd::AReg(_))) {
+                    parse_disp_ea(Expr::Num(0), inner.trim(), line)
+                } else {
+                    parse_disp_ea(parse_value(first, line)?, rest, line)
+                };
+            }
+            let trimmed = inner.trim();
+            if matches!(parse_reg(trimmed), Some(Opnd::AReg(_))) {
+                return Ok(Opnd::Mem {
+                    mode: 2,
+                    reg: areg(trimmed, line)?,
+                    bit: ea::AI,
+                    disp: None,
+                });
+            }
+            if parse_reg(trimmed).is_some() {
+                return Err(AsmError::new(
+                    line,
+                    format!("expected an address register, got `{trimmed}`"),
+                ));
+            }
+            // Otherwise `(expr)` is a parenthesised absolute address expression.
+        } else if before_trimmed == "*" {
+            // `*` before `(An)`/`(PC)` is the location counter as a
+            // displacement; before any other group it is multiplication.
+            if is_ea_base(inner) {
+                return parse_disp_ea(Expr::Pc, inner.trim(), line);
+            }
+        } else if let Ok(disp) = parse_value(before_trimmed, line) {
+            // disp(An) / disp(PC) / disp(An,Xn.size) / disp(PC,Xn.size)
+            return parse_disp_ea(disp, inner.trim(), line);
         }
-        if base.eq_ignore_ascii_case("pc") {
-            return Ok(Opnd::Mem {
-                mode: 7,
-                reg: 2,
-                bit: ea::PCD,
-                disp: Some(disp),
-            });
-        }
-        return Ok(Opnd::Mem {
-            mode: 5,
-            reg: areg(base, line)?,
-            bit: ea::DI,
-            disp: Some(disp),
-        });
     }
     // An absolute address with an explicit size force: `expr.w` / `expr.l`.
     // Without a preceding expression, `.w` and `.l` are local labels.
@@ -3747,6 +3837,106 @@ fn parse_ea(t: &str, line: usize) -> Result<Opnd, AsmError> {
         return Ok(Opnd::AbsL(parse_value(base, line)?));
     }
     Ok(Opnd::Abs(parse_value(t, line)?))
+}
+
+/// If `t` ends with `)` whose matching `(` balances the text inside, return
+/// `(before, inner)` — the slice preceding that `(` and the slice inside it.
+fn trailing_paren_group(t: &str) -> Option<(&str, &str)> {
+    let body = t.strip_suffix(')')?;
+    let mut depth = 1usize;
+    for (idx, ch) in body.char_indices().rev() {
+        match ch {
+            ')' => depth += 1,
+            '(' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some((&body[..idx], &body[idx + 1..]));
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Split `s` at the first comma outside nested parentheses.
+fn split_top_level_comma(s: &str) -> Option<(&str, &str)> {
+    let mut depth = 0usize;
+    for (idx, ch) in s.char_indices() {
+        match ch {
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            ',' if depth == 0 => return Some((&s[..idx], &s[idx + 1..])),
+            _ => {}
+        }
+    }
+    None
+}
+
+/// Whether `base` names a valid displacement base (`An`, `PC`, `An,Xn[.w|.l]`,
+/// or `PC,Xn[.w|.l]`).
+fn is_ea_base(base: &str) -> bool {
+    let base = base.trim();
+    if let Some((reg_part, index_part)) = base.split_once(',') {
+        let reg_part = reg_part.trim();
+        let reg_ok = reg_part.eq_ignore_ascii_case("pc")
+            || matches!(parse_reg(reg_part), Some(Opnd::AReg(_)));
+        let idx = index_part.trim();
+        let idx_name = idx.rsplit_once('.').map_or(idx, |(r, _)| r);
+        reg_ok && reg_index(idx_name).is_some()
+    } else {
+        base.eq_ignore_ascii_case("pc") || matches!(parse_reg(base), Some(Opnd::AReg(_)))
+    }
+}
+
+/// Parse the base/index half of `disp(An)`, `disp(PC)`, `disp(An,Xn.size)` or
+/// `disp(PC,Xn.size)`.
+fn parse_disp_ea(disp: Expr, base: &str, line: usize) -> Result<Opnd, AsmError> {
+    if let Some((reg_part, index_part)) = base.split_once(',') {
+        // Indexed addressing: an index register, optionally `.w`/`.l`.
+        let (idx_name, long) = match index_part.trim().rsplit_once('.') {
+            Some((r, "l" | "L")) => (r, true),
+            Some((r, "w" | "W")) => (r, false),
+            Some((_, other)) => {
+                return Err(AsmError::new(line, format!("bad index size `.{other}`")));
+            }
+            None => (index_part.trim(), false),
+        };
+        let index = reg_index(idx_name)
+            .ok_or_else(|| AsmError::new(line, format!("bad index register `{idx_name}`")))?
+            as u8;
+        let reg_part = reg_part.trim();
+        if reg_part.eq_ignore_ascii_case("pc") {
+            return Ok(Opnd::Idx {
+                reg: 3,
+                disp,
+                index,
+                long,
+                bit: ea::PCX,
+            });
+        }
+        return Ok(Opnd::Idx {
+            reg: areg(reg_part, line)?,
+            disp,
+            index,
+            long,
+            bit: ea::IX,
+        });
+    }
+    if base.eq_ignore_ascii_case("pc") {
+        return Ok(Opnd::Mem {
+            mode: 7,
+            reg: 2,
+            bit: ea::PCD,
+            disp: Some(disp),
+        });
+    }
+    Ok(Opnd::Mem {
+        mode: 5,
+        reg: areg(base, line)?,
+        bit: ea::DI,
+        disp: Some(disp),
+    })
 }
 
 fn areg(t: &str, line: usize) -> Result<u8, AsmError> {
