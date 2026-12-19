@@ -4231,6 +4231,95 @@ impl macros::MacroSyntax for VasmMacros {
         true
     }
 
+    /// `\#` is how many arguments the call passed, counting no further than
+    /// the nine a body can name: eleven arguments answer 9, as vasmm68k_mot
+    /// 2.0f does.
+    ///
+    /// Any escape vasm gives no meaning loses its backslash, in a string or
+    /// out of one: `"\n"` is `"n"` and `\z1` is `z1`. The escapes that do have
+    /// a meaning stay as written, implemented or not, so one this dialect
+    /// does not take yet is refused rather than quietly read as its letter:
+    /// `\@` (taken, by [`expansion_token`](Self::expansion_token)), `\0`,
+    /// `\.`, `\+`, `\-`, `\$`, `\?` and `\<`. So does `\"`, which vasm warns
+    /// about as a string cut short.
+    fn numbered_escape(&self, c: char, given: usize) -> Option<String> {
+        match c {
+            '#' => Some(given.min(9).to_string()),
+            '@' | '0' | '.' | '+' | '-' | '$' | '?' | '<' | '"' => None,
+            c if c.is_ascii_graphic() || c == ' ' => Some(c.to_string()),
+            _ => None,
+        }
+    }
+
+    /// vasm's own argument rules, from vasmm68k_mot 2.0f:
+    ///
+    /// - a comma inside parentheses does not split, so `(a1,d0.w)` is one
+    ///   argument;
+    /// - an argument that **starts** with `<` runs to the next `>` and passes
+    ///   what is inside, commas and spaces included; a `<` anywhere else is an
+    ///   operator, so `1<<2` and `2<3` are expressions;
+    /// - a space ends the list unless it follows a comma, or sits in a string
+    ///   or angle brackets, so `1 ,2` is one argument and the rest a comment;
+    /// - a trailing comma adds nothing.
+    fn split_arguments(&self, text: &str) -> Vec<String> {
+        let text = text.trim_start();
+        let mut args = Vec::new();
+        let mut current = String::new();
+        let mut chars = text.chars().peekable();
+        let mut depth = 0usize;
+        // Whether the next character starts an argument.
+        let mut at_start = true;
+        while let Some(c) = chars.next() {
+            match c {
+                '<' if at_start => {
+                    // Everything up to the next `>`, or the end of the line.
+                    for inner in chars.by_ref() {
+                        if inner == '>' {
+                            break;
+                        }
+                        current.push(inner);
+                    }
+                    at_start = false;
+                    // Only a comma may follow; anything else ends the list.
+                    if chars.peek() != Some(&',') {
+                        break;
+                    }
+                }
+                '"' | '\'' => {
+                    current.push(c);
+                    for inner in chars.by_ref() {
+                        current.push(inner);
+                        if inner == c {
+                            break;
+                        }
+                    }
+                    at_start = false;
+                }
+                ',' if depth == 0 => {
+                    args.push(std::mem::take(&mut current));
+                    while chars.next_if(|c| c.is_whitespace()).is_some() {}
+                    at_start = true;
+                }
+                c if c.is_whitespace() => break,
+                _ => {
+                    match c {
+                        '(' => depth += 1,
+                        ')' => depth = depth.saturating_sub(1),
+                        _ => {}
+                    }
+                    current.push(c);
+                    at_start = false;
+                }
+            }
+        }
+        // An argument was begun, even an empty `<>`; a trailing comma begins
+        // none.
+        if !at_start {
+            args.push(current);
+        }
+        args
+    }
+
     /// A backslash opens a parameter, so it belongs to the token.
     fn is_symbol_char(&self, c: u8) -> bool {
         c.is_ascii_alphanumeric() || c == b'_' || c == b'.' || c == b'\\'
@@ -4264,6 +4353,92 @@ mod macro_parameters {
         let src = format!("P macro\n{body}\n endm\n P {args}\n");
         let got = asm(&src).unwrap_or_else(|e| panic!("{src}: {e}")).bytes;
         assert_eq!(got, bytes, "{src}");
+    }
+
+    /// How a call's text becomes arguments, and the escapes a body takes
+    /// beyond `\\1`–`\\9` (#1256). Every case is vasmm68k_mot 2.0f's bytes.
+    #[test]
+    fn arguments_split_and_escapes_as_vasm_does() {
+        for (src, bytes) in [
+            // angle brackets
+            (
+                "P macro\n move.w \\1,d5\n endm\n P <(a1,d0.w)>\n",
+                &[0x3A, 0x31, 0x00, 0x00][..],
+            ),
+            // comma in parens
+            (
+                "M macro\n move.w \\1,\\2\n endm\n M (a1,d0.w),d5\n",
+                &[0x3A, 0x31, 0x00, 0x00][..],
+            ),
+            // commas in angle brackets
+            (
+                "Q macro\n dc.b \\#\n dc.b \\1\n dc.b \\2\n endm\n Q <1,2>,3\n",
+                &[0x02, 0x01, 0x02, 0x03][..],
+            ),
+            // shift is not a bracket
+            (
+                "Q macro\n dc.b \\#\n dc.b \\1\n dc.b \\2\n endm\n Q 1<<2,3\n",
+                &[0x02, 0x04, 0x03][..],
+            ),
+            // bracket closes at first >
+            (
+                "Q macro\n dc.b \\#\n dc.b \\1\n dc.b \\2\n endm\n Q <1<<2>,3\n",
+                &[0x02, 0x04, 0x03][..],
+            ),
+            // comparison is not a bracket
+            (
+                "Q macro\n dc.b \\#\n dc.b \\1\n dc.b \\2\n endm\n Q 2<3,4>1\n",
+                &[0x02, 0xFF, 0xFF][..],
+            ),
+            // comma in a string
+            (
+                "Q macro\n dc.b \\#\n dc.b \\1\n dc.b \\2\n endm\n Q \"a,b\",3\n",
+                &[0x02, 0x61, 0x2C, 0x62, 0x03][..],
+            ),
+            // extra argument
+            (
+                "Q macro\n dc.b \\#\n dc.b \\1\n dc.b \\2\n endm\n Q 5,6,7\n",
+                &[0x03, 0x05, 0x06][..],
+            ),
+            // trailing comma
+            (
+                "Q macro\n dc.b \\#\n dc.b \\1\n dc.b \\2\n endm\n Q 4,5,\n",
+                &[0x02, 0x04, 0x05][..],
+            ),
+            // space after comma
+            (
+                "Q macro\n dc.b \\#\n dc.b \\1\n dc.b \\2\n endm\n Q 1,\t2\n",
+                &[0x02, 0x01, 0x02][..],
+            ),
+            // space ends the list
+            ("C macro\n dc.b \\#\n endm\n C 1 ,2\n", &[0x01][..]),
+            // no arguments
+            ("C macro\n dc.b \\#\n endm\n C\n", &[0x00][..]),
+            // empty angle brackets
+            ("C macro\n dc.b \\#\n endm\n C <>\n", &[0x01][..]),
+            // count stops at 9
+            (
+                "C macro\n dc.b \\#\n endm\n C 1,2,3,4,5,6,7,8,9,10,11\n",
+                &[0x09][..],
+            ),
+            // unknown escape in body
+            ("E macro\n dc.b \"\\n\",0\n endm\n E 1\n", &[0x6E, 0x00][..]),
+            // double backslash in body
+            (
+                "E macro\n dc.b \"\\\\\\\\n\",0\n endm\n E 1\n",
+                &[0x5C, 0x5C, 0x6E, 0x00][..],
+            ),
+            // escape in an argument is kept
+            (
+                "E macro\n dc.b \\1,0\n endm\n E \"\\n\"\n",
+                &[0x5C, 0x6E, 0x00][..],
+            ),
+            // escape outside a string
+            ("z1 equ 5\nE macro\n dc.b \\z1\n endm\n E 1\n", &[0x05][..]),
+        ] {
+            let got = asm(src).unwrap_or_else(|e| panic!("{src}: {e}")).bytes;
+            assert_eq!(got, bytes, "{src}");
+        }
     }
 
     #[test]

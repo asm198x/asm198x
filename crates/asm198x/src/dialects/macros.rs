@@ -110,6 +110,27 @@ pub(crate) trait MacroSyntax {
         false
     }
 
+    /// What a body's `\c` becomes, for a `c` that is neither a parameter
+    /// digit nor a second backslash, when the body names its arguments by
+    /// number. `given` is how many arguments the call passed. `None` leaves
+    /// the backslash and the character as written, for a later rule (`\@`)
+    /// or for the parser to refuse.
+    ///
+    /// vasm answers `\#` with the count and drops the backslash from an
+    /// escape it does not know, so `"\n"` in a body is `"n"`. It is one pass
+    /// with the parameters, so an argument's own text is never read for
+    /// escapes, and `\\n` stays a backslash and an `n`.
+    fn numbered_escape(&self, c: char, given: usize) -> Option<String> {
+        let _ = (c, given);
+        None
+    }
+
+    /// Split a call's argument text into its arguments. The default splits on
+    /// commas outside strings.
+    fn split_arguments(&self, text: &str) -> Vec<String> {
+        split_args(text, |at| self.numeric_separator(text, at))
+    }
+
     /// A token the body may use to make a name unique per expansion, replaced
     /// by the expansion's number wherever it appears.
     ///
@@ -345,7 +366,7 @@ pub(crate) fn substitute<S: MacroSyntax>(
         return line.to_string();
     }
     if syntax.numbered_parameters() {
-        return substitute_numbered(line, values);
+        return substitute_numbered(syntax, line, values);
     }
     let bytes = line.as_bytes();
     let word = |c: u8| syntax.is_symbol_char(c);
@@ -395,8 +416,10 @@ pub(crate) fn substitute<S: MacroSyntax>(
 
 /// Replace `\1` to `\9` with the argument of that number, or with nothing if
 /// the call gave fewer, wherever they appear. `\\` is a plain backslash, so
-/// `\\1` keeps its digit. Any other escape is left for its own rule.
-fn substitute_numbered(line: &str, values: &[String]) -> String {
+/// `\\1` keeps its digit. Any other escape goes to the dialect's
+/// [`numbered_escape`](MacroSyntax::numbered_escape), and is left for its own
+/// rule if that has no answer.
+fn substitute_numbered<S: MacroSyntax>(syntax: &S, line: &str, values: &[String]) -> String {
     let mut out = String::with_capacity(line.len());
     let mut chars = line.chars().peekable();
     while let Some(c) = chars.next() {
@@ -410,6 +433,13 @@ fn substitute_numbered(line: &str, values: &[String]) -> String {
                 chars.next();
                 out.push(c);
             }
+            ('\\', Some(&next)) => match syntax.numbered_escape(next, values.len()) {
+                Some(text) => {
+                    chars.next();
+                    out.push_str(&text);
+                }
+                None => out.push(c),
+            },
             _ => out.push(c),
         }
     }
@@ -786,11 +816,7 @@ fn invocation<S: MacroSyntax>(
         .split_once(char::is_whitespace)
         .unwrap_or((trimmed, ""));
     if let Some(name) = named(head) {
-        return Some((
-            None,
-            name,
-            split_args(tail, |at| syntax.numeric_separator(tail, at)),
-        ));
+        return Some((None, name, syntax.split_arguments(tail)));
     }
     // Only a word at column 0 can be a label; anywhere else it is a mnemonic,
     // and every reference measured takes the colon as optional.
@@ -799,13 +825,7 @@ fn invocation<S: MacroSyntax>(
     }
     let tail = tail.trim();
     let (word, args) = tail.split_once(char::is_whitespace).unwrap_or((tail, ""));
-    named(word).map(|name| {
-        (
-            Some(head.to_string()),
-            name,
-            split_args(args, |at| syntax.numeric_separator(args, at)),
-        )
-    })
+    named(word).map(|name| (Some(head.to_string()), name, syntax.split_arguments(args)))
 }
 
 /// What a line does to a macro definition, as far as a **walk** is concerned.
