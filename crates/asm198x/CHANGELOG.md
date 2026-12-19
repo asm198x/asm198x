@@ -7,6 +7,42 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.97](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.96...asm198x-v0.0.97) - 2026-12-19
+
+### Fixed
+
+- **vasm operands with parenthesised expressions.** Absolute operands such as
+  `lea lab+3*(4+5),a1` and `lea lab+(3*(4+5)),a1` and displacements starting with
+  a bracketed expression such as `lea (A-B)*4(a1),a1` now assemble as vasm does.
+  The operand parser previously matched the first `(` against the last `)`
+  instead of balancing parentheses, so grouped sub-expressions were mistaken for
+  addressing-mode syntax
+  ([#1267](https://github.com/asm198x/asm198x/issues/1267),
+  [#1258](https://github.com/asm198x/asm198x/issues/1258)).
+- **vasm `==` and `!=`.** The vasm dialect now reads `==` and `!=` as equal
+  and not equal, in a condition such as `if A==2` and in any expression, as
+  vasmm68k_mot does. Previously both failed with `expected a value`.
+- **vasm `set` directive.** `set` now defines a rebindable assembly-time symbol
+  that can be redefined by later `set` lines (including inside `rept` and with
+  self-references such as `A set A-1`), while still refusing collisions with
+  labels and `equ`. Previously `set` was unrecognised, so a second assignment
+  failed with `label redefined`
+  ([#1259](https://github.com/asm198x/asm198x/issues/1259)).
+- **vasm macro arguments.** A call now splits its arguments as vasmm68k_mot
+  does: an argument in angle brackets passes what is inside, so
+  `P <(a1,d0.w)>` works; a comma inside parentheses no longer splits, so
+  `P (a1,d0.w),d5` passes two arguments; a space that does not follow a comma
+  ends the list; and a trailing comma adds nothing. In a macro body, `\#` gives
+  the number of arguments, and an escape vasm gives no meaning loses its
+  backslash, so `"\n"` is `"n"`
+  ([#1256](https://github.com/asm198x/asm198x/issues/1256)).
+- **`fmt` no longer changes a vasm program by moving a label.** The vasm
+  formatter now keeps a label on the line of an instruction, `even`, `cnop` or
+  `align`, with the operation at column 9 (`e:      rts`). vasm pads before
+  these, and a label on the same line takes the address after the padding, so
+  moving it to a line of its own changed its value whenever the location
+  counter was odd ([#1238](https://github.com/asm198x/asm198x/issues/1238)).
+
 ## [0.0.96](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.95...asm198x-v0.0.96) - 2026-12-16
 
 ### Fixed
