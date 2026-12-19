@@ -115,6 +115,53 @@ impl Syms {
         }
     }
 
+    /// Define a `set` binding (given a unique internal name by `rename_sets`).
+    /// Pure constant expressions fold to `Expr::Num` so long chains such as
+    /// `A set A+1` inside `rept 1000` never exhaust `EQU_DEPTH`.
+    pub(super) fn place_set(&mut self, name: &str, expr: &Expr, sec: usize, star: i64) -> bool {
+        let folded = self.eval_pure_const(expr).map(Expr::Num);
+        let stored = folded.as_ref().unwrap_or(expr);
+        self.place_equ(name, stored, sec, star)
+    }
+
+    fn eval_pure_const(&self, expr: &Expr) -> Option<i64> {
+        if !self.is_pure_const(expr) {
+            return None;
+        }
+        expr.eval_with(
+            &|s| match self.equs.get(s)?.expr {
+                Expr::Num(n) => Some(n),
+                _ => None,
+            },
+            None,
+            0,
+        )
+        .ok()
+    }
+
+    fn is_pure_const(&self, expr: &Expr) -> bool {
+        match expr {
+            Expr::Num(_) => true,
+            Expr::Pc => false,
+            Expr::Sym(s) => matches!(
+                self.equs.get(s),
+                Some(Equ {
+                    expr: Expr::Num(_),
+                    ..
+                })
+            ),
+            Expr::Neg(x)
+            | Expr::Lo(x)
+            | Expr::Hi(x)
+            | Expr::Bank(x)
+            | Expr::BitNot(x)
+            | Expr::LogNot(x)
+            | Expr::FixRound(x)
+            | Expr::TrailingZeros(x) => self.is_pure_const(x),
+            Expr::Bin(_, l, r) => self.is_pure_const(l) && self.is_pure_const(r),
+        }
+    }
+
     /// The value of a symbol, if it has one yet.
     pub(super) fn value(&self, name: &str) -> Option<i64> {
         self.value_at(name, 0)

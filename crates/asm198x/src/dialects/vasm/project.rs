@@ -259,9 +259,10 @@ fn project_one_line(
         };
         let mut kind = kind;
         bake_reptn(&mut kind, reptn.last().copied().unwrap_or(-1));
-        // Bind an `equ` as it is projected, so a later condition folds against
-        // what a **taken** branch bound and nothing an untaken one held.
-        if let Stmt::Equ(name, e) = &kind
+        // Bind an `equ` or `set` as it is projected, so a later condition
+        // folds against what a **taken** branch bound and nothing an untaken
+        // one held.
+        if let Stmt::Equ(name, e) | Stmt::Set(name, e) = &kind
             && let Ok(v) = eval(e, env, 0, node.span.line as usize)
         {
             env.insert(name.clone(), v);

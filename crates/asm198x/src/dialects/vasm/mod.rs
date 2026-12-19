@@ -646,7 +646,7 @@ fn assemble_core(
     // `Program` (which carries each line's native 68000 statement, qualified);
     // project it to the assembler's statement stream. Same bytes as the old
     // direct parse — see `decisions/ast-native-payload-for-multipass-cisc.md`.
-    let stmts = lines_from_program(program)?;
+    let mut stmts = lines_from_program(program)?;
 
     // Assign every statement to a section. A `section` directive opens one;
     // a label or bytes before any directive open an implicit code section,
@@ -680,6 +680,7 @@ fn assemble_core(
     let nsec = sec_meta.len();
 
     check_redefinitions(&stmts)?;
+    rename_sets(&mut stmts);
 
     let mut syms = Syms::new(absolute);
     let mut sizes = Sizes {
@@ -697,6 +698,10 @@ fn assemble_core(
             Stmt::Section(..) => continue,
             Stmt::Equ(name, e) => {
                 syms.place_equ(name, e, sec, pc[sec]);
+                continue;
+            }
+            Stmt::Set(name, e) => {
+                syms.place_set(name, e, sec, pc[sec]);
                 continue;
             }
             _ => {}
@@ -786,6 +791,7 @@ fn assemble_core(
             Stmt::Empty
             | Stmt::End
             | Stmt::Equ(..)
+            | Stmt::Set(..)
             | Stmt::Even
             | Stmt::Section(..)
             | Stmt::Align(_)
@@ -998,6 +1004,9 @@ fn assemble_core(
     let consts = syms.values();
     let mut dbg_symbols: Vec<debug198x::Symbol> = Vec::new();
     for (i, s) in stmts.iter().enumerate() {
+        if matches!(s.kind, Stmt::Set(..)) {
+            continue;
+        }
         let Some(label) = &s.label else { continue };
         let Some(value) = consts.get(label) else {
             continue;
@@ -1080,6 +1089,12 @@ fn resolve_section(
             if let Stmt::Equ(name, e) = &s.kind {
                 // `*` in an `equ` is a label where the `equ` stands.
                 if syms.place_equ(name, e, sec, pc) && reads_location(e) {
+                    done = false;
+                }
+                continue;
+            }
+            if let Stmt::Set(name, e) = &s.kind {
+                if syms.place_set(name, e, sec, pc) && reads_location(e) {
                     done = false;
                 }
                 continue;
@@ -1215,54 +1230,145 @@ fn stmt_emits(kind: &Stmt) -> bool {
 /// that emits, or a label, which vasm places in a section of its own even
 /// with nothing after it (an empty code hunk, or a label at 0 in `org 0`).
 fn opens_default_section(s: &Line) -> bool {
-    stmt_emits(&s.kind) || (s.label.is_some() && !matches!(s.kind, Stmt::Equ(..)))
+    stmt_emits(&s.kind) || (s.label.is_some() && !matches!(s.kind, Stmt::Equ(..) | Stmt::Set(..)))
 }
 
-/// Refuse a name defined twice (#126).
+/// Refuse a name defined twice (#126), while letting `set` redefine a symbol
+/// that `set` defined (#1259).
 ///
-/// vasm has no rebindable form here — no `set` — so every label and every
-/// `equ` is a definition, and a repeat is an error however the two are
-/// spelled: label then label is *"label <x> redefined"*, and anything
-/// involving an `equ` is *"repeatedly defined symbol <x>"*. Both messages are
-/// carried through, because which one a reader gets tells them which
-/// definition the reference thought was the odd one.
+/// Label then label (or `set` then label) is *"label <x> redefined"*, and
+/// anything else involving a collision (`equ` with anything, or label then
+/// `set`) is *"repeatedly defined symbol <x>"*.
 ///
 /// This is its own pass rather than a check inside the layout passes, which
 /// walk each section many times and would report the same collision each walk.
-///
-/// The direction matters. Every other gap closed for the 1.0 bar was source
-/// the reference takes and we refused; this is the reverse, and worse for it —
-/// an accidental collision got a working binary from us and a build failure
-/// from vasm.
 fn check_redefinitions(stmts: &[Line]) -> Result<(), AsmError> {
-    let mut seen: BTreeMap<&str, bool> = BTreeMap::new();
+    #[derive(Clone, Copy, PartialEq, Eq)]
+    enum DefKind {
+        Label,
+        Equ,
+        Set,
+    }
+    let mut seen: BTreeMap<&str, DefKind> = BTreeMap::new();
     for s in stmts {
-        let (name, is_equ) = match &s.kind {
-            Stmt::Equ(name, _) => (name.as_str(), true),
+        let (name, kind) = match &s.kind {
+            Stmt::Equ(name, _) => (name.as_str(), DefKind::Equ),
+            Stmt::Set(name, _) => (name.as_str(), DefKind::Set),
             _ => match &s.label {
-                Some(label) => (label.as_str(), false),
+                Some(label) => (label.as_str(), DefKind::Label),
                 None => continue,
             },
         };
-        match seen.insert(name, is_equ) {
-            // Two plain labels: vasm calls this a redefined *label*.
-            Some(false) if !is_equ => {
+        match (seen.insert(name, kind), kind) {
+            // `set` may redefine a symbol previously defined by `set`.
+            (Some(DefKind::Set), DefKind::Set) => {}
+            // A plain label colliding with an earlier label or `set`.
+            (Some(DefKind::Label | DefKind::Set), DefKind::Label) => {
                 return Err(stamp(
                     AsmError::new(s.line, format!("label `{name}` redefined")),
                     s,
                 ));
             }
-            // An `equ` on either side: a repeatedly defined *symbol*.
-            Some(_) => {
+            // Any collision involving an `equ`, or label then `set`.
+            (Some(_), _) => {
                 return Err(stamp(
                     AsmError::new(s.line, format!("repeatedly defined symbol `{name}`")),
                     s,
                 ));
             }
-            None => {}
+            (None, _) => {}
         }
     }
     Ok(())
+}
+
+/// Give every `set` definition its own unique internal name and rewrite later
+/// reads to point at the binding in force at that point in source order.
+///
+/// This preserves vasm's point-in-source semantics (including `A set A-1`,
+/// `B set A+1; A set 10`, and `set` inside `rept`) while letting expressions
+/// that mention labels, `*`, or forward `equ`s resolve through [`Syms`].
+fn rename_sets(stmts: &mut [Line]) {
+    let mut current: BTreeMap<String, String> = BTreeMap::new();
+    let mut counter: BTreeMap<String, u32> = BTreeMap::new();
+    let swap = |e: Expr, current: &BTreeMap<String, String>| {
+        if current.is_empty() {
+            return e;
+        }
+        crate::ast::map_sym_expr(e, &mut |name| {
+            Expr::Sym(current.get(&name).cloned().unwrap_or(name))
+        })
+    };
+    let swap_opnd = |op: Opnd, current: &BTreeMap<String, String>| match op {
+        Opnd::Abs(e) => Opnd::Abs(swap(e, current)),
+        Opnd::AbsW(e) => Opnd::AbsW(swap(e, current)),
+        Opnd::AbsL(e) => Opnd::AbsL(swap(e, current)),
+        Opnd::Imm(e) => Opnd::Imm(swap(e, current)),
+        Opnd::Idx {
+            reg,
+            disp,
+            index,
+            long,
+            bit,
+        } => Opnd::Idx {
+            reg,
+            disp: swap(disp, current),
+            index,
+            long,
+            bit,
+        },
+        Opnd::Mem {
+            mode,
+            reg,
+            bit,
+            disp: Some(e),
+        } => Opnd::Mem {
+            mode,
+            reg,
+            bit,
+            disp: Some(swap(e, current)),
+        },
+        other => other,
+    };
+    for s in stmts {
+        let old = std::mem::replace(&mut s.kind, Stmt::Empty);
+        s.kind = match old {
+            Stmt::Set(name, e) => {
+                // Evaluate the right-hand side against the *previous* binding
+                // so `A set A-1` reads the old value of `A`.
+                let rhs = swap(e, &current);
+                let id = counter.entry(name.clone()).or_default();
+                let fresh = format!("\0set:{name}:{id}");
+                *id += 1;
+                current.insert(name, fresh.clone());
+                Stmt::Set(fresh, rhs)
+            }
+            Stmt::Equ(name, e) => Stmt::Equ(name, swap(e, &current)),
+            Stmt::Dc(size, items) => {
+                Stmt::Dc(size, items.into_iter().map(|e| swap(e, &current)).collect())
+            }
+            Stmt::Ds(size, count) => Stmt::Ds(size, swap(count, &current)),
+            Stmt::Dcb(size, count, v) => Stmt::Dcb(size, swap(count, &current), swap(v, &current)),
+            Stmt::Align(e) => Stmt::Align(swap(e, &current)),
+            Stmt::Cnop(a, b) => Stmt::Cnop(swap(a, &current), swap(b, &current)),
+            Stmt::Assert(e, msg) => Stmt::Assert(swap(e, &current), msg),
+            Stmt::Insn {
+                mnemonic,
+                size,
+                operands,
+                trailing_immediate_suffix,
+            } => Stmt::Insn {
+                mnemonic,
+                size,
+                operands: operands
+                    .into_iter()
+                    .map(|o| swap_opnd(o, &current))
+                    .collect(),
+                trailing_immediate_suffix,
+            },
+            other => other,
+        };
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -1925,6 +2031,9 @@ enum Stmt {
     /// being set, for instance.
     Nothing,
     Equ(String, Expr),
+    /// Redefinable assembly-time symbol (`set`), distinct from `equ` so
+    /// redefinitions are allowed and evaluated at each point in source order.
+    Set(String, Expr),
     Even,
     /// `section name,attr` — selects the named hunk, creating it on first use.
     Section(String, HunkKind, MemFlag),
@@ -2070,10 +2179,10 @@ impl crate::ast::NativeItem for Stmt {
         self
     }
 
-    /// `equ`/`=` binds its label on the same line, so the formatter keeps the
-    /// label there (no colon — the keyword disambiguates it).
+    /// `equ`/`=`/`set` binds its label on the same line, so the formatter keeps
+    /// the label there (no colon — the keyword disambiguates it).
     fn inline_label(&self) -> bool {
-        matches!(self, Stmt::Equ(..))
+        matches!(self, Stmt::Equ(..) | Stmt::Set(..))
     }
 }
 
@@ -2412,9 +2521,9 @@ impl FlatWalk for Walker {
         // answered against the state this line has just left behind.
         stmt = resolve_counter_symbols(stmt, &self.counters);
         qualify_stmt(&mut stmt, &self.scope);
-        // Fold an `equ` constant for later `incbin` argument folding (the
-        // qualified name, so a local `equ` resolves like any other reference).
-        if let Stmt::Equ(name, e) = &stmt
+        // Fold an `equ`/`set` constant for later `incbin` argument folding (the
+        // qualified name, so a local resolves like any other reference).
+        if let Stmt::Equ(name, e) | Stmt::Set(name, e) = &stmt
             && let Ok(v) = e.eval_with(&|s| self.consts.get(s).copied(), None, line)
         {
             self.consts.insert(name.clone(), v);
@@ -2852,7 +2961,7 @@ fn bake_reptn(kind: &mut Stmt, value: i64) {
     match kind {
         // A file name is not an expression.
         Stmt::Output(_) | Stmt::Nothing | Stmt::End => {}
-        Stmt::Equ(_, e) => bake_reptn_expr(e, value),
+        Stmt::Equ(_, e) | Stmt::Set(_, e) => bake_reptn_expr(e, value),
         Stmt::Dc(_, items) => items.iter_mut().for_each(|e| bake_reptn_expr(e, value)),
         Stmt::Ds(_, count) => bake_reptn_expr(count, value),
         Stmt::Dcb(_, count, v) => {
@@ -2899,7 +3008,7 @@ fn qualify_stmt(kind: &mut Stmt, scope: &str) {
     match kind {
         // A file name is not a symbol.
         Stmt::Output(_) | Stmt::Nothing | Stmt::End => {}
-        Stmt::Equ(name, e) => {
+        Stmt::Equ(name, e) | Stmt::Set(name, e) => {
             if name.starts_with('.') {
                 *name = format!("{scope}{name}");
             }
@@ -2991,6 +3100,11 @@ pub const DIRECTIVES: &[Directive] = &[
     Directive {
         id: "equ",
         pattern: Pattern::Exact(&["equ", "="]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "set",
+        pattern: Pattern::Exact(&["set"]),
         category: Category::Operation,
     },
     // The offset counters: `rs`/`so` count up, `fo` counts down, and each
@@ -3283,6 +3397,7 @@ fn resolve_counter_symbols(stmt: Stmt, counters: &Counters) -> Stmt {
     };
     match stmt {
         Stmt::Equ(name, e) => Stmt::Equ(name, swap(e)),
+        Stmt::Set(name, e) => Stmt::Set(name, swap(e)),
         Stmt::Dc(size, items) => Stmt::Dc(size, items.into_iter().map(swap).collect()),
         Stmt::Ds(size, e) => Stmt::Ds(size, swap(e)),
         Stmt::Dcb(size, count, fill) => Stmt::Dcb(size, swap(count), swap(fill)),
@@ -3338,6 +3453,12 @@ fn parse_op(
                     .clone()
                     .ok_or_else(|| AsmError::new(line, "`equ` needs a label"))?;
                 Ok(Stmt::Equ(name, parse_value(args, line)?))
+            }
+            "set" => {
+                let name = label
+                    .clone()
+                    .ok_or_else(|| AsmError::new(line, "`set` needs a label"))?;
+                Ok(Stmt::Set(name, parse_value(args, line)?))
             }
             "even" => Ok(Stmt::Even),
             // The offset counters. Each allocates a *name*, not a byte: the
@@ -4775,9 +4896,8 @@ mod directive_surface {
     }
 
     /// A name defined twice is refused, however the two are spelled (#126).
-    /// vasm has no rebindable form here, so every label and every `equ` is a
-    /// definition — and the message says which kind of collision it was, as
-    /// the reference's does.
+    /// Every label and every `equ` is a unique definition, and colliding with
+    /// one (including with `set`) is refused with the reference's wording.
     #[test]
     fn a_name_defined_twice_is_refused() {
         let err = |src: &str| {
@@ -4789,6 +4909,57 @@ mod directive_surface {
         assert!(err("lbl:\nlbl:\n nop\n").contains("label `lbl` redefined"));
         assert!(err("a equ 1\na equ 2\n dc.b a\n").contains("repeatedly defined symbol `a`"));
         assert!(err("lbl nop\nlbl equ 4\n").contains("repeatedly defined symbol `lbl`"));
+        assert!(err("a equ 3\na set 4\n dc.b a\n").contains("repeatedly defined symbol `a`"));
+        assert!(err("a set 3\na equ 4\n dc.b a\n").contains("repeatedly defined symbol `a`"));
+        // vasmm68k_mot 2.0 stops here with an internal error rather than a
+        // message; refusing it is the agreement, and this wording is ours.
+        assert!(err("a: nop\na set 4\n").contains("repeatedly defined symbol `a`"));
+        assert!(err("a set 3\na: nop\n").contains("label `a` redefined"));
+    }
+
+    #[test]
+    fn set_redefines_symbols_at_each_point_in_source() {
+        for (src, expected) in [
+            ("A set 3\nA set A-1\n dc.b A\n", vec![0x02]),
+            ("A set 3\n dc.b A\nA set 5\n dc.b A\n", vec![0x03, 0x05]),
+            (
+                "A set 3\n rept 3\n dc.b A\nA set A+1\n endr\n",
+                vec![0x03, 0x04, 0x05],
+            ),
+            (
+                "A set 3\n move.w #A,d0\nA set 5\n move.w #A,d0\n",
+                vec![0x30, 0x3C, 0x00, 0x03, 0x30, 0x3C, 0x00, 0x05],
+            ),
+            (
+                "A set 3\nB set A+1\nA set 10\n dc.b A,B\n",
+                vec![0x0A, 0x04],
+            ),
+            ("A set 3\nB equ A\nA set 5\n dc.b A,B\n", vec![0x05, 0x03]),
+            ("A set B\n dc.b A\nB equ 4\n dc.b A\n", vec![0x04, 0x04]),
+            (
+                "A set s\n dc.w A\n dc.w 0\ns: nop\n",
+                vec![0x00, 0x04, 0x00, 0x00, 0x4E, 0x71],
+            ),
+            (
+                " section c,code\nstart: nop\nA set *-start\n dc.b A\nA set *-start\n dc.b A\n",
+                vec![0x4E, 0x71, 0x02, 0x03],
+            ),
+            (
+                "A set 0\n rept 4\n if A=2\n dc.b $ff\n else\n dc.b A\n endif\nA set A+1\n endr\n",
+                vec![0x00, 0x01, 0xFF, 0x03],
+            ),
+            ("A SET 3\nA Set A-1\n dc.b A\n", vec![0x02]),
+        ] {
+            assert_eq!(
+                crate::assemble_vasm(src).expect(src).bytes,
+                expected,
+                "source: {src:?}"
+            );
+        }
+        let hundred = crate::assemble_vasm("A set 0\n rept 100\n dc.b A\nA set A+1\n endr\n")
+            .expect("100 set updates")
+            .bytes;
+        assert_eq!(hundred, (0u8..100).collect::<Vec<_>>());
     }
 
     /// The two things that must still assemble: distinct names, and the
