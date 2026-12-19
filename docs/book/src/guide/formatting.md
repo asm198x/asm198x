@@ -38,6 +38,12 @@ Labels sit at column 0 and take their own line; operations are indented one
 level; an own-line comment stays on its own line. `loop: sta screen,x` becomes
 two lines, which is the one change people are surprised by.
 
+The vasm dialect keeps a label on the line of an instruction, `even`, `cnop`
+or `align`, with the operation at column 9: `e:      rts`. vasm pads before
+these to keep an instruction on an even address, and a label on the same line
+takes the address after the padding while a label on a line of its own takes
+the one before it. Moving the label could change the program, so it stays.
+
 The PasmoNext and ca65 dialects format with their Lang198x front ends
 instead, which never add, remove or reorder lines. A label stays on its line,
 spelled as written; the operation starts at column 9 and a trailing comment at

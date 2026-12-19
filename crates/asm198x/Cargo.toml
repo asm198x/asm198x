@@ -31,7 +31,7 @@ lua = ["dep:mlua"]
 # The front-end/back-end boundary: AST, statement stream, spans, source
 # loading and diagnostics. Its own repository, asm198x/ir. The Lang198x front
 # ends below require the same 0.1, so a build holds one copy of its types.
-asm198x-ir = "0.1"
+asm198x-ir = "0.1.1"
 format198x-commodore-c64-prg = { workspace = true }
 format198x-sinclair-zx-spectrum-sna = { workspace = true }
 format198x-sinclair-zx-spectrum-tap = { workspace = true }

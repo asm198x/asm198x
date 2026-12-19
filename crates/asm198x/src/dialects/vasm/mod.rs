@@ -2184,6 +2184,21 @@ impl crate::ast::NativeItem for Stmt {
     fn inline_label(&self) -> bool {
         matches!(self, Stmt::Equ(..) | Stmt::Set(..))
     }
+
+    /// An instruction and the alignment directives keep their label on their
+    /// line too, written as a label. vasm aligns an instruction to an even
+    /// address, and `even`, `cnop` and `align` pad; a label on the **same**
+    /// line takes the address after the padding, and a label on a line of its
+    /// own the address before it. Splitting the label off would change its
+    /// value whenever the location counter is odd, which the formatter cannot
+    /// see without assembling (#1238). Data is not aligned, so its label may
+    /// still go on a line of its own.
+    fn label_on_line(&self) -> bool {
+        matches!(
+            self,
+            Stmt::Insn { .. } | Stmt::Even | Stmt::Cnop(..) | Stmt::Align(_)
+        )
+    }
 }
 
 struct Line {
