@@ -3966,9 +3966,9 @@ fn parse_value(raw: &str, line: usize) -> Result<Expr, AsmError> {
             fixed_point: false,
             compare: mos6502::Compare {
                 eq: true,
-                eq_eq: false,
+                eq_eq: true,
                 ne_angle: true,
-                ne_bang: false,
+                ne_bang: true,
                 relational: true,
                 ordered_eq: true,
                 minus_one: true,
@@ -4666,6 +4666,26 @@ mod directive_surface {
             ("\tiflt 1\n\tnop\n\tendif\n\trts\n", vec![0x4E, 0x75]),
             ("\tifle 0\n\tnop\n\tendif\n", vec![0x4E, 0x71]),
             ("\tif 1\n\tnop\n\tendif\n", vec![0x4E, 0x71]),
+        ] {
+            assert_eq!(crate::assemble_vasm(src).expect(src).bytes, want, "{src}");
+        }
+    }
+
+    /// `==` and `!=` are equality spellings beside `=`, in a condition and in
+    /// any expression; true is -1, as `=` gives. Measured against vasm 2.0f.
+    #[test]
+    fn double_equals_and_bang_equals_compare() {
+        for (src, want) in [
+            ("A equ 2\n if A==2\n dc.b $ff\n endif\n", vec![0xFF]),
+            ("A equ 3\n if A==2\n dc.b $ff\n endif\n", vec![]),
+            ("A equ 3\n if A!=2\n dc.b $ff\n endif\n", vec![0xFF]),
+            ("A equ 2\n if A!=2\n dc.b $ff\n endif\n", vec![]),
+            (
+                " dc.b (2==2),(3==2),(3!=2),(2!=2)\n",
+                vec![0xFF, 0x00, 0xFF, 0x00],
+            ),
+            // `!` on its own is still inclusive or.
+            (" dc.b (1!2)\n", vec![0x03]),
         ] {
             assert_eq!(crate::assemble_vasm(src).expect(src).bytes, want, "{src}");
         }
