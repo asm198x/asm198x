@@ -2558,6 +2558,32 @@ mod tests {
         assert_eq!(formatted, format_vasm(&formatted).expect("formats"));
     }
 
+    /// A label stays on the line of an instruction or alignment directive
+    /// (#1238). From an odd address vasm pads first, and a label on the same
+    /// line takes the padded address; on a line of its own it would take the
+    /// one before, and `e-s` here would change from 8 to 7. vasmm68k_mot 2.0f
+    /// gives the bytes asserted for this source.
+    #[test]
+    fn vasm_formatting_keeps_a_label_on_an_aligned_line() {
+        let src = "\tsection c,code\ns:\tmove.w #e-s,d0\n\tdc.w e-s\n\tdc.b e-s\ne:\trts\n\
+                   \tdc.b 1\nx:\teven\n\tdc.b x-s\n";
+        let before = assemble_vasm(src).expect("assembles").bytes;
+        assert_eq!(
+            before,
+            [0x30, 0x3C, 0, 8, 0, 8, 8, 0, 0x4E, 0x75, 1, 0, 0x0C],
+            "vasmm68k_mot's bytes"
+        );
+        let formatted = format_vasm(src).expect("formats");
+        assert!(formatted.contains("e:      rts"), "{formatted}");
+        assert!(formatted.contains("x:      even"), "{formatted}");
+        let after = assemble_vasm(&formatted).expect("the formatted source assembles");
+        assert_eq!(
+            before, after.bytes,
+            "formatting changed the program:\n{formatted}"
+        );
+        assert_eq!(formatted, format_vasm(&formatted).expect("formats"));
+    }
+
     #[test]
     fn vasm_pc_relative_round_trips() {
         // `move.w $10(pc),d0` at origin 0: disassembly renders the resolved
