@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.97](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.96...asm198x-v0.0.97) - 2026-12-19
+
+### Fixed
+
+- *(fmt)* keep a vasm label on the line of an instruction it names
+- *(vasm)* split macro arguments and read escapes as vasm does
+- *(vasm)* let set redefine a symbol, as vasm does
+- *(vasm)* read == and != as comparisons, as vasm does
+- *(vasm)* balance parentheses in operand and displacement parsing
+
 ## [0.0.96](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.95...asm198x-v0.0.96) - 2026-12-16
 
 ### Fixed
