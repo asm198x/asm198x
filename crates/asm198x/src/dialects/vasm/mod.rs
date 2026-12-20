@@ -706,10 +706,7 @@ fn assemble_core(
             }
             _ => {}
         }
-        pc[sec] += pad_before(s, pc[sec], &syms)?;
-        if let Some(label) = &s.label {
-            syms.place_label(label, sec, pc[sec]);
-        }
+        align_and_place_label(s, sec, &mut pc[sec], &mut syms)?;
         let size = size_of(s, sec, pc[sec], &syms, optimize, &mut sizes.last[i], false)?;
         sizes.atom[i] = size;
         pc[sec] += size;
@@ -782,7 +779,7 @@ fn assemble_core(
             .pad_at(buf.bytes.len() as i64, &syms, s.line)
             .map_err(stamp)?
         {
-            buf.bytes.extend(fill.bytes(pad));
+            fill.append(buf, pad, s.label.is_some());
         }
         // Span start is measured *after* the align pad: the hidden pad bytes
         // are fill, not this statement's emission (the padding rule — no span).
@@ -1099,10 +1096,7 @@ fn resolve_section(
                 }
                 continue;
             }
-            pc += pad_before(s, pc, syms)?;
-            if let Some(label) = &s.label
-                && syms.place_label(label, sec, pc)
-            {
+            if align_and_place_label(s, sec, &mut pc, syms)? {
                 done = false;
             }
             if pass > fast && !done && matches!(s.kind, Stmt::Insn { .. }) {
@@ -1148,12 +1142,25 @@ fn reads_location(e: &Expr) -> bool {
     }
 }
 
-/// The padding a statement takes before it, at `at`.
-fn pad_before(s: &Line, at: i64, syms: &Syms) -> Result<i64, AsmError> {
-    Ok(s.kind
-        .pad_at(at, syms, s.line)
-        .map_err(|e| stamp(e, s))?
-        .map_or(0, |(pad, _)| pad))
+/// A label on a cnop line sits at the boundary, before the extra offset.
+/// Both layout passes must use that address even when the padding changes.
+fn align_and_place_label(
+    s: &Line,
+    sec: usize,
+    pc: &mut i64,
+    syms: &mut Syms,
+) -> Result<bool, AsmError> {
+    let mut label_pc = *pc;
+    if let Some((pad, fill)) = s.kind.pad_at(*pc, syms, s.line).map_err(|e| stamp(e, s))? {
+        label_pc += match fill {
+            PadFill::Zero => pad,
+            PadFill::Cnop { to_boundary } => to_boundary,
+        };
+        *pc += pad;
+    }
+    Ok(s.label
+        .as_ref()
+        .is_some_and(|label| syms.place_label(label, sec, label_pc)))
 }
 
 /// A statement's size at `pc`, with the symbols as they stand. An instruction
@@ -2064,9 +2071,7 @@ enum Stmt {
     /// silent.
     Fail(String),
     /// `cnop offset,alignment` — align **up** to `alignment`, then add
-    /// `offset`. Padding is a whole instruction word where one fits: an odd
-    /// pad takes a leading `$00` and the rest is `NOP` (`$4e71`), the same
-    /// "a NOP is a word or it is nothing" rule the hunk serialiser follows.
+    /// `offset`. A same-line label takes the aligned address.
     Cnop(Expr, Expr),
     /// `align n` — pad to the next multiple of `2^n`, zero-filled. vasm's
     /// operand is an **exponent**, not the boundary: `align 2` is a four-byte
@@ -2116,7 +2121,8 @@ impl Stmt {
                 if alignment < 1 {
                     return Err(AsmError::new(line, "`cnop` alignment must be positive"));
                 }
-                Some((align_pad(at, alignment) + offset, PadFill::Nop))
+                let to_boundary = align_pad(at, alignment);
+                Some((to_boundary + offset, PadFill::Cnop { to_boundary }))
             }
             _ => None,
         })
@@ -2129,23 +2135,27 @@ enum PadFill {
     /// Zero bytes — `even`, `align`, and the implicit word alignment an
     /// instruction takes.
     Zero,
-    /// `NOP` (`$4e71`) instruction words, with a single leading `$00` when the
-    /// pad is odd and a whole word will not fit.
-    Nop,
+    /// A same-line label owns the zero-filled part up to the boundary.
+    Cnop { to_boundary: i64 },
 }
 
 impl PadFill {
-    /// The `pad` filler bytes this style produces.
-    fn bytes(self, pad: i64) -> Vec<u8> {
-        let pad = pad.max(0) as usize;
-        match self {
-            PadFill::Zero => vec![0u8; pad],
-            PadFill::Nop => {
-                let mut out = vec![0u8; pad % 2];
-                while out.len() < pad {
-                    out.extend_from_slice(&[0x4e, 0x71]);
-                }
-                out
+    fn append(self, buf: &mut SecOut, pad: i64, labelled: bool) {
+        let start = buf.bytes.len();
+        buf.bytes.resize(start + pad.max(0) as usize, 0);
+        if let PadFill::Cnop { to_boundary } = self
+            && buf.kind == HunkKind::Code
+        {
+            // vasm 2.0f writes NOPs only at even addresses where both
+            // bytes fit. Leave any leading and trailing half words zero.
+            let first = if labelled {
+                start + to_boundary as usize
+            } else {
+                start
+            };
+            let first = first.next_multiple_of(2).min(buf.bytes.len());
+            for word in buf.bytes[first..].as_chunks_mut::<2>().0 {
+                word.copy_from_slice(&[0x4e, 0x71]);
             }
         }
     }
@@ -2188,7 +2198,7 @@ impl crate::ast::NativeItem for Stmt {
     /// An instruction and the alignment directives keep their label on their
     /// line too, written as a label. vasm aligns an instruction to an even
     /// address, and `even`, `cnop` and `align` pad; a label on the **same**
-    /// line takes the address after the padding, and a label on a line of its
+    /// line takes the aligned address (before any cnop offset), and one on its
     /// own the address before it. Splitting the label off would change its
     /// value whenever the location counter is odd, which the formatter cannot
     /// see without assembling (#1238). Data is not aligned, so its label may
@@ -2769,6 +2779,32 @@ mod operand_parsing {
         }
         assert!(assemble_vasm(" move.w @8(a2),d0\n").is_err());
         assert!(assemble_vasm(" and.w #1+(pc),d1\n").is_err());
+    }
+
+    #[test]
+    fn cnop_aligns_the_label_before_adding_the_offset() {
+        // vasmm68k_mot 2.0f -Fbin. The final byte is the label value.
+        for (source, expected) in [
+            (" dc.b 1\ne: cnop 1,4\n dc.b e\n", &[1, 0, 0, 0, 0, 4][..]),
+            (
+                " dc.b 1\ne:\n cnop 1,4\n dc.b e\n",
+                &[1, 0, 0x4e, 0x71, 0, 1],
+            ),
+            (
+                " section text,code\n dc.b 1,2\ne: cnop 3,4\n dc.b e\n",
+                &[1, 2, 0, 0, 0x4e, 0x71, 0, 4],
+            ),
+            (
+                " section x,data\n dc.b 1\n cnop 2,4\n dc.b 9\n",
+                &[1, 0, 0, 0, 0, 0, 9],
+            ),
+        ] {
+            assert_eq!(
+                assemble_vasm(source).expect(source).bytes,
+                expected,
+                "{source}"
+            );
+        }
     }
 
     #[test]
