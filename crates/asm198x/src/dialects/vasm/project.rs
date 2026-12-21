@@ -9,7 +9,8 @@
 use std::collections::BTreeMap;
 
 use super::{
-    AsmError, Expr, Line, Stmt, bake_reptn, eval, parse_value, split_first_word, split_operands,
+    AsmError, Counters, Expr, Line, Stmt, bake_reptn, eval, parse_value, resolve_counter_symbols,
+    split_first_word, split_operands,
 };
 
 /// Project the semantic [`Program`](crate::ast::Program) into the assembler's
@@ -32,7 +33,14 @@ pub(super) fn lines_from_program(program: &crate::ast::Program) -> Result<Vec<Li
     // `REPTN` reads -1 outside any repetition, which is vasm's own answer and
     // not an absence — `dc.b REPTN` at the top level emits $FF.
     let mut reptn: Vec<i64> = Vec::new();
-    project_lines(&program.nodes, &mut out, &mut env, &mut reptn)?;
+    let mut counters = Counters::default();
+    project_lines(
+        &program.nodes,
+        &mut out,
+        &mut env,
+        &mut reptn,
+        &mut counters,
+    )?;
     Ok(out)
 }
 
@@ -46,6 +54,7 @@ fn project_lines(
     out: &mut Vec<Line>,
     env: &mut BTreeMap<String, i64>,
     reptn: &mut Vec<i64>,
+    counters: &mut Counters,
 ) -> Result<bool, AsmError> {
     use crate::ast::Item;
     for node in nodes {
@@ -57,11 +66,11 @@ fn project_lines(
                 ..
             }) => {
                 if fold_vasm_condition(head, env, reptn, node.span.line as usize)? {
-                    if project_lines(then_body, out, env, reptn)? {
+                    if project_lines(then_body, out, env, reptn, counters)? {
                         return Ok(true);
                     }
                 } else if let Some(body) = else_body
-                    && project_lines(body, out, env, reptn)?
+                    && project_lines(body, out, env, reptn, counters)?
                 {
                     return Ok(true);
                 }
@@ -80,7 +89,7 @@ fn project_lines(
                 // where ca65 answers `Range error`. Measured, not assumed.
                 for i in 0..count.max(0) {
                     reptn.push(i);
-                    let done = project_lines(body, out, env, reptn);
+                    let done = project_lines(body, out, env, reptn, counters);
                     reptn.pop();
                     if done? {
                         return Ok(true);
@@ -96,7 +105,7 @@ fn project_lines(
         ) {
             return Ok(true);
         }
-        project_one_line(node, out, env, reptn)?;
+        project_one_line(node, out, env, reptn, counters)?;
     }
     Ok(false)
 }
@@ -221,6 +230,7 @@ fn project_one_line(
     out: &mut Vec<Line>,
     env: &mut BTreeMap<String, i64>,
     reptn: &[i64],
+    counters: &mut Counters,
 ) -> Result<(), AsmError> {
     use crate::ast::Item;
     {
@@ -259,16 +269,25 @@ fn project_one_line(
         };
         let mut kind = kind;
         bake_reptn(&mut kind, reptn.last().copied().unwrap_or(-1));
+        let line = node.span.line as usize;
+        let kind = match kind {
+            Stmt::Offset(op, directive, expr) => counters
+                .lower(op, &directive, &expr, label.as_deref(), env, line)
+                .map_err(|e| AsmError::at(node.span.clone(), e.message))?,
+            other => resolve_counter_symbols(other, counters),
+        };
         // Bind an `equ` or `set` as it is projected, so a later condition
         // folds against what a **taken** branch bound and nothing an untaken
         // one held.
-        if let Stmt::Equ(name, e) | Stmt::Set(name, e) = &kind
-            && let Ok(v) = eval(e, env, 0, node.span.line as usize)
-        {
-            env.insert(name.clone(), v);
+        if let Stmt::Equ(name, e) | Stmt::Set(name, e) = &kind {
+            if let Ok(v) = e.eval_with(&|s| env.get(s).copied(), None, line) {
+                env.insert(name.clone(), v);
+            } else {
+                env.remove(name);
+            }
         }
         out.push(Line {
-            line: node.span.line as usize,
+            line,
             file: node.span.file,
             frames: node.span.expansion_frames.clone(),
             label,
