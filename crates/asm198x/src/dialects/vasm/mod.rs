@@ -378,18 +378,18 @@ fn instruction_waits(
     Ok(waits)
 }
 
-/// The flat binary *is* the emitted section's bytes, so its offsets are file
-/// offsets: base that section at 0 so debug lookups resolve file-relative out
-/// of the box (a consumer loading the blob elsewhere overrides via the
-/// `BaseMap`, which wins over the recorded base).
+/// Record the emitted section's load address for debug lookups. Offsets are
+/// relative to that base. A consumer can override the address with a `BaseMap`.
 fn rebase_flat_capture(sections: &[SecOut], capture: &mut DebugCaptureMulti) {
-    if let Some(emitted) = sections.iter().position(|s| !s.bytes.is_empty())
+    if let Some(emitted) = sections
+        .iter()
+        .position(|s| s.base != 0 || !s.bytes.is_empty())
         && let Some(section) = capture
             .sections
             .iter_mut()
             .find(|s| s.id == emitted as debug198x::SectionId)
     {
-        section.base = Some(0);
+        section.base = Some(sections[emitted].base as u64);
     }
 }
 
@@ -474,8 +474,6 @@ pub(crate) fn assemble_with(source: &str, optimize: bool) -> Result<Vec<u8>, Asm
     flatten_sections(&sections)
 }
 
-/// Reduce assembled sections to a single flat binary's bytes: empty is empty,
-/// one section is its bytes, and more than one is an error (`-Fbin` holds one).
 /// Lay the sections into the flat image `-Fbin` writes.
 ///
 /// A flat binary is not limited to one section: `vasmm68k_mot -Fbin` takes
@@ -483,11 +481,6 @@ pub(crate) fn assemble_with(source: &str, optimize: bool) -> Result<Vec<u8>, Asm
 /// (`sections <one>:0-1 and <two>:0-1 must not overlap`). Placement is the
 /// engine's, so a flat vasm image, a NES ROM and a Game Boy bank are laid by
 /// one implementation.
-///
-/// Every section here is based at 0 today, so any two non-empty ones do
-/// overlap and are refused — which is what this did before, for a reason it
-/// stated wrongly. Sections stop coinciding once vasm's `org` is implemented,
-/// and this needs no change when they do.
 fn flatten_sections(sections: &[SecOut]) -> Result<Vec<u8>, AsmError> {
     let runs = sections
         .iter()
@@ -498,7 +491,7 @@ fn flatten_sections(sections: &[SecOut]) -> Result<Vec<u8>, AsmError> {
                 HunkKind::Bss => "bss",
             }
             .to_string(),
-            base: 0,
+            base: s.base,
             at: crate::engine::Place::ByAddress,
             bytes: s.bytes.clone(),
         })
@@ -656,8 +649,34 @@ fn assemble_core(
     let mut named_sections: BTreeMap<String, usize> = BTreeMap::new();
     let mut sec_idx: Vec<usize> = Vec::with_capacity(stmts.len());
     let mut cur: Option<usize> = None;
-    for s in &stmts {
-        if let Stmt::Section(name, kind, flag) = &s.kind {
+    let mut has_origin = false;
+    for (i, s) in stmts.iter().enumerate() {
+        if matches!(s.kind, Stmt::Org(_)) {
+            if output != Output::Flat
+                || cur.is_some()
+                || stmts[..i]
+                    .iter()
+                    .any(|s| matches!(s.kind, Stmt::Align(_) | Stmt::Cnop(..)))
+            {
+                return Err(stamp(
+                    AsmError::new(
+                        s.line,
+                        "`org` requires a single leading origin in flat binary output",
+                    ),
+                    s,
+                ));
+            }
+            has_origin = true;
+            sec_meta.push(("code".to_string(), HunkKind::Code, MemFlag::Any));
+            absolute.push(true);
+            cur = Some(0);
+        } else if let Stmt::Section(name, kind, flag) = &s.kind {
+            if has_origin {
+                return Err(stamp(
+                    AsmError::new(s.line, "`section` after `org` is unsupported"),
+                    s,
+                ));
+            }
             let key = name.to_ascii_lowercase();
             cur = named_sections.get(&key).copied().or_else(|| {
                 let index = sec_meta.len();
@@ -692,10 +711,26 @@ fn assemble_core(
     // As the source is read: labels and `equ`s are defined where they stand,
     // so a forward reference is undefined.
     let mut pc = vec![0i64; nsec];
+    let mut origin = 0;
     for (i, s) in stmts.iter().enumerate() {
         let sec = sec_idx[i];
         match &s.kind {
             Stmt::Section(..) => continue,
+            Stmt::Org(expr) => {
+                origin = eval(expr, &syms, pc[sec], s.line).map_err(|_| {
+                    stamp(
+                        AsmError::new(s.line, "`org` expression must be constant"),
+                        s,
+                    )
+                })?;
+                if u32::try_from(origin).is_err() {
+                    return Err(stamp(
+                        AsmError::new(s.line, "`org` address is outside the 32-bit address space"),
+                        s,
+                    ));
+                }
+                pc[sec] = origin;
+            }
             Stmt::Equ(name, e) => {
                 syms.place_equ(name, e, sec, pc[sec]);
                 continue;
@@ -727,7 +762,15 @@ fn assemble_core(
         let mut settled = true;
         for (sec, members) in by_section.iter().enumerate() {
             let name = &sec_meta[sec].0;
-            if resolve_section(&stmts, members, sec, name, &mut syms, &mut sizes, optimize)? > 1 {
+            if resolve_section(
+                &stmts,
+                members,
+                (sec, name, origin),
+                &mut syms,
+                &mut sizes,
+                optimize,
+            )? > 1
+            {
                 settled = false;
             }
         }
@@ -749,6 +792,7 @@ fn assemble_core(
         .map(|(_, kind, flag)| SecOut {
             kind: *kind,
             flag: *flag,
+            base: 0,
             bytes: Vec::new(),
             relocs: Vec::new(),
         })
@@ -774,9 +818,12 @@ fn assemble_core(
         let stamp = |e: AsmError| stamp(e, s);
         let sec = sec_idx[i];
         let buf = &mut out[sec];
+        if matches!(s.kind, Stmt::Org(_)) {
+            buf.base = origin;
+        }
         if let Some((pad, fill)) = s
             .kind
-            .pad_at(buf.bytes.len() as i64, &syms, s.line)
+            .pad_at(buf.base + buf.bytes.len() as i64, &syms, s.line)
             .map_err(stamp)?
         {
             fill.append(buf, pad, s.label.is_some());
@@ -791,6 +838,7 @@ fn assemble_core(
             | Stmt::Set(..)
             | Stmt::Even
             | Stmt::Section(..)
+            | Stmt::Org(_)
             | Stmt::Align(_)
             | Stmt::Cnop(..) => {}
             Stmt::Nothing => {}
@@ -819,7 +867,8 @@ fn assemble_core(
                 }
             }
             Stmt::Assert(cond, message) => {
-                if eval(cond, &syms, buf.bytes.len() as i64, s.line).map_err(stamp)? == 0 {
+                if eval(cond, &syms, buf.base + buf.bytes.len() as i64, s.line).map_err(stamp)? == 0
+                {
                     return Err(stamp(AsmError::new(
                         s.line,
                         format!("assertion failed: {message}"),
@@ -851,7 +900,7 @@ fn assemble_core(
                     }
                     // `*` is each item's own address: `dc.w *,*` is two
                     // different words.
-                    let here = buf.bytes.len() as i64;
+                    let here = buf.base + buf.bytes.len() as i64;
                     push_sized(
                         &mut buf.bytes,
                         eval(e, &syms, here, s.line).map_err(stamp)?,
@@ -866,7 +915,8 @@ fn assemble_core(
             Stmt::Dcb(size, count, value) => {
                 let n = count_of(count, &syms, s.line).map_err(stamp)?;
                 // One value for every copy, so `*` is where the first lands.
-                let v = eval(value, &syms, buf.bytes.len() as i64, s.line).map_err(stamp)?;
+                let v =
+                    eval(value, &syms, buf.base + buf.bytes.len() as i64, s.line).map_err(stamp)?;
                 // Each copy of a relocatable longword is relocated, as one
                 // `dc.l` is. vasm lists them last copy first.
                 if size.bytes() == 4
@@ -897,7 +947,7 @@ fn assemble_core(
                 operands,
                 trailing_immediate_suffix,
             } => {
-                let here = buf.bytes.len() as i64;
+                let here = buf.base + buf.bytes.len() as i64;
                 // The optimiser works in 32-bit addresses. Check wider
                 // immediates before a rewrite can lose the overflowing bits.
                 for operand in operands {
@@ -933,7 +983,7 @@ fn assemble_core(
                 )
                 .map_err(stamp)?;
                 for c in &settled.insns {
-                    let at = buf.bytes.len() as i64;
+                    let at = buf.base + buf.bytes.len() as i64;
                     let (bytes, relocs) = match encode(c, &syms, sec, output, at, s.line, warnings)
                     {
                         Ok(encoded) => encoded,
@@ -961,7 +1011,7 @@ fn assemble_core(
                         })
                         .transpose()
                         .map_err(stamp)?;
-                    match cycle_record(&bytes, s.file, s.line, at, waits) {
+                    match cycle_record(&bytes, s.file, s.line, at - buf.base, waits) {
                         Some(record) => cycles.push((sec as debug198x::SectionId, record)),
                         None => cycle_coverage = crate::engine::CycleCoverage::Partial,
                     }
@@ -971,7 +1021,7 @@ fn assemble_core(
                 for w in &mut warnings[before..] {
                     w.file = s.file;
                 }
-                if buf.bytes.len() as i64 - here != sizes.atom[i] {
+                if buf.base + buf.bytes.len() as i64 - here != sizes.atom[i] {
                     return Err(stamp(AsmError::new(
                         s.line,
                         "internal: an instruction's size moved after layout",
@@ -1015,7 +1065,7 @@ fn assemble_core(
         } else {
             debug198x::SymbolKind::Label {
                 section: sec_idx[i] as debug198x::SectionId,
-                offset: *value as u64,
+                offset: (*value - out[sec_idx[i]].base) as u64,
                 space: None,
             }
         };
@@ -1062,8 +1112,7 @@ fn assemble_core(
 fn resolve_section(
     stmts: &[Line],
     members: &[usize],
-    sec: usize,
-    name: &str,
+    (sec, name, origin): (usize, &str, i64),
     syms: &mut Syms,
     sizes: &mut Sizes,
     optimize: bool,
@@ -1083,6 +1132,9 @@ fn resolve_section(
         let mut pc = 0i64;
         for &i in members {
             let s = &stmts[i];
+            if matches!(s.kind, Stmt::Org(_)) {
+                pc = origin;
+            }
             if let Stmt::Equ(name, e) = &s.kind {
                 // `*` in an `equ` is a label where the `equ` stands.
                 if syms.place_equ(name, e, sec, pc) && reads_location(e) {
@@ -1357,6 +1409,7 @@ fn rename_sets(stmts: &mut [Line]) {
             Stmt::Ds(size, count) => Stmt::Ds(size, swap(count, &current)),
             Stmt::Dcb(size, count, v) => Stmt::Dcb(size, swap(count, &current), swap(v, &current)),
             Stmt::Align(e) => Stmt::Align(swap(e, &current)),
+            Stmt::Org(e) => Stmt::Org(swap(e, &current)),
             Stmt::Cnop(a, b) => Stmt::Cnop(swap(a, &current), swap(b, &current)),
             Stmt::Assert(e, msg) => Stmt::Assert(swap(e, &current), msg),
             Stmt::Insn {
@@ -2044,6 +2097,7 @@ enum Stmt {
     Even,
     /// `section name,attr` — selects the named hunk, creating it on first use.
     Section(String, HunkKind, MemFlag),
+    Org(Expr),
     /// `echo "text"[,value]` — print, emit nothing, carry on. Values render in
     /// decimal here; each reference has its own radix.
     Echo(String),
@@ -3012,7 +3066,7 @@ fn bake_reptn(kind: &mut Stmt, value: i64) {
     match kind {
         // A file name is not an expression.
         Stmt::Output(_) | Stmt::Nothing | Stmt::End => {}
-        Stmt::Equ(_, e) | Stmt::Set(_, e) => bake_reptn_expr(e, value),
+        Stmt::Equ(_, e) | Stmt::Set(_, e) | Stmt::Org(e) => bake_reptn_expr(e, value),
         Stmt::Dc(_, items) => items.iter_mut().for_each(|e| bake_reptn_expr(e, value)),
         Stmt::Ds(_, count) => bake_reptn_expr(count, value),
         Stmt::Dcb(_, count, v) => {
@@ -3066,7 +3120,7 @@ fn qualify_stmt(kind: &mut Stmt, scope: &str) {
             qualify_expr(e, scope);
         }
         Stmt::Dc(_, items) => items.iter_mut().for_each(|e| qualify_expr(e, scope)),
-        Stmt::Ds(_, count) => qualify_expr(count, scope),
+        Stmt::Ds(_, count) | Stmt::Org(count) => qualify_expr(count, scope),
         Stmt::Dcb(_, count, value) => {
             qualify_expr(count, scope);
             qualify_expr(value, scope);
@@ -3189,6 +3243,11 @@ pub const DIRECTIVES: &[Directive] = &[
     // `code_c` means `section CODE,code_c`. vasm names the new section after
     // the word (or after an argument, if one is given); the name reaches no
     // part of an executable hunk file, so only the kind and flag are kept.
+    Directive {
+        id: "org",
+        pattern: Pattern::Exact(&["org"]),
+        category: Category::Operation,
+    },
     Directive {
         id: "align",
         pattern: Pattern::Exact(&["align"]),
@@ -3415,7 +3474,6 @@ pub const DIRECTIVES: &[Directive] = &[
             "odd",
             "offset",
             "opt",
-            "org",
             "popsection",
             "pushsection",
             "rem",
@@ -3453,6 +3511,7 @@ fn resolve_counter_symbols(stmt: Stmt, counters: &Counters) -> Stmt {
         Stmt::Ds(size, e) => Stmt::Ds(size, swap(e)),
         Stmt::Dcb(size, count, fill) => Stmt::Dcb(size, swap(count), swap(fill)),
         Stmt::Align(e) => Stmt::Align(swap(e)),
+        Stmt::Org(e) => Stmt::Org(swap(e)),
         Stmt::Cnop(a, b) => Stmt::Cnop(swap(a), swap(b)),
         Stmt::Assert(e, message) => Stmt::Assert(swap(e), message),
         other => other,
@@ -3585,6 +3644,7 @@ fn parse_op(
             "section" => Ok(parse_section(args, line)),
             "section_shorthand" => Ok(section_from_attr(&lower, &lower)),
             "align" => parse_align(args, line),
+            "org" => Ok(Stmt::Org(parse_value(args, line)?)),
             "cnop" => parse_cnop(args, line),
             "fail" => Ok(Stmt::Fail(args.trim().trim_matches('"').to_string())),
             // Quoted or bare, both measured. A bare `output` names nothing and
@@ -5297,5 +5357,51 @@ mod directive_surface {
                 .bytes,
             bytes
         );
+    }
+}
+
+#[cfg(test)]
+mod origins {
+    #[test]
+    fn a_leading_origin_sets_addresses_without_padding_the_file() {
+        // vasmm68k_mot -Fbin: initial alignment, absolute LEA and DC.L, and
+        // relative BRA all use CPU addresses. The binary starts at BASE+1.
+        let source = "BASE equ $20000\n org BASE+1\nstart: lea target.l,a0\n bra.s done\ntarget: dc.l start,*\ndone: rts\n";
+        let (bytes, _, debug) = super::assemble_warned_with_debug(source).expect("flat binary");
+        assert_eq!(
+            bytes,
+            [
+                0, 0x41, 0xf9, 0, 2, 0, 10, 0x60, 8, 0, 2, 0, 2, 0, 2, 0, 14, 0x4e, 0x75
+            ]
+        );
+        assert_eq!(debug.sections[0].base, Some(0x20001));
+        let start = debug
+            .symbols
+            .iter()
+            .find(|symbol| symbol.name == "start")
+            .expect("debug symbol for start");
+        assert!(matches!(
+            start.kind,
+            debug198x::SymbolKind::Label {
+                section: 0,
+                offset: 1,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn origins_reject_unsupported_layouts_and_forward_references() {
+        for source in [
+            " dc.b 1\n org 4\n",
+            " org 4\n org 8\n",
+            " org 4\n section data,data\n",
+            " org BASE\nBASE equ 4\n",
+        ] {
+            let error = super::assemble(source).expect_err("unsupported origin");
+            assert!(error.to_string().contains("`org`"), "{error}");
+        }
+        let error = super::assemble_exe(" org $20000\n nop\n").expect_err("flat-only origin");
+        assert!(error.to_string().contains("flat binary"), "{error}");
     }
 }
