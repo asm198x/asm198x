@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.98](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.97...asm198x-v0.0.98) - 2026-12-21
+
+### Added
+
+- *(vasm)* assemble flat binaries at a fixed address
+
+### Fixed
+
+- *(vasm)* resolve expressions in offset counter directives
+
 ## [0.0.97](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.96...asm198x-v0.0.97) - 2026-12-21
 
 ### Fixed
