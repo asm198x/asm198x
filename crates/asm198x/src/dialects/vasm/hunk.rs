@@ -13,6 +13,7 @@ pub(super) type Reloc = (u32, usize);
 /// One assembled section: its hunk kind and memory flag, its bytes, and the
 /// 32-bit relocations within it.
 pub(super) struct SecOut {
+    pub(super) base: i64,
     pub(super) kind: HunkKind,
     pub(super) flag: MemFlag,
     pub(super) bytes: Vec<u8>,

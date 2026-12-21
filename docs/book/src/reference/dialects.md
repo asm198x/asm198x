@@ -63,3 +63,11 @@ parse, and the CPU follows the dialect unless `--cpu` says otherwise.
 `pasmo` means Julian Albo's Pasmo, which Asm198x does not assemble yet. For
 now it still works as `pasmonext --cpu z80`, with a warning; a later release
 refuses it.
+
+
+### Fixed-address 68000 binaries
+
+Start the vasm source with `org $20000` to assemble for load address
+`$20000`. Use a literal or an earlier constant. The first output byte is at
+file offset zero, and labels and absolute operands use their load addresses.
+This form supports a single leading origin in flat binary output.

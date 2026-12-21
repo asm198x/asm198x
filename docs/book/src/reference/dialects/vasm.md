@@ -8,7 +8,7 @@ Amiga 68000, vasm Motorola syntax.
 
 ## Directives
 
-29 directives, 157 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+30 directives, 157 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
@@ -32,6 +32,7 @@ Amiga 68000, vasm Motorola syntax.
 | `macro` | `macro` |  |
 | `offset-control` | `rsset`, `rsreset`, `rseven`, `setso`, `clrso`, `setfo`, `clrfo` |  |
 | `offset-counter` | `rs`, `rs.b`, `rs.w`, `rs.l`, `so`, `so.b`, `so.w`, `so.l`, `fo`, `fo.b`, `fo.w`, `fo.l` |  |
+| `org` | `org` |  |
 | `output-file` | `output` |  |
 | `print_text` | `printt` |  |
 | `print_value` | `printv` |  |
@@ -39,7 +40,7 @@ Amiga 68000, vasm Motorola syntax.
 | `section` | `section` |  |
 | `section_shorthand` | `code`, `code_c`, `code_f`, `data`, `data_c`, `data_f`, `bss`, `bss_c`, `bss_f` |  |
 | `set` | `set` |  |
-| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `blk`, `cargs`, `comment`, `cpu32`, `cseg`, `db`, `debug`, `dl`, `dr`, `dseg`, `dw`, `dx`, `einline`, `endb`, `endm`, `erem`, `far`, `fpu`, `if1`, `if2`, `ifmacrod`, `ifmacrond`, `ifp1`, `image`, `incdir`, `initnear`, `inline`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `machine`, `mask2`, `mexit`, `module`, `near`, `odd`, `offset`, `opt`, `org`, `popsection`, `pushsection`, `rem`, `rorg`, `sdreg`, `text` | Recognised, and not implemented |
+| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `blk`, `cargs`, `comment`, `cpu32`, `cseg`, `db`, `debug`, `dl`, `dr`, `dseg`, `dw`, `dx`, `einline`, `endb`, `endm`, `erem`, `far`, `fpu`, `if1`, `if2`, `ifmacrod`, `ifmacrond`, `ifp1`, `image`, `incdir`, `initnear`, `inline`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `machine`, `mask2`, `mexit`, `module`, `near`, `odd`, `offset`, `opt`, `popsection`, `pushsection`, `rem`, `rorg`, `sdreg`, `text` | Recognised, and not implemented |
 | `visibility` | `xdef`, `public`, `global`, `export`, `entry`, `weak`, `extrn`, `xref`, `import`, `nref` |  |
 
 Instruction mnemonics are not listed here — they come from the instruction-set spec and have their own reference.
