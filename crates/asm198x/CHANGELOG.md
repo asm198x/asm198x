@@ -11,11 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(vasm)* assemble flat binaries at a fixed address
+- Assemble fixed-address 68000 flat binaries with a leading vasm `org`
+  directive, including Atari ST boot-disk code
+  ([#1277](https://github.com/asm198x/asm198x/pull/1277)).
 
 ### Fixed
 
-- *(vasm)* resolve expressions in offset counter directives
+- Use expressions such as `N*SIZE` in vasm structure and frame offsets when
+  the constants are defined earlier in the source
+  ([#1279](https://github.com/asm198x/asm198x/pull/1279)).
 
 ## [0.0.97](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.96...asm198x-v0.0.97) - 2026-12-21
 
