@@ -842,6 +842,7 @@ fn assemble_core(
             | Stmt::Align(_)
             | Stmt::Cnop(..) => {}
             Stmt::Nothing => {}
+            Stmt::Offset(..) => unreachable!("projection lowers offset directives"),
             Stmt::Echo(text) => warnings.push(
                 crate::engine::Warning::new(s.line, text.clone())
                     .in_file(s.file)
@@ -2090,6 +2091,7 @@ enum Stmt {
     /// *did* something the formatter must still reproduce — an offset counter
     /// being set, for instance.
     Nothing,
+    Offset(OffsetOp, String, Expr),
     Equ(String, Expr),
     /// Redefinable assembly-time symbol (`set`), distinct from `equ` so
     /// redefinitions are allowed and evaluated at each point in source order.
@@ -2246,7 +2248,10 @@ impl crate::ast::NativeItem for Stmt {
     /// `equ`/`=`/`set` binds its label on the same line, so the formatter keeps
     /// the label there (no colon — the keyword disambiguates it).
     fn inline_label(&self) -> bool {
-        matches!(self, Stmt::Equ(..) | Stmt::Set(..))
+        matches!(
+            self,
+            Stmt::Equ(..) | Stmt::Set(..) | Stmt::Offset(OffsetOp::Reserve(_), ..)
+        )
     }
 
     /// An instruction and the alignment directives keep their label on their
@@ -2381,10 +2386,8 @@ struct Walker {
     /// The macros defined so far, so an **invocation** is recognised too. A
     /// call is not an instruction, and nothing else tells `two` from a typo.
     macro_names: BTreeSet<String>,
-    /// vasm's three offset counters, which allocate *names* rather than bytes:
-    /// `rs` for a structure, `so` for a second one, and `fo` which runs the
-    /// other way. Each is ordinary parse-time state, read and moved in source
-    /// order, and each is also readable as a symbol (`__RS`, `__SO`, `__FO`).
+    /// Counter folds for `incbin` windows, which the include walk must resolve
+    /// before projection. The assembler tracks its own state in selected code.
     counters: Counters,
     nodes: Vec<crate::ast::Node>,
 }
@@ -2403,6 +2406,81 @@ struct Counters {
     /// `fo` **subtracts** before it binds: `setfo 8` then `a fo.b 1` leaves `a`
     /// at 7, not 8.
     fo: i64,
+}
+
+#[derive(Clone, Copy)]
+enum OffsetOp {
+    /// Positive byte strides advance rs/so, negative ones descend through fo.
+    Reserve(i64),
+    SetRs,
+    ClearRs,
+    EvenRs,
+    SetFo,
+    ClearFo,
+}
+
+impl Counters {
+    fn lookup(&self, name: &str) -> Option<i64> {
+        match name.to_ascii_uppercase().as_str() {
+            "__RS" | "__SO" => Some(self.rs),
+            "__FO" => Some(self.fo),
+            _ => None,
+        }
+    }
+
+    fn lower(
+        &mut self,
+        op: OffsetOp,
+        directive: &str,
+        expr: &Expr,
+        label: Option<&str>,
+        consts: &BTreeMap<String, i64>,
+        line: usize,
+    ) -> Result<Stmt, AsmError> {
+        let value = expr
+            .eval_with(
+                &|s| self.lookup(s).or_else(|| consts.get(s).copied()),
+                None,
+                line,
+            )
+            .map_err(|e| {
+                let operand = if matches!(op, OffsetOp::Reserve(_)) {
+                    "count"
+                } else {
+                    "value"
+                };
+                AsmError::new(
+                    line,
+                    format!(
+                        "`{directive}` needs a {operand} it can work out where it stands: {}",
+                        e.message
+                    ),
+                )
+            })?;
+        let overflow = || AsmError::new(line, format!("`{directive}` offset overflows"));
+        match op {
+            OffsetOp::Reserve(stride) => {
+                let delta = stride.checked_mul(value).ok_or_else(overflow)?;
+                let offset = if stride > 0 {
+                    let start = self.rs;
+                    self.rs = self.rs.checked_add(delta).ok_or_else(overflow)?;
+                    start
+                } else {
+                    self.fo = self.fo.checked_add(delta).ok_or_else(overflow)?;
+                    self.fo
+                };
+                return Ok(label.map_or(Stmt::Nothing, |name| {
+                    Stmt::Equ(name.to_string(), Expr::Num(offset))
+                }));
+            }
+            OffsetOp::SetRs => self.rs = value,
+            OffsetOp::ClearRs => self.rs = 0,
+            OffsetOp::EvenRs => self.rs = self.rs.checked_add(self.rs & 1).ok_or_else(overflow)?,
+            OffsetOp::SetFo => self.fo = value,
+            OffsetOp::ClearFo => self.fo = 0,
+        }
+        Ok(Stmt::Nothing)
+    }
 }
 
 impl Walker {
@@ -2595,17 +2673,31 @@ impl FlatWalk for Walker {
         // now-current scope, then store it in the node as the family-owned native
         // payload (the assembler reads it back). An `equ`/`=` reports
         // `inline_label`, so emit keeps its label on the operation's line.
-        let mut stmt = parse_op(&label, rest, line, &mut self.counters)?;
-        // The counter symbols read the value in force *here*, so they are
-        // answered against the state this line has just left behind.
-        stmt = resolve_counter_symbols(stmt, &self.counters);
+        let mut stmt = parse_op(&label, rest, line)?;
         qualify_stmt(&mut stmt, &self.scope);
-        // Fold an `equ`/`set` constant for later `incbin` argument folding (the
-        // qualified name, so a local resolves like any other reference).
-        if let Stmt::Equ(name, e) | Stmt::Set(name, e) = &stmt
+        // Keep the folds needed for an incbin window during the include walk.
+        // Projection recomputes the bindings in the selected statement stream.
+        let binding = match &stmt {
+            Stmt::Equ(..) | Stmt::Set(..) => {
+                Some(resolve_counter_symbols(stmt.clone(), &self.counters))
+            }
+            Stmt::Offset(op, directive, expr) => self
+                .counters
+                .lower(
+                    *op,
+                    directive,
+                    expr,
+                    symbol.as_ref().map(|s| s.qualified.as_str()),
+                    &self.consts,
+                    line,
+                )
+                .ok(),
+            _ => None,
+        };
+        if let Some(Stmt::Equ(name, e) | Stmt::Set(name, e)) = binding
             && let Ok(v) = e.eval_with(&|s| self.consts.get(s).copied(), None, line)
         {
-            self.consts.insert(name.clone(), v);
+            self.consts.insert(name, v);
         }
         let trivia = Trivia {
             leading: std::mem::take(&mut self.pending_leading),
@@ -3066,7 +3158,9 @@ fn bake_reptn(kind: &mut Stmt, value: i64) {
     match kind {
         // A file name is not an expression.
         Stmt::Output(_) | Stmt::Nothing | Stmt::End => {}
-        Stmt::Equ(_, e) | Stmt::Set(_, e) | Stmt::Org(e) => bake_reptn_expr(e, value),
+        Stmt::Equ(_, e) | Stmt::Set(_, e) | Stmt::Org(e) | Stmt::Offset(_, _, e) => {
+            bake_reptn_expr(e, value);
+        }
         Stmt::Dc(_, items) => items.iter_mut().for_each(|e| bake_reptn_expr(e, value)),
         Stmt::Ds(_, count) => bake_reptn_expr(count, value),
         Stmt::Dcb(_, count, v) => {
@@ -3120,7 +3214,9 @@ fn qualify_stmt(kind: &mut Stmt, scope: &str) {
             qualify_expr(e, scope);
         }
         Stmt::Dc(_, items) => items.iter_mut().for_each(|e| qualify_expr(e, scope)),
-        Stmt::Ds(_, count) | Stmt::Org(count) => qualify_expr(count, scope),
+        Stmt::Ds(_, count) | Stmt::Org(count) | Stmt::Offset(_, _, count) => {
+            qualify_expr(count, scope)
+        }
         Stmt::Dcb(_, count, value) => {
             qualify_expr(count, scope);
             qualify_expr(value, scope);
@@ -3485,24 +3581,12 @@ pub const DIRECTIVES: &[Directive] = &[
     },
 ];
 
-/// Read the three counter symbols where they stand.
-///
-/// `__RS`, `__SO` and `__FO` are vasm's names for the counters' current
-/// values, and "current" is the point in the source the reference reads them
-/// at — so they are answered during the parse, like the counters themselves,
-/// rather than left for a symbol table that only knows their final values.
+/// Snapshot counter symbols at the point where the statement is read.
 fn resolve_counter_symbols(stmt: Stmt, counters: &Counters) -> Stmt {
     let swap = |e: Expr| {
-        crate::ast::map_sym_expr(
-            e,
-            &mut |name: String| match name.to_ascii_uppercase().as_str() {
-                "__RS" => Expr::Num(counters.rs),
-                // `__SO` reads the `rs` counter: they are one value.
-                "__SO" => Expr::Num(counters.rs),
-                "__FO" => Expr::Num(counters.fo),
-                _ => Expr::Sym(name),
-            },
-        )
+        crate::ast::map_sym_expr(e, &mut |name: String| {
+            counters.lookup(&name).map_or(Expr::Sym(name), Expr::Num)
+        })
     };
     match stmt {
         Stmt::Equ(name, e) => Stmt::Equ(name, swap(e)),
@@ -3518,12 +3602,7 @@ fn resolve_counter_symbols(stmt: Stmt, counters: &Counters) -> Stmt {
     }
 }
 
-fn parse_op(
-    label: &Option<String>,
-    rest: &str,
-    line: usize,
-    counters: &mut Counters,
-) -> Result<Stmt, AsmError> {
+fn parse_op(label: &Option<String>, rest: &str, line: usize) -> Result<Stmt, AsmError> {
     if rest.is_empty() {
         return Ok(Stmt::Empty);
     }
@@ -3585,61 +3664,31 @@ fn parse_op(
                     Some(Size::W) | None => 2,
                 };
                 let count = if args.trim().is_empty() {
-                    1
+                    Expr::Num(1)
                 } else {
-                    match parse_value(args.trim(), line)? {
-                        Expr::Num(n) => n,
-                        _ => {
-                            return Err(AsmError::new(
-                                line,
-                                format!("`{lower}` needs a count it can work out where it stands"),
-                            ));
-                        }
-                    }
+                    parse_value(args, line)?
                 };
-                let bytes = step * count;
-                let value = match word.to_ascii_lowercase().as_str() {
-                    // `rs` and `so` are the same counter.
-                    "rs" | "so" => {
-                        let at = counters.rs;
-                        counters.rs += bytes;
-                        at
-                    }
-                    // `fo` runs the other way and binds the value it lands on.
-                    _ => {
-                        counters.fo -= bytes;
-                        counters.fo
-                    }
+                let stride = if word.eq_ignore_ascii_case("fo") {
+                    -step
+                } else {
+                    step
                 };
-                Ok(match label.clone() {
-                    Some(name) => Stmt::Equ(name, Expr::Num(value)),
-                    None => Stmt::Nothing,
-                })
+                Ok(Stmt::Offset(OffsetOp::Reserve(stride), lower, count))
             }
-            // Setting and clearing them, and `rseven`, which rounds `rs` up to
-            // the next even offset.
             "offset-control" => {
-                let value = if args.trim().is_empty() {
-                    0
-                } else {
-                    match parse_value(args.trim(), line)? {
-                        Expr::Num(n) => n,
-                        _ => {
-                            return Err(AsmError::new(
-                                line,
-                                format!("`{lower}` needs a value it can work out where it stands"),
-                            ));
-                        }
-                    }
+                let op = match lower.as_str() {
+                    "rsset" | "setso" => OffsetOp::SetRs,
+                    "rsreset" | "clrso" => OffsetOp::ClearRs,
+                    "rseven" => OffsetOp::EvenRs,
+                    "setfo" => OffsetOp::SetFo,
+                    _ => OffsetOp::ClearFo,
                 };
-                match lower.as_str() {
-                    "rsset" | "setso" => counters.rs = value,
-                    "rsreset" | "clrso" => counters.rs = 0,
-                    "rseven" => counters.rs = (counters.rs + 1) & !1,
-                    "setfo" => counters.fo = value,
-                    _ => counters.fo = 0,
-                }
-                Ok(Stmt::Nothing)
+                let value = if args.trim().is_empty() {
+                    Expr::Num(0)
+                } else {
+                    parse_value(args, line)?
+                };
+                Ok(Stmt::Offset(op, lower, value))
             }
             "section" => Ok(parse_section(args, line)),
             "section_shorthand" => Ok(section_from_attr(&lower, &lower)),
@@ -4630,6 +4679,41 @@ mod offset_counters {
             bytes("e\trs.b 1\n\trseven\nf\trs.b 1\n\tdc.b e,f\n"),
             vec![0, 2]
         );
+    }
+
+    #[test]
+    fn reserve_counts_use_constants_and_the_live_counter() {
+        // vasmm68k_mot -Fbin: each field is a constant offset.
+        assert_eq!(
+            bytes("N equ 3\nSIZE equ 4\nfield rs.b N*SIZE\nendfield rs.b 1\n dc.w endfield\n"),
+            [0, 12]
+        );
+        assert_eq!(
+            bytes(
+                "N equ 3\nSIZE equ 4\n rsset SIZE-1\nx rs.b N*SIZE\ny so.w N\n\
+                 \tsetfo N*SIZE\nz fo.l N\n dc.b x,y,z,__RS,__FO\n"
+            ),
+            [3, 15, 0, 21, 0]
+        );
+        assert_eq!(
+            bytes(
+                "root:\n.count equ 3\n.field rs.b .count*2\n.end rs.b __RS\n dc.b .field,.end,__RS\n"
+            ),
+            [0, 6, 12]
+        );
+    }
+
+    #[test]
+    fn reserve_counts_use_bindings_from_selected_lines() {
+        assert_eq!(
+            bytes(
+                "N set 3\n if 0\nN set 9\n rs.b missing\n endif\nx rs.b N*2\n\
+                 N set 4\ny rs.b N*2\n dc.b x,y,__RS\n"
+            ),
+            [0, 6, 14]
+        );
+        let error = asm("x rs.b missing\n dc.b __RS\n").expect_err("undefined count");
+        assert!(error.to_string().contains("undefined symbol"), "{error}");
     }
 
     /// `so` is not a second counter. It is `rs` under another name — probed,

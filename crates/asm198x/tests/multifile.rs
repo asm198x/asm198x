@@ -3982,6 +3982,10 @@ fn vasm_incbin_windows_match_the_probes() {
             "\tinclude \"off.inc\"\n\tincbin \"data.bin\",OFF,OFF+1\n",
             &[0x12, 0x13, 0x14],
         ),
+        (
+            "\tinclude \"off.inc\"\nfirst rs.b OFF*2\nwindow rs.b 0\n\tincbin \"data.bin\",window,1\n\tdc.b window\n",
+            &[0x14, 0x04],
+        ),
     ];
     for (src, want) in cases {
         let loader = MemoryLoader::new()
