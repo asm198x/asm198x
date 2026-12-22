@@ -3840,6 +3840,170 @@ fn vasm_request_spellings_match_the_probes() {
     assert_eq!(r.bytes, vec![0x12, 0x13]);
 }
 
+/// vasm reads its source once, in order, so a macro is defined from its
+/// definition onwards in whichever file holds it, and an untaken branch is only
+/// skipped (#1281). Every byte here is vasmm68k_mot 2.0f's.
+#[test]
+fn vasm_macros_and_conditionals_are_read_in_order() {
+    const NOP: [u8; 2] = [0x4E, 0x71];
+    const RTS: [u8; 2] = [0x4E, 0x75];
+    let loader = MemoryLoader::new()
+        .text("rts.s", "WB macro\n rts\n endm\n")
+        .text("nop.s", "WB macro\n nop\n endm\n")
+        .text("use.s", " WB\n rts\n")
+        .text(
+            "guard.s",
+            " ifnd G\nG equ 1\nWB macro\n rts\n endm\n endif\n",
+        )
+        .text("open.s", " if 1\n nop\n")
+        .text("close.s", " endif\n");
+    let nop_rts = [NOP, RTS].concat();
+    for (what, src, bytes) in [
+        (
+            "defined in an include",
+            " include \"rts.s\"\n WB\n",
+            &RTS[..],
+        ),
+        (
+            "used in an include",
+            "WB macro\n nop\n endm\n include \"use.s\"\n",
+            &nop_rts,
+        ),
+        (
+            "an include guard",
+            " include \"guard.s\"\n include \"guard.s\"\n WB\n",
+            &RTS,
+        ),
+        (
+            "a body calling a macro defined later",
+            "GO macro\n WB\n endm\n include \"rts.s\"\n GO\n",
+            &RTS,
+        ),
+        (
+            "defined again in an include",
+            "WB macro\n nop\n endm\n WB\n include \"rts.s\"\n WB\n",
+            &nop_rts,
+        ),
+        (
+            "an include named by a macro",
+            "IN macro\n include \"\\1\"\n endm\n IN rts.s\n WB\n",
+            &RTS,
+        ),
+        (
+            "one include or the other",
+            "A equ 1\n if A\n include \"rts.s\"\n else\n include \"nop.s\"\n endif\n WB\n",
+            &RTS,
+        ),
+        (
+            "defined twice",
+            "WB macro\n nop\n endm\n WB\nWB macro\n rts\n endm\n WB\n",
+            &nop_rts,
+        ),
+        (
+            "defined in each branch",
+            " if 1\nWB macro\n nop\n endm\n else\nWB macro\n rts\n endm\n endif\n WB\n",
+            &NOP,
+        ),
+        (
+            "an override that isn't taken",
+            "WB macro\n nop\n endm\n ifd NOPE\nWB macro\n rts\n endm\n endif\n WB\n",
+            &NOP,
+        ),
+        (
+            "a macro that opens a conditional",
+            "OP macro\n if \\1\n endm\n OP 1\n nop\n endif\n",
+            &NOP,
+        ),
+        (
+            "recursion that stops",
+            "C macro\n if \\1\n dc.b \\1\n C \\1-1\n endif\n endm\n C 3\n",
+            &[3, 2, 1],
+        ),
+        (
+            "a fresh number on each repeat",
+            "L macro\nl\\@: nop\n endm\n rept 2\n L\n endr\n",
+            &[0x4E, 0x71, 0x4E, 0x71],
+        ),
+        (
+            "a missing file, not wanted",
+            " ifd NOPE\n include \"missing.s\"\n endif\n nop\n",
+            &NOP,
+        ),
+        (
+            "an untaken branch isn't parsed",
+            " nop\n if 0\n ((\n endif\n",
+            &NOP,
+        ),
+        (
+            "nor a body repeated no times",
+            " rept 0\n ((\n endr\n nop\n",
+            &NOP,
+        ),
+        (
+            "a second else",
+            " if 1\n nop\n else\n rts\n else\n rts\n endif\n",
+            &NOP,
+        ),
+        (
+            "a label is defined",
+            "x: nop\n ifd x\n rts\n endif\n",
+            &nop_rts,
+        ),
+        (
+            "opened in an include",
+            " include \"open.s\"\n rts\n endif\n",
+            &nop_rts,
+        ),
+        (
+            "closed in an include",
+            " if 1\n nop\n include \"close.s\"\n rts\n",
+            &nop_rts,
+        ),
+    ] {
+        let r = assemble_vasm_warned_files(src, "main.s", &loader)
+            .unwrap_or_else(|e| panic!("{what}: {}", e.error));
+        assert_eq!(r.bytes, bytes, "{what}");
+    }
+    for (what, src, says) in [
+        (
+            "used before it's defined",
+            " WB\nWB macro\n nop\n endm\n",
+            "unknown instruction `WB`",
+        ),
+        (
+            "used before the include",
+            " WB\n include \"rts.s\"\n",
+            "unknown instruction `WB`",
+        ),
+        (
+            "only defined in an untaken branch",
+            " if 0\nWB macro\n nop\n endm\n endif\n WB\n",
+            "unknown instruction `WB`",
+        ),
+        (
+            "defined in a repetition",
+            " rept 2\nWB macro\n nop\n endm\n endr\n",
+            "macro definition inside a repetition",
+        ),
+        (
+            "recursion that doesn't stop",
+            "S macro\n S\n endm\n S\n",
+            "is it recursive?",
+        ),
+        (
+            "left open by an include",
+            " include \"open.s\"\n rts\n",
+            "conditional block is never closed",
+        ),
+    ] {
+        let Err(refused) = assemble_vasm_warned_files(src, "main.s", &loader) else {
+            panic!("{what}: vasm refuses it");
+        };
+        let error = refused.error.to_string();
+        assert!(error.contains(says), "{what}: {error}");
+    }
+}
+
 /// Locals qualify against the enclosing global across the boundary in both
 /// directions (textual splice, probe-pinned): a `.local` in the include
 /// scopes under the includer's global, and a global defined inside the

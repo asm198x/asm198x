@@ -33,6 +33,7 @@ use crate::span::FileId;
 mod project;
 use project::{REPTN, lines_from_program};
 mod hunk;
+mod live;
 use hunk::{HunkKind, MemFlag, Reloc, SecOut, serialize_hunkexe};
 mod optimize;
 use optimize::Concrete;
@@ -2304,20 +2305,14 @@ pub(crate) fn parse_program(
     source: &str,
     mode: macros::Expand,
 ) -> Result<crate::ast::Program, AsmError> {
-    // Macros expand before parsing (#93), but only for assembly: the formatter
-    // asks with `Expand::No`, because laying source out must not replace a
-    // definition with its expansions.
-    let expanded = expand_vasm(source, mode)?;
-    let text = macros::expanded_text(&expanded, source);
-    let origins = macros::line_origins(&expanded);
+    if mode == macros::Expand::Yes {
+        return live::read_source(source);
+    }
+    // The formatter's parse: the shared cursor groups `if`/`rept` blocks and
+    // keeps every branch, macro and include as written (KTD1).
     let mut w = Walker::default();
-    // The shared cursor: it groups `if`/`rept` blocks and keeps every include
-    // unresolved (KTD1), which is what `--fmt` needs.
-    flat_walk::walk_source_expanded(&mut w, text, FileId(0))
-        .map_err(|e| macros::remap_lines(e, origins))?;
-    let mut program = w.finish(text.lines().count() as u32);
-    macros::place_nodes(&mut program.nodes, origins);
-    Ok(program)
+    flat_walk::walk_source_expanded(&mut w, source, FileId(0))?;
+    Ok(w.finish(source.lines().count() as u32))
 }
 
 /// Parse a multi-file 68000 program (language-surface U6, KTD1): the
@@ -2343,20 +2338,7 @@ pub(crate) fn parse_program_multi(
     map: &mut SourceMap,
     loader: &dyn SourceLoader,
 ) -> Result<crate::ast::Program, AsmError> {
-    let mut w = Walker::default();
-    let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
-    let root_lines = root.lines().count() as u32;
-    let mut stack = vec![FileId(0)];
-    flat_walk::walk_file(
-        &mut w,
-        &root,
-        FileId(0),
-        map,
-        loader,
-        &mut stack,
-        &VASM_SEMANTICS,
-    )?;
-    Ok(w.finish(root_lines))
+    live::read_files(map, loader)
 }
 
 /// The per-line parse walk shared by [`parse_program`] (single source) and
@@ -2557,12 +2539,6 @@ impl FlatWalk for Walker {
         &mut self.nodes
     }
 
-    /// The multi-file walk expands too, or macros would work when a file is
-    /// assembled alone and vanish the moment it is included from another.
-    fn expand_source(&self, source: &str) -> Result<macros::Expansion, AsmError> {
-        expand_vasm(source, macros::Expand::Yes)
-    }
-
     fn walk_line(
         &mut self,
         raw: &str,
@@ -2694,10 +2670,15 @@ impl FlatWalk for Walker {
                 .ok(),
             _ => None,
         };
-        if let Some(Stmt::Equ(name, e) | Stmt::Set(name, e)) = binding
-            && let Ok(v) = e.eval_with(&|s| self.consts.get(s).copied(), None, line)
-        {
-            self.consts.insert(name, v);
+        if let Some(Stmt::Equ(name, e) | Stmt::Set(name, e)) = binding {
+            match e.eval_with(&|s| self.consts.get(s).copied(), None, line) {
+                Ok(v) => {
+                    self.consts.insert(name, v);
+                }
+                Err(_) => {
+                    self.consts.remove(&name);
+                }
+            }
         }
         let trivia = Trivia {
             leading: std::mem::take(&mut self.pending_leading),
@@ -4643,13 +4624,6 @@ mod macro_parameters {
     fn a_missing_argument_is_nothing() {
         expands(" dc.b 1\\2", "3", &[1]);
     }
-}
-
-/// Expand vasm's macros, unless this parse is the formatter's.
-fn expand_vasm(source: &str, mode: macros::Expand) -> Result<macros::Expansion, AsmError> {
-    macros::expansion(mode, source, |s| {
-        macros::expand(&VasmMacros, s).map(|e| Some((e.text, e.origins)))
-    })
 }
 
 #[cfg(test)]

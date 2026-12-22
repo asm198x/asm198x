@@ -273,9 +273,9 @@ pub(crate) fn walk_file<W: FlatWalk>(
     stack: &mut Vec<FileId>,
     sem: &WalkSemantics,
 ) -> Result<(), AsmError> {
-    // Each file expands on its own (#93): a macro does not reach across an
-    // include boundary, which is a deliberate hold rather than a measured
-    // answer. This is an assembly path, so it always expands — the formatter
+    // Each file expands on its own (#93), so a macro does not reach across an
+    // include. lwasm and rgbasm both allow that; a dialect that needs it reads
+    // live instead, as vasm's does (`vasm/live.rs`). This is an assembly path, so it always expands — the formatter
     // parses through `parse_program`, which asks separately.
     let expanded = w
         .expand_source(source)
