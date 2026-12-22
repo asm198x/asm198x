@@ -306,6 +306,14 @@ impl MacroState {
     pub(crate) fn defines(&self, name: &str) -> bool {
         self.macros.contains_key(name)
     }
+
+    /// Define a macro from here on, for a reader that collects definitions as
+    /// it reaches them.
+    pub(crate) fn define(&mut self, definition: Definition, at: Span) {
+        let mut def = definition.def;
+        def.defined_at = Some(at);
+        self.macros.entry(definition.name).or_default().push(def);
+    }
 }
 
 /// A definition the pre-pass lifted out of the source.

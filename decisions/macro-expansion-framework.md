@@ -254,6 +254,19 @@ fails rather than passes.
   evaluation phase. Native controls are retained in
   `docs/plans/2026-10-19-ca65-macro-introspection/`.
 
+- **2026-12-22 — vasm reads live** (#1281). vasmm68k_mot 2.0f was probed: it
+  reads its source once, in order. A definition holds from where it stands, in
+  whichever file, and a second one replaces it from there on. An untaken branch
+  is skipped as text, so nothing in it is parsed, defined or opened, and an
+  include or a macro body may open a conditional that later text closes. The
+  per-file pre-pass refused macros across an `include`. It also emitted wrong
+  bytes without a diagnostic, because it took the last definition in the file
+  wherever the call stood and whichever branch held it. vasm's assembling parse
+  is therefore a reader of its own, `dialects/vasm/live.rs`, over the shared
+  `MacroState` and `expand_one_at`. It folds conditions and repetitions as it
+  meets them and hands the projection a flat program. The formatter keeps the
+  shared walk. lwasm and rgbasm keep the per-file pre-pass, and are known to
+  refuse macros across an include that lwasm 4.25 and rgbasm 1.0.4 accept.
 
 ### Lua inside SjASMPlus macros (#532)
 
@@ -291,8 +304,8 @@ Stop and re-consult if a change would:
   segfault on self-recursion (exit 139). Byte-identical output is the goal;
   byte-identical crashing is not.
 - **Expand another dialect's macros across an include boundary** without
-  probing what its reference does. ACME's namespace is live across `!source`
-  and sjasmplus's across `INCLUDE`, each on its own probes; no conclusion was
+  probing what its reference does. ACME's namespace is live across `!source`,
+  and sjasmplus's and vasm's across `INCLUDE`, each on its own probes; no conclusion was
   inferred for the other dialects.
 - **Add a dialect's macros to its single-source parse only.** The CLI assembles
   through the multi-file entry point, so a hook in the wrong place passes every

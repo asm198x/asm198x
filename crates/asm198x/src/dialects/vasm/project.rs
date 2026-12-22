@@ -8,6 +8,8 @@
 
 use std::collections::BTreeMap;
 
+use crate::ast::Item;
+
 use super::{
     AsmError, Counters, Expr, Line, Stmt, bake_reptn, eval, parse_value, resolve_counter_symbols,
     split_first_word, split_operands,
@@ -30,85 +32,21 @@ use super::{
 pub(super) fn lines_from_program(program: &crate::ast::Program) -> Result<Vec<Line>, AsmError> {
     let mut out = Vec::new();
     let mut env = BTreeMap::new();
-    // `REPTN` reads -1 outside any repetition, which is vasm's own answer and
-    // not an absence — `dc.b REPTN` at the top level emits $FF.
-    let mut reptn: Vec<i64> = Vec::new();
     let mut counters = Counters::default();
-    project_lines(
-        &program.nodes,
-        &mut out,
-        &mut env,
-        &mut reptn,
-        &mut counters,
-    )?;
+    for node in &program.nodes {
+        if matches!(
+            node.item.as_ref(),
+            Some(Item::Native(n)) if matches!(n.as_any().downcast_ref::<Stmt>(), Some(Stmt::End))
+        ) {
+            break;
+        }
+        project_one_line(node, &mut out, &mut env, &mut counters)?;
+    }
     Ok(out)
 }
 
 /// vasm's `REPTN`: the innermost repetition's 0-based counter.
 pub(super) const REPTN: &str = "REPTN";
-
-/// Project a run of nodes, folding conditionals and repetitions **once, in
-/// source order, before layout** — `decisions/conditionals-in-multipass-dialects.md`.
-fn project_lines(
-    nodes: &[crate::ast::Node],
-    out: &mut Vec<Line>,
-    env: &mut BTreeMap<String, i64>,
-    reptn: &mut Vec<i64>,
-    counters: &mut Counters,
-) -> Result<bool, AsmError> {
-    use crate::ast::Item;
-    for node in nodes {
-        match &node.item {
-            Some(Item::Conditional {
-                head,
-                then_body,
-                else_body,
-                ..
-            }) => {
-                if fold_vasm_condition(head, env, reptn, node.span.line as usize)? {
-                    if project_lines(then_body, out, env, reptn, counters)? {
-                        return Ok(true);
-                    }
-                } else if let Some(body) = else_body
-                    && project_lines(body, out, env, reptn, counters)?
-                {
-                    return Ok(true);
-                }
-                continue;
-            }
-            Some(Item::Repeat { head, body, .. }) => {
-                let line = node.span.line as usize;
-                let (_, args) = split_first_word(head.trim());
-                let count = eval(
-                    &parse_value(args.trim(), line)?,
-                    &reptn_env(env, reptn),
-                    0,
-                    line,
-                )?;
-                // vasm runs a negative count zero times rather than refusing it,
-                // where ca65 answers `Range error`. Measured, not assumed.
-                for i in 0..count.max(0) {
-                    reptn.push(i);
-                    let done = project_lines(body, out, env, reptn, counters);
-                    reptn.pop();
-                    if done? {
-                        return Ok(true);
-                    }
-                }
-                continue;
-            }
-            _ => {}
-        }
-        if matches!(
-            node.item.as_ref(),
-            Some(Item::Native(n)) if matches!(n.as_any().downcast_ref::<Stmt>(), Some(Stmt::End))
-        ) {
-            return Ok(true);
-        }
-        project_one_line(node, out, env, reptn, counters)?;
-    }
-    Ok(false)
-}
 
 /// The environment a fold sees: the `equ` constants plus `REPTN`, which is the
 /// innermost repetition's counter, or -1 outside every one.
@@ -119,7 +57,7 @@ fn reptn_env(env: &BTreeMap<String, i64>, reptn: &[i64]) -> BTreeMap<String, i64
 }
 
 /// Fold one conditional head.
-fn fold_vasm_condition(
+pub(super) fn fold_vasm_condition(
     head: &str,
     env: &BTreeMap<String, i64>,
     reptn: &[i64],
@@ -229,10 +167,8 @@ fn project_one_line(
     node: &crate::ast::Node,
     out: &mut Vec<Line>,
     env: &mut BTreeMap<String, i64>,
-    reptn: &[i64],
     counters: &mut Counters,
 ) -> Result<(), AsmError> {
-    use crate::ast::Item;
     {
         let label = node.label.as_ref().map(|s| s.qualified.clone());
         let kind = match &node.item {
@@ -268,7 +204,9 @@ fn project_one_line(
             _ => return Ok(()),
         };
         let mut kind = kind;
-        bake_reptn(&mut kind, reptn.last().copied().unwrap_or(-1));
+        // The reader has filled `REPTN` in inside a repetition. Outside one it
+        // reads -1, which is vasm's own answer: `dc.b REPTN` emits $FF.
+        bake_reptn(&mut kind, -1);
         let line = node.span.line as usize;
         let kind = match kind {
             Stmt::Offset(op, directive, expr) => counters
