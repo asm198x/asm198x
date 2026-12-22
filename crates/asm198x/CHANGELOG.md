@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.99](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.98...asm198x-v0.0.99) - 2026-12-22
+
+### Fixed
+
+- *(macros)* read lwasm and rgbasm source in order
+- *(vasm)* read macros, conditionals and includes in source order
+
 ## [0.0.98](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.97...asm198x-v0.0.98) - 2026-12-21
 
 ### Added
