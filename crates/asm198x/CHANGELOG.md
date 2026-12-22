@@ -9,10 +9,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.99](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.98...asm198x-v0.0.99) - 2026-12-22
 
+### Changed
+
+- The vasm dialect now refuses a macro called above its definition, defined
+  only in an untaken branch, or defined inside a `rept`, as vasm does
+  ([#1282](https://github.com/asm198x/asm198x/pull/1282)).
+- The lwasm and rgbasm dialects now refuse a macro that is called above its
+  definition, defined twice, or defined only in an untaken branch, as lwasm and
+  rgbasm do.
+  ([#1284](https://github.com/asm198x/asm198x/pull/1284))
+
 ### Fixed
 
-- *(macros)* read lwasm and rgbasm source in order
-- *(vasm)* read macros, conditionals and includes in source order
+- **vasm macros work across an `include`, and always use the right definition.**
+  A macro file included at the top of a program now works, as does a macro
+  called from an included file. A macro defined twice, or once in each branch
+  of an `if`, used to assemble as its last definition wherever it was called,
+  with no warning. Check any program that does either
+  ([#1282](https://github.com/asm198x/asm198x/pull/1282)).
+- **vasm conditionals skip what they don't take.** An untaken branch can hold
+  text that wouldn't assemble, or `include` a file that isn't there, and an
+  included file or a macro can open or close a conditional
+  ([#1282](https://github.com/asm198x/asm198x/pull/1282)).
+- **lwasm and rgbasm macros work across an include, and always use the right
+  definition.** String symbols cross an include too. A macro defined once in
+  each branch of a conditional used to assemble as its last definition, with
+  no warning. Check any program that does that.
+  ([#1284](https://github.com/asm198x/asm198x/pull/1284))
+- **lwasm and rgbasm skip what a conditional doesn't take.** An untaken branch
+  can hold text that wouldn't assemble, or include a file that isn't there.
+  ([#1284](https://github.com/asm198x/asm198x/pull/1284))
+- lwasm's `end` now stops the read, a second `else` turns the branch round
+  again, and `ifdef` sees a label, as in lwasm 4.25.
+  ([#1284](https://github.com/asm198x/asm198x/pull/1284))
 
 ## [0.0.98](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.97...asm198x-v0.0.98) - 2026-12-21
 
