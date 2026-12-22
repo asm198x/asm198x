@@ -57,13 +57,14 @@ use crate::source::{SourceLoader, SourceMap};
 use crate::span::FileId;
 
 mod layout;
+mod live;
 mod project;
 use layout::{
     BANK_SIZE, ROMX_BASE, check_rom_sections, join_romx_to_rom0, place_floating_nonrom_sections,
     place_floating_rom0_sections, rom0_end, section_default_base, section_kind, section_meta,
     section_region_start,
 };
-use project::{RgbasmEval, initial_symbols};
+use project::RgbasmEval;
 
 /// RGBLINK's options that change where a section may go. The dialect links
 /// as `rgblink` does, so these are the linker's options, not `rgbasm`'s.
@@ -132,18 +133,11 @@ impl Dialect for Rgbasm {
         // Route assembly through the semantic AST (U6): parse into a `Program`,
         // then lower to the engine's statement stream — byte-identical to the old
         // direct parse (AE1). Other CPUs stay on direct lowering (KTD6).
-        let program = parse_program(source, macros::Expand::Yes)?;
+        let live::Read {
+            program,
+            statements: mut out,
+        } = live::read_source(source, &mut RgbasmEval::new())?;
         let sections = section_meta(&program.nodes);
-        let (consts, defined) = initial_symbols();
-        let mut eval = RgbasmEval {
-            set: self.instruction_set(),
-            consts,
-            defined,
-            global: String::new(),
-            rs: 0,
-        };
-        let mut out = Vec::new();
-        crate::ast::evaluate(&mut eval, &program.nodes, true, &mut out)?;
         if self.options.tiny {
             join_romx_to_rom0(&mut out, &sections);
         }
@@ -163,24 +157,17 @@ impl Dialect for Rgbasm {
 
     /// The include-capable parse (language-surface U4): the interleaved,
     /// environment-threaded walk over the source map, resolving `INCLUDE`/
-    /// `INCBIN` lazily through the loader — see [`parse_program_multi`].
+    /// `INCBIN` lazily through the loader — see [`live`].
     fn parse_multi(
         &self,
         map: &mut SourceMap,
         loader: &dyn SourceLoader,
     ) -> Result<Vec<Statement>, AsmError> {
-        let program = parse_program_multi(map, loader)?;
+        let live::Read {
+            program,
+            statements: mut out,
+        } = live::read_files(map, loader, &mut RgbasmEval::new())?;
         let sections = section_meta(&program.nodes);
-        let (consts, defined) = initial_symbols();
-        let mut eval = RgbasmEval {
-            set: self.instruction_set(),
-            consts,
-            defined,
-            global: String::new(),
-            rs: 0,
-        };
-        let mut out = Vec::new();
-        crate::ast::evaluate(&mut eval, &program.nodes, true, &mut out)?;
         if self.options.tiny {
             join_romx_to_rom0(&mut out, &sections);
         }
@@ -215,53 +202,16 @@ impl Dialect for Rgbasm {
 /// [`Item::Include`](crate::ast::Item) / [`Item::Incbin`](crate::ast::Item) —
 /// the target is never opened, so `--fmt` renders the directive verbatim and
 /// works with a missing target (U4, KTD1). Lazy resolution is
-/// [`parse_program_multi`]'s.
+/// [`live`]'s.
 pub(crate) fn parse_program(source: &str, mode: macros::Expand) -> Result<Program, AsmError> {
+    if mode == macros::Expand::Yes {
+        return Ok(live::read_source(source, &mut RgbasmEval::new())?.program);
+    }
+    // The formatter's parse: the shared cursor groups blocks and keeps every
+    // branch, macro and include as written (KTD1).
     let mut w = Walker::new();
-    // Macros expand before parsing (#93), but only for assembly: the
-    // formatter asks with `Expand::No`, because laying source out must not
-    // replace a definition with its expansions.
-    let expanded = expand_rgbasm(source, mode)?;
-    let text = macros::expanded_text(&expanded, source);
-    let origins = macros::line_origins(&expanded);
-    // The shared cursor: it groups `IF`/`REPT` blocks and keeps every include
-    // unresolved (KTD1), which is what `--fmt` needs.
-    flat_walk::walk_source_expanded(&mut w, text, FileId(0))
-        .map_err(|e| macros::remap_lines(e, origins))?;
-    w.flush_trailing(text.lines().count() as u32);
-    macros::place_nodes(&mut w.nodes, origins);
-    Ok(Program { nodes: w.nodes })
-}
-
-/// Parse a multi-file rgbasm program (language-surface U4, KTD1): the
-/// **interleaved, environment-threaded walk**. The root (`FileId(0)` in `map`)
-/// parses line by line with the environment accumulated so far; when the walk
-/// reaches an `INCLUDE` live, the target loads through `loader` (anchored at
-/// the root input's directory — rgbasm's probe-pinned cwd anchor), its lines
-/// parse with the same environment, and everything it defined — `DEF`
-/// constants feeding `bit`/`rst`/`ds`, the current global scoping later
-/// `.local`s — flows back out to the includer's subsequent lines.
-///
-/// # Errors
-/// Any per-line parse failure (stamped with the file it occurred in), a
-/// missing target, an include cycle, a bad `INCBIN` window, or the depth
-/// backstop — all at the directive's span.
-pub(crate) fn parse_program_multi(
-    map: &mut SourceMap,
-    loader: &dyn SourceLoader,
-) -> Result<Program, AsmError> {
-    let mut w = Walker::new();
-    let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
-    let mut stack = vec![FileId(0)];
-    flat_walk::walk_file(
-        &mut w,
-        &root,
-        FileId(0),
-        map,
-        loader,
-        &mut stack,
-        &SEMANTICS,
-    )?;
+    flat_walk::walk_source_expanded(&mut w, source, FileId(0))?;
+    w.flush_trailing(source.lines().count() as u32);
     Ok(Program { nodes: w.nodes })
 }
 
@@ -305,7 +255,7 @@ fn slice_incbin(data: &[u8], offset: Option<i64>, size: Option<i64>) -> Result<V
 }
 
 /// The per-line parse walk shared by [`parse_program`] (single source) and
-/// [`parse_program_multi`] (the include-capable walk). The environment — the
+/// [`live`] (the include-capable walk). The environment — the
 /// `EQU`/`DEF` constants, the current global label scoping `.local`s, and
 /// pending comment trivia — lives here, so in the multi-file walk it threads
 /// *through* include boundaries in both directions (KTD1, probe-pinned).
@@ -415,13 +365,6 @@ impl FlatWalk for Walker {
     /// source the reference refuses. Unlike pasmo no word here means two
     /// things: `ENDC` closes a conditional, `ENDR` a repetition, `ENDM` a
     /// macro.
-    /// Macros expand on the multi-file path too — the step easiest to forget,
-    /// because the CLI uses only that path and every library test uses the
-    /// other.
-    fn expand_source(&self, source: &str) -> Result<macros::Expansion, AsmError> {
-        expand_rgbasm(source, macros::Expand::Yes)
-    }
-
     fn block_keyword(&self, code: &str) -> Option<flat_walk::BlockKw> {
         use flat_walk::BlockKw;
         let word = code.split_whitespace().next()?.to_ascii_uppercase();
@@ -1990,20 +1933,6 @@ impl macros::MacroSyntax for RgbasmMacros {
     }
 }
 
-/// Expand rgbasm's macros and resolve its text layer, unless this parse is the
-/// formatter's.
-///
-/// The text pass runs **after** macro expansion, so a string function a macro
-/// produced is folded like any other, and it emits one line per line, so the
-/// origins the expansion recorded still line up.
-fn expand_rgbasm(source: &str, mode: macros::Expand) -> Result<macros::Expansion, AsmError> {
-    macros::expansion(mode, source, |s| {
-        let expanded = macros::expand(&RgbasmMacros, s)?;
-        let resolved = text::expand(&RgbasmText, &expanded.text)?;
-        Ok(Some((resolved, expanded.origins)))
-    })
-}
-
 // ---------------------------------------------------------------------------
 // The text layer (`decisions/string-and-text-layer.md`)
 // ---------------------------------------------------------------------------
@@ -3423,8 +3352,10 @@ mod tests {
     fn the_spellings_rgbasm_lacks_are_refused() {
         crate::assemble_rgbasm("SECTION \"s\",ROM0[0]\nIF 1\n nop\nENDIF\n")
             .expect_err("rgbds: Undefined macro `ENDIF`");
-        crate::assemble_rgbasm("SECTION \"s\",ROM0[0]\nIF 0\n nop\nELSEIF 1\n ret\nENDC\n")
+        crate::assemble_rgbasm("SECTION \"s\",ROM0[0]\nIF 1\n nop\nELSEIF 1\n ret\nENDC\n")
             .expect_err("rgbds has ELIF, not ELSEIF");
+        // In a branch it isn't taking, rgbds skips the word like any other text.
+        assert!(out("SECTION \"s\",ROM0[0]\nIF 0\n nop\nELSEIF 1\n ret\nENDC\n").is_empty());
     }
 
     #[test]

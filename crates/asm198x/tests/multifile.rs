@@ -3983,7 +3983,7 @@ fn vasm_macros_and_conditionals_are_read_in_order() {
         (
             "defined in a repetition",
             " rept 2\nWB macro\n nop\n endm\n endr\n",
-            "macro definition inside a repetition",
+            "defined inside a repetition",
         ),
         (
             "recursion that doesn't stop",
@@ -4720,5 +4720,233 @@ fn conditional_inside_include_sees_the_includers_environment() {
         r.symbols.get("start.here"),
         Some(&0x8000),
         "the include's local scoped under the includer's global"
+    );
+}
+
+/// What a source assembles to, or part of why it is refused.
+type InOrder<'a> = (&'a str, &'a str, Result<&'a [u8], &'a str>);
+
+fn check_in_order(assemble: impl Fn(&str) -> Result<Vec<u8>, String>, cases: &[InOrder<'_>]) {
+    for (what, src, expected) in cases {
+        match (assemble(src), expected) {
+            (Ok(bytes), Ok(expected)) => assert_eq!(bytes, *expected, "{what}"),
+            (Err(error), Err(says)) => assert!(error.contains(says), "{what}: {error}"),
+            (got, _) => panic!("{what}: {got:?}"),
+        }
+    }
+}
+
+/// lwasm reads its source once, in order, as vasm does (#1281). Every result
+/// here is lwasm 4.25's.
+#[test]
+fn lwasm_macros_and_conditionals_are_read_in_order() {
+    let loader = MemoryLoader::new()
+        .text("rts.i", "WB macro\n rts\n endm\n")
+        .text("nop.i", "WB macro\n nop\n endm\n")
+        .text("use.i", " WB\n rts\n")
+        .text("open.i", " ifne 1\n nop\n")
+        .text("close.i", " endc\n")
+        .text("end.i", " end\n")
+        .text("str.i", " setstr s=\"rts\"\n");
+    let assemble = |src: &str| {
+        assemble_lwasm_files(src, "main.s", &loader)
+            .map(|r| r.bytes)
+            .map_err(|e| e.error.to_string())
+    };
+    const TWICE: &str = "is already defined";
+    check_in_order(
+        assemble,
+        &[
+            (
+                "defined in an include",
+                " include rts.i\n WB\n",
+                Ok(&[0x39]),
+            ),
+            (
+                "used in an include",
+                "WB macro\n nop\n endm\n include use.i\n",
+                Ok(&[0x12, 0x39]),
+            ),
+            (
+                "defined in each branch",
+                " ifne 1\nWB macro\n nop\n endm\n else\nWB macro\n rts\n endm\n endc\n WB\n",
+                Ok(&[0x12]),
+            ),
+            (
+                "one include or the other",
+                " ifne 1\n include rts.i\n else\n include nop.i\n endc\n WB\n",
+                Ok(&[0x39]),
+            ),
+            (
+                "an override that isn't taken",
+                "WB macro\n nop\n endm\n ifne 0\nWB macro\n rts\n endm\n endc\n WB\n",
+                Ok(&[0x12]),
+            ),
+            (
+                "a missing file, not wanted",
+                " ifne 0\n include missing.i\n endc\n nop\n",
+                Ok(&[0x12]),
+            ),
+            (
+                "opened in an include",
+                " include open.i\n rts\n endc\n",
+                Ok(&[0x12, 0x39]),
+            ),
+            (
+                "closed in an include",
+                " ifne 1\n nop\n include close.i\n rts\n",
+                Ok(&[0x12, 0x39]),
+            ),
+            (
+                "recursion that stops",
+                "C macro\n ifne \\1\n fcb \\1\n C \\1-1\n endc\n endm\n C 3\n",
+                Ok(&[3, 2, 1]),
+            ),
+            (
+                "a string symbol from an include",
+                " include str.i\n includestr \" %(s)\"\n",
+                Ok(&[0x39]),
+            ),
+            (
+                "a second else turns it round again",
+                " ifne 1\n nop\n else\n rts\n else\n nop\n endc\n",
+                Ok(&[0x12, 0x12]),
+            ),
+            (
+                "a label is defined",
+                "x nop\n ifdef x\n rts\n endc\n",
+                Ok(&[0x12, 0x39]),
+            ),
+            (
+                "nothing after end is read",
+                " nop\n end\n ((\n",
+                Ok(&[0x12]),
+            ),
+            (
+                "end in an include",
+                " nop\n include end.i\n rts\n",
+                Ok(&[0x12]),
+            ),
+            (
+                "used before it's defined",
+                " WB\nWB macro\n nop\n endm\n",
+                Err("unknown instruction"),
+            ),
+            (
+                "only defined in an untaken branch",
+                " ifne 0\nWB macro\n nop\n endm\n endc\n WB\n",
+                Err("unknown instruction"),
+            ),
+            (
+                "defined twice",
+                "WB macro\n nop\n endm\nWB macro\n rts\n endm\n WB\n",
+                Err(TWICE),
+            ),
+            (
+                "defined again in an include",
+                "WB macro\n nop\n endm\n include rts.i\n WB\n",
+                Err(TWICE),
+            ),
+        ],
+    );
+}
+
+/// rgbasm reads in order too, but closes each conditional in the source that
+/// opened it (#1281). Every result here is RGBDS 1.0.4's.
+#[test]
+fn rgbasm_macros_and_conditionals_are_read_in_order() {
+    let loader = MemoryLoader::new()
+        .text("ret.i", "MACRO WB\n ret\nENDM\n")
+        .text("nop.i", "MACRO WB\n nop\nENDM\n")
+        .text("use.i", " WB\n ret\n")
+        .text("open.i", "IF 1\n nop\n")
+        .text("close.i", "ENDC\n")
+        .text("str.i", "DEF S EQUS \"ret\"\n");
+    let assemble = |src: &str| {
+        let src = format!("SECTION \"a\",ROM0[0]\n{src}");
+        assemble_rgbasm_files(&src, "main.s", &loader)
+            .map(|r| r.bytes)
+            .map_err(|e| e.error.to_string())
+    };
+    const NEVER: &str = "conditional block is never closed";
+    check_in_order(
+        assemble,
+        &[
+            (
+                "defined in an include",
+                "INCLUDE \"ret.i\"\n WB\n",
+                Ok(&[0xC9]),
+            ),
+            (
+                "used in an include",
+                "MACRO WB\n nop\nENDM\nINCLUDE \"use.i\"\n",
+                Ok(&[0x00, 0xC9]),
+            ),
+            (
+                "defined in each branch",
+                "IF 1\nMACRO WB\n nop\nENDM\nELSE\nMACRO WB\n ret\nENDM\nENDC\n WB\n",
+                Ok(&[0x00]),
+            ),
+            (
+                "one include or the other",
+                "IF 1\nINCLUDE \"ret.i\"\nELSE\nINCLUDE \"nop.i\"\nENDC\n WB\n",
+                Ok(&[0xC9]),
+            ),
+            (
+                "a missing file, not wanted",
+                "IF 0\nINCLUDE \"missing.i\"\nENDC\n nop\n",
+                Ok(&[0x00]),
+            ),
+            (
+                "a body repeated no times isn't parsed",
+                "REPT 0\n ((\nENDR\n ret\n",
+                Ok(&[0xC9]),
+            ),
+            (
+                "a string symbol from an include",
+                "INCLUDE \"str.i\"\n S\n",
+                Ok(&[0xC9]),
+            ),
+            (
+                "a string symbol from a macro",
+                "MACRO M\nDEF S EQUS \"ret\"\nENDM\n M\n S\n",
+                Ok(&[0xC9]),
+            ),
+            (
+                "a string symbol naming a macro",
+                "DEF S EQUS \"WB\"\nMACRO WB\n ret\nENDM\n S\n",
+                Ok(&[0xC9]),
+            ),
+            (
+                "used before it's defined",
+                " WB\nMACRO WB\n nop\nENDM\n",
+                Err("unknown instruction"),
+            ),
+            (
+                "defined twice",
+                "MACRO WB\n nop\nENDM\nMACRO WB\n ret\nENDM\n WB\n",
+                Err("is already defined"),
+            ),
+            (
+                "defined in a repetition",
+                "REPT 2\nMACRO WB\n nop\nENDM\nENDR\n WB\n",
+                Err("is already defined"),
+            ),
+            (
+                "opened in an include",
+                "INCLUDE \"open.i\"\n ret\nENDC\n",
+                Err(NEVER),
+            ),
+            (
+                "opened in a macro",
+                "MACRO OP\nIF \\1\nENDM\n OP 1\n nop\nENDC\n",
+                Err(NEVER),
+            ),
+            (
+                "closed in an include",
+                "IF 1\n nop\nINCLUDE \"close.i\"\n",
+                Err("conditional"),
+            ),
+        ],
     );
 }

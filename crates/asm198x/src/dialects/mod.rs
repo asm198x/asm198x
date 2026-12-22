@@ -15,6 +15,7 @@ pub(crate) mod f8;
 pub(crate) mod flat_walk;
 pub(crate) mod i8048;
 pub(crate) mod i8080;
+pub(crate) mod live;
 pub(crate) mod lwasm;
 pub(crate) mod m6800;
 pub(crate) mod macros;

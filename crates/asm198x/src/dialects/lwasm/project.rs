@@ -4,13 +4,13 @@
 //! evaluation reads apart from the line parse and the addressing-mode
 //! encoding in the parent module.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
-use super::super::macros;
 use super::super::mos6502::{self, fold_const, split_first_word};
+use super::timestamp::Timestamp;
 use super::{
-    AsmError, Expr, InlineSource, Node, Operation, ParseState, Statement, StructEffect, parse_op,
-    parse_program, pragma_is_on, pragma_named, struct_line, value,
+    AsmError, Expr, InlineSource, Node, Operation, ParseState, Statement, StructEffect, live,
+    parse_op, pragma_is_on, pragma_named, struct_line, value,
 };
 
 // ---------------------------------------------------------------------------
@@ -34,6 +34,21 @@ pub(super) struct LwasmEval {
     /// What the live directives so far left for the lines after them. This is
     /// the copy that decides the emitted bytes.
     pub(super) state: ParseState,
+    /// Labels bound so far, which `ifdef` sees as it does an `equ`.
+    labels: BTreeSet<String>,
+}
+
+impl LwasmEval {
+    pub(super) fn new(timestamp: Option<Timestamp>) -> Self {
+        Self {
+            env: BTreeMap::new(),
+            state: ParseState {
+                timestamp,
+                ..ParseState::default()
+            },
+            labels: BTreeSet::new(),
+        }
+    }
 }
 
 impl crate::ast::CondEval for LwasmEval {
@@ -78,7 +93,7 @@ impl crate::ast::CondEval for LwasmEval {
                 .split_whitespace()
                 .next()
                 .ok_or_else(|| AsmError::new(line, format!("`{word}` needs a name")))?;
-            let defined = self.env.contains_key(name);
+            let defined = self.env.contains_key(name) || self.labels.contains(name);
             return Ok(if word == "ifdef" { defined } else { !defined });
         }
         if args.is_empty() {
@@ -113,6 +128,9 @@ impl crate::ast::CondEval for LwasmEval {
     /// environment so the direct/extended choice sees the live bindings.
     fn lower(&mut self, node: &Node, out: &mut Vec<Statement>) -> Result<(), AsmError> {
         let line = node.span.line as usize;
+        if let Some(label) = &node.label {
+            self.labels.insert(label.qualified.clone());
+        }
         if let Some(crate::ast::Item::Native(native)) = &node.item
             && let Some(inline) = native.as_any().downcast_ref::<InlineSource>()
         {
@@ -128,9 +146,8 @@ impl crate::ast::CondEval for LwasmEval {
                     extension_set: None,
                 });
             }
-            let program = parse_program(&inline.0, macros::Expand::Yes)?;
             let start = out.len();
-            crate::ast::evaluate(self, &program.nodes, true, out)?;
+            out.extend(live::read_source(&inline.0, self)?.statements);
             for statement in &mut out[start..] {
                 statement.line = line;
                 statement.file = node.span.file;
@@ -288,7 +305,7 @@ fn eval_ifstr(operand: &str, line: usize) -> Result<bool, AsmError> {
         _ => {
             return Err(AsmError::new(
                 line,
-                format!("unknown `ifstr` operator `{op}`"),
+                format!("`ifstr` has no operator `{op}`"),
             ));
         }
     };

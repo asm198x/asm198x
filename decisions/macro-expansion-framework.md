@@ -262,11 +262,25 @@ fails rather than passes.
   per-file pre-pass refused macros across an `include`. It also emitted wrong
   bytes without a diagnostic, because it took the last definition in the file
   wherever the call stood and whichever branch held it. vasm's assembling parse
-  is therefore a reader of its own, `dialects/vasm/live.rs`, over the shared
-  `MacroState` and `expand_one_at`. It folds conditions and repetitions as it
-  meets them and hands the projection a flat program. The formatter keeps the
-  shared walk. lwasm and rgbasm keep the per-file pre-pass, and are known to
-  refuse macros across an include that lwasm 4.25 and rgbasm 1.0.4 accept.
+  is therefore a reader of its own, over the shared `MacroState` and
+  `expand_one_at`. It folds conditions and repetitions as it meets them and
+  hands the projection a flat program. The formatter keeps the shared walk.
+
+- **2026-12-22 — lwasm and rgbasm read live too** (#1281). Both had the fault
+  vasm had, wrong bytes included, and lwasm 4.25 and RGBDS 1.0.4 were probed
+  reading in order. The reader is now shared, in `dialects/live.rs`, and each
+  dialect states where its reference differs:
+
+  | | vasm | lwasm | rgbasm |
+  |---|---|---|---|
+  | A macro defined twice | replaced | refused | refused |
+  | A conditional closed in another source | allowed | allowed | refused |
+  | A macro defined in a repetition | refused | no repetition | allowed once |
+  | A second `else` | skipped | turns the branch round | skipped |
+
+  Conditions fold in the dialect's own evaluator, which lowers each line as it
+  is read. String symbols resolve a line at a time in the same read, so they
+  too cross an include and none is made in an untaken branch.
 
 ### Lua inside SjASMPlus macros (#532)
 
@@ -305,7 +319,7 @@ Stop and re-consult if a change would:
   byte-identical crashing is not.
 - **Expand another dialect's macros across an include boundary** without
   probing what its reference does. ACME's namespace is live across `!source`,
-  and sjasmplus's and vasm's across `INCLUDE`, each on its own probes; no conclusion was
+  and sjasmplus's, vasm's, lwasm's and rgbasm's across `INCLUDE`, each on its own probes; no conclusion was
   inferred for the other dialects.
 - **Add a dialect's macros to its single-source parse only.** The CLI assembles
   through the multi-file entry point, so a hook in the wrong place passes every
