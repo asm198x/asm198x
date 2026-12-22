@@ -32,6 +32,7 @@ use crate::engine::{AsmError, BinOp, Expr, Operation, Piece, Statement};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::FileId;
 
+mod live;
 mod project;
 pub mod timestamp;
 mod timing;
@@ -89,16 +90,7 @@ impl Dialect for Lwasm {
         // migrate: its instructions carry a precomputed `Operation::ComputedInstruction`
         // (postbyte + extension bytes), which the AST holds verbatim as
         // `Item::ComputedInstruction` and the formatter re-emits via `Node::source`.
-        let program = parse_program(source, macros::Expand::Yes)?;
-        let mut eval = LwasmEval {
-            env: BTreeMap::new(),
-            state: ParseState {
-                timestamp: self.0,
-                ..ParseState::default()
-            },
-        };
-        let mut out = Vec::new();
-        crate::ast::evaluate(&mut eval, &program.nodes, true, &mut out)?;
+        let out = live::read_source(source, &mut LwasmEval::new(self.0))?.statements;
         check_phases(&out)?;
         check_modules(&out)?;
         Ok(out)
@@ -111,23 +103,13 @@ impl Dialect for Lwasm {
 
     /// The include-capable parse (language-surface U4): the interleaved,
     /// environment-threaded walk over the source map, resolving `include`/
-    /// `use`/`includebin` lazily through the loader — see
-    /// [`parse_program_multi`].
+    /// `use`/`includebin` lazily through the loader — see [`live`].
     fn parse_multi(
         &self,
         map: &mut SourceMap,
         loader: &dyn SourceLoader,
     ) -> Result<Vec<Statement>, AsmError> {
-        let program = parse_program_multi(map, loader)?;
-        let mut eval = LwasmEval {
-            env: BTreeMap::new(),
-            state: ParseState {
-                timestamp: self.0,
-                ..ParseState::default()
-            },
-        };
-        let mut out = Vec::new();
-        crate::ast::evaluate(&mut eval, &program.nodes, true, &mut out)?;
+        let out = live::read_files(map, loader, &mut LwasmEval::new(self.0))?.statements;
         check_phases(&out)?;
         check_modules(&out)?;
         Ok(out)
@@ -194,53 +176,16 @@ fn check_modules(statements: &[Statement]) -> Result<(), AsmError> {
 /// [`Item::Include`](crate::ast::Item) / [`Item::Incbin`](crate::ast::Item) —
 /// the target is never opened, so `--fmt` renders the directive verbatim and
 /// works with a missing target (U4, KTD1). Lazy resolution is
-/// [`parse_program_multi`]'s.
+/// [`live`]'s.
 pub(crate) fn parse_program(source: &str, mode: macros::Expand) -> Result<Program, AsmError> {
-    // Macros expand before parsing (#93), but only for assembly: the formatter
-    // asks with `Expand::No`, because laying source out must not replace a
-    // definition with its expansions.
-    let expanded = expand_lwasm(source, mode)?;
-    let text = macros::expanded_text(&expanded, source);
-    let origins = macros::line_origins(&expanded);
+    if mode == macros::Expand::Yes {
+        return Ok(live::read_source(source, &mut LwasmEval::new(None))?.program);
+    }
+    // The formatter's parse: the shared cursor groups blocks and keeps every
+    // branch, macro and include as written (KTD1).
     let mut w = Walker::new();
-    // The shared cursor: it groups `ifne`/`endc` blocks and keeps every include
-    // unresolved (KTD1), which is what `--fmt` needs.
-    flat_walk::walk_source_expanded(&mut w, text, FileId(0))
-        .map_err(|e| macros::remap_lines(e, origins))?;
-    w.flush_trailing(text.lines().count() as u32);
-    macros::place_nodes(&mut w.nodes, origins);
-    Ok(Program { nodes: w.nodes })
-}
-
-/// Parse a multi-file lwasm program (language-surface U4, KTD1): the
-/// **interleaved, environment-threaded walk**. The root (`FileId(0)` in
-/// `map`) parses line by line with the environment accumulated so far; when
-/// the walk reaches an `include`/`use` live, the target loads through
-/// `loader` (anchored at the **requesting file's own directory**, then the
-/// `-I` dirs — lwasm 4.24's probe-pinned order: no cwd, no root fallback),
-/// its lines parse with the same environment, and an `equ` it defined feeds
-/// the includer's later direct-vs-extended selection.
-///
-/// # Errors
-/// Any per-line parse failure (stamped with the file it occurred in), a
-/// missing target, an include cycle, a bad `includebin` window, or the depth
-/// backstop — all at the directive's span.
-pub(crate) fn parse_program_multi(
-    map: &mut SourceMap,
-    loader: &dyn SourceLoader,
-) -> Result<Program, AsmError> {
-    let mut w = Walker::new();
-    let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
-    let mut stack = vec![FileId(0)];
-    flat_walk::walk_file(
-        &mut w,
-        &root,
-        FileId(0),
-        map,
-        loader,
-        &mut stack,
-        &SEMANTICS,
-    )?;
+    flat_walk::walk_source_expanded(&mut w, source, FileId(0))?;
+    w.flush_trailing(source.lines().count() as u32);
     Ok(Program { nodes: w.nodes })
 }
 
@@ -334,7 +279,7 @@ struct OpenStruct {
 }
 
 /// The per-line parse walk shared by [`parse_program`] (single source) and
-/// [`parse_program_multi`] (the include-capable walk). The environment — the
+/// [`live`] (the include-capable walk). The environment — the
 /// `equ` constants driving direct-vs-extended selection, and pending comment
 /// trivia — lives here, so in the multi-file walk it threads *through*
 /// include boundaries in both directions (KTD1, probe-pinned).
@@ -353,6 +298,8 @@ struct Walker {
     macro_names: BTreeSet<String>,
     /// What the directives so far left for the lines after them.
     state: ParseState,
+    /// Whether the line just walked was `end`, which leaves no node.
+    ended: bool,
     nodes: Vec<Node>,
 }
 
@@ -364,6 +311,7 @@ impl Walker {
             in_macro: false,
             macro_names: BTreeSet::new(),
             state: ParseState::default(),
+            ended: false,
             nodes: Vec::new(),
         }
     }
@@ -502,12 +450,6 @@ impl FlatWalk for Walker {
         &mut self.nodes
     }
 
-    /// The multi-file walk expands too, or macros would work when a file is
-    /// assembled alone and vanish the moment it is included from another.
-    fn expand_source(&self, source: &str) -> Result<macros::Expansion, AsmError> {
-        expand_lwasm(source, macros::Expand::Yes)
-    }
-
     fn walk_line(
         &mut self,
         raw: &str,
@@ -642,6 +584,7 @@ impl FlatWalk for Walker {
         } else {
             parse_op(rest, &self.env, &mut self.state, line)?
         };
+        self.ended = split_first_word(rest).0.eq_ignore_ascii_case("end");
         // Bind an `equ` value into the parse-time env so a later direct/extended
         // choice can fold it (mirrors the engine's pass-1 `equ`).
         if let (Some(name), Some(Operation::Equ(e) | Operation::Set(e))) = (&label, &op)
@@ -2445,15 +2388,6 @@ impl macros::MacroSyntax for LwasmMacros {
     ) -> Result<Vec<String>, String> {
         Ok(args)
     }
-}
-
-/// Expand lwasm's macros, unless this parse is the formatter's.
-fn expand_lwasm(source: &str, mode: macros::Expand) -> Result<macros::Expansion, AsmError> {
-    macros::expansion(mode, source, |s| {
-        let expanded = macros::expand(&LwasmMacros, s)?;
-        let resolved = text::expand(&LwasmText, &expanded.text)?;
-        Ok(Some((resolved, expanded.origins)))
-    })
 }
 
 /// lwasm's string-symbol grammar. A definition is `SETSTR name="value"`;

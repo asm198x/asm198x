@@ -38,11 +38,24 @@ pub(super) struct RgbasmEval {
     pub(super) rs: i64,
 }
 
+impl RgbasmEval {
+    pub(super) fn new() -> Self {
+        let (consts, defined) = initial_symbols();
+        Self {
+            set: &isa::sm83::SET,
+            consts,
+            defined,
+            global: String::new(),
+            rs: 0,
+        }
+    }
+}
+
 /// Symbols RGBASM itself defines before reading the first source line. The
 /// compatibility surface is measured against RGBDS 1.0.4, the reference tool
 /// recorded by the verdict corpus, so its version tuple is observable source
 /// input just as `_RS`'s initial zero is.
-pub(super) fn initial_symbols() -> (BTreeMap<String, i64>, BTreeSet<String>) {
+fn initial_symbols() -> (BTreeMap<String, i64>, BTreeSet<String>) {
     let consts = BTreeMap::from([
         ("_RS".to_string(), 0),
         ("__RGBDS_MAJOR__".to_string(), 1),

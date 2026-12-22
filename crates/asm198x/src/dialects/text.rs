@@ -8,10 +8,9 @@
 //! each dialect supplies its grammar through [`TextSyntax`].
 //!
 //! The pass walks lines in source order, so a name is defined before it is
-//! used, exactly as the references require. It emits **one output line per
-//! input line** — a definition becomes a blank line rather than disappearing —
-//! so every span still points at the line the author wrote, and no origin map
-//! is needed.
+//! used, exactly as the references require. The in-order reader
+//! ([`live`](super::live)) resolves each line as it reaches it, so a definition
+//! holds across an include and none is made in an untaken branch.
 //!
 //! Everything folds to *text*. `STRCAT("ab","cd")` becomes `"abcd"` and
 //! `STRLEN("abc")` becomes `3`; the ordinary parse then reads a string literal
@@ -230,52 +229,61 @@ pub(crate) trait TextSyntax {
     }
 }
 
-/// Run the pass over a whole source.
+/// The string symbols and constants defined so far.
+#[derive(Default)]
+pub(crate) struct TextState {
+    symbols: BTreeMap<String, String>,
+    numbers: BTreeMap<String, i64>,
+}
+
+/// Resolve one line against what the lines before it defined. A definition
+/// becomes a blank line.
 ///
 /// # Errors
 ///
 /// Any refusal a folded function raises — a wrong argument type, an index the
 /// pass cannot work out, or a function given the wrong number of arguments.
-pub(crate) fn expand<S: TextSyntax>(syntax: &S, source: &str) -> Result<String, AsmError> {
-    let mut symbols: BTreeMap<String, String> = BTreeMap::new();
-    let mut numbers: BTreeMap<String, i64> = BTreeMap::new();
-    let mut out = String::with_capacity(source.len());
+pub(crate) fn resolve_line<S: TextSyntax>(
+    syntax: &S,
+    state: &mut TextState,
+    raw: &str,
+    line: usize,
+) -> Result<String, AsmError> {
+    let TextState { symbols, numbers } = state;
     let evaluate = |t: &str, n: &BTreeMap<String, i64>, l: usize| syntax.evaluate_checked(t, n, l);
-    for (index, raw) in source.lines().enumerate() {
-        let line = index + 1;
-        if let Some(name) = syntax.undefinition(raw) {
-            symbols.remove(&name);
-            out.push('\n');
-            continue;
-        }
-        if let Some((name, value)) = syntax.definition(raw) {
-            // The value is folded now, against the symbols above it, and the
-            // definition line is kept as a blank so every later span still
-            // names the line its author wrote.
-            let scope = Scope {
-                numbers: &numbers,
-                evaluate: &evaluate,
-            };
-            let substituted = substitute(&value, &symbols, syntax, line)?;
-            let value = fold_line(syntax, &scope, &substituted, line)?;
-            symbols.insert(name, syntax.decode_definition(value.trim(), line)?);
-            out.push('\n');
-            continue;
-        }
-        let substituted = substitute(raw, &symbols, syntax, line)?;
-        let folded = {
-            let scope = Scope {
-                numbers: &numbers,
-                evaluate: &evaluate,
-            };
-            fold_line(syntax, &scope, &substituted, line)?
+    if let Some(name) = syntax.undefinition(raw) {
+        symbols.remove(&name);
+        return Ok(String::new());
+    }
+    let fold = |text: &str, numbers: &BTreeMap<String, i64>| {
+        let scope = Scope {
+            numbers,
+            evaluate: &evaluate,
         };
-        // A constant is read off the folded line, so `N EQU STRLEN("abc")`
-        // joins the environment as the number it became.
-        if let Some((name, value)) = syntax.constant(&folded, &numbers) {
-            numbers.insert(name, value);
-        }
-        out.push_str(&folded);
+        fold_line(syntax, &scope, text, line)
+    };
+    if let Some((name, value)) = syntax.definition(raw) {
+        // The value is folded now, against the symbols above it.
+        let value = fold(&substitute(&value, symbols, syntax, line)?, numbers)?;
+        symbols.insert(name, syntax.decode_definition(value.trim(), line)?);
+        return Ok(String::new());
+    }
+    let folded = fold(&substitute(raw, symbols, syntax, line)?, numbers)?;
+    // A constant is read off the folded line, so `N EQU STRLEN("abc")` joins
+    // the environment as the number it became.
+    if let Some((name, value)) = syntax.constant(&folded, numbers) {
+        numbers.insert(name, value);
+    }
+    Ok(folded)
+}
+
+/// Run the pass over a whole source.
+#[cfg(test)]
+pub(crate) fn expand<S: TextSyntax>(syntax: &S, source: &str) -> Result<String, AsmError> {
+    let mut state = TextState::default();
+    let mut out = String::with_capacity(source.len());
+    for (index, raw) in source.lines().enumerate() {
+        out.push_str(&resolve_line(syntax, &mut state, raw, index + 1)?);
         out.push('\n');
     }
     Ok(out)

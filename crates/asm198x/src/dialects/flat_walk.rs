@@ -274,8 +274,8 @@ pub(crate) fn walk_file<W: FlatWalk>(
     sem: &WalkSemantics,
 ) -> Result<(), AsmError> {
     // Each file expands on its own (#93), so a macro does not reach across an
-    // include. lwasm and rgbasm both allow that; a dialect that needs it reads
-    // live instead, as vasm's does (`vasm/live.rs`). This is an assembly path, so it always expands — the formatter
+    // include. A dialect whose reference allows that reads in order instead,
+    // through `live.rs`. This is an assembly path, so it always expands — the formatter
     // parses through `parse_program`, which asks separately.
     let expanded = w
         .expand_source(source)
@@ -611,7 +611,7 @@ fn parse_repeat<W: FlatWalk>(
 /// A line's comment removed for the structural test only. The dialect's own
 /// comment rules still apply when the line is parsed; this needs just enough to
 /// stop a trailing comment hiding a closer.
-fn strip_block_comment(raw: &str) -> &str {
+pub(crate) fn strip_block_comment(raw: &str) -> &str {
     let cut = raw.find(';').unwrap_or(raw.len());
     &raw[..cut]
 }
