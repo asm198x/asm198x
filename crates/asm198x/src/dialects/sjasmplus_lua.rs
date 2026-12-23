@@ -155,6 +155,18 @@ impl Runtime {
         Ok(())
     }
 
+    /// Spends the instruction budget, so the script being run ends at its
+    /// next instruction check even if it catches errors, as does any later
+    /// one. For an assembly that has failed already.
+    pub(super) fn stop(&self) {
+        self.instructions.set(INSTRUCTION_LIMIT);
+    }
+
+    /// How much more [`charge_host_bytes`](Self::charge_host_bytes) allows.
+    pub(super) fn host_bytes_left(&self) -> usize {
+        MEMORY_LIMIT.saturating_sub(self.host_bytes.get())
+    }
+
     pub(super) fn charge_host_bytes(&self, bytes: usize) -> mlua::Result<()> {
         self.host_bytes
             .set(self.host_bytes.get().saturating_add(bytes));

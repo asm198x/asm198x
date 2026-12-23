@@ -544,6 +544,14 @@ const DEVICES: &[(&str, usize, usize, usize)] = &[
     ("NOSLOT64K", 32, 1, 0x10000),
 ];
 
+/// Whether `name` is a device `DEVICE` takes, in capitals or not.
+#[cfg(feature = "lua")]
+pub(super) fn is_device(name: &str) -> bool {
+    DEVICES
+        .iter()
+        .any(|(device, ..)| device.eq_ignore_ascii_case(name))
+}
+
 struct SjasmplusSyntax;
 
 impl SjasmplusSyntax {

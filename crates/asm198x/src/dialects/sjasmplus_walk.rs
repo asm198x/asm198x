@@ -7,12 +7,15 @@
 //! the address, kept with [`next_pc`] so sizes have one source. The engine
 //! then assembles the last pass's statements.
 //!
-//! This is step 5 of Lang198x's SjASMPlus plan
+//! It follows Lang198x's SjASMPlus plan
 //! (`docs/plans/2026-12-01-sjasmplus-lowering-and-walk.md` in
-//! `lang198x/z80-asm`). Lowering is still PasmoNext's, so much of SjASMPlus
-//! stops here with an error that names this path; the gate in
-//! `tests/sjasmplus_lang198x.rs` names each verdict that differs, and each
-//! later step shrinks that list. The shared Z80 core stays the default.
+//! `lang198x/z80-asm`). `LUA` blocks run in `lua.rs`. A form the front end
+//! does not lower yet stops here with an error that names this path. The gate
+//! in `tests/sjasmplus_lang198x.rs` names each verdict that differs, and there
+//! are none. The shared Z80 core stays the default until step 6.
+
+#[cfg(feature = "lua")]
+mod lua;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -25,7 +28,7 @@ use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{self, Cpu, Known};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
-use crate::engine::{AsmError, BinOp, Expr, Operation, Statement, Warning, next_pc};
+use crate::engine::{AsmError, BinOp, DeviceSpec, Expr, Operation, Statement, Warning, next_pc};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{ExpansionFrame, FileId, Span};
 
@@ -42,6 +45,9 @@ const NOT_YET: &str = "(Lang198x's SjASMPlus front end)";
 /// What a walk gives: the statements, the warnings, and each file and line
 /// where SjASMPlus's `OPT --syntax=w` makes a warning an error.
 type Walked = (Vec<Statement>, Vec<Warning>, HashSet<(u32, usize)>);
+
+/// The last pass's statements and warnings.
+type Output = (Vec<Statement>, Vec<Warning>);
 
 /// Statements for a single source, with no includes. `raw` is whether the
 /// caller writes the file SjASMPlus's `--raw` names.
@@ -94,6 +100,28 @@ struct Symbol {
     pass: u8,
 }
 
+/// A device's memory, as `DEVICE`, `SLOT` and `PAGE` leave it.
+#[cfg_attr(not(feature = "lua"), allow(dead_code))]
+struct Paging {
+    spec: DeviceSpec,
+    /// The page in each slot.
+    slots: Vec<usize>,
+    /// The slot `PAGE` changes.
+    current: usize,
+}
+
+impl Paging {
+    /// `spec` as `DEVICE` starts it: page 0 in slot 0 and so on, with the
+    /// last slot the one `PAGE` changes.
+    fn new(spec: &DeviceSpec) -> Self {
+        Self {
+            spec: spec.clone(),
+            slots: (0..spec.slots).collect(),
+            current: spec.slots.saturating_sub(1),
+        }
+    }
+}
+
 struct Walk {
     profile: Profile,
     cpu: Cpu,
@@ -115,13 +143,15 @@ struct Walk {
     /// output file open, SjASMPlus has none for an `ORG` jump to skip bytes
     /// in, and does not warn of one.
     raw: bool,
-    /// Whether this pass has put a byte in the output yet, as
+    /// How many bytes this pass has put in the output. Any at all is what
     /// `DidWriteOutputByte` asks with `--raw`.
-    written: bool,
+    emitted: u64,
+    /// How many lines this pass has applied.
+    lines: u64,
     /// The warnings the walk itself has given for the line being applied.
     noted: Vec<Note>,
-    /// Whether a device is set, which keeps the address in its 64K.
-    in_device: bool,
+    /// The device set, if any, which keeps the address in its 64K.
+    device: Option<Paging>,
     /// Whether the address has gone past $FFFF since it was last below,
     /// which SjASMPlus warns of once each time.
     past_limit: bool,
@@ -138,6 +168,21 @@ struct Walk {
     /// What the runner says the names in the expression it asks for next
     /// are read under.
     names: Option<Names>,
+    /// The Lua interpreter, made at the first block that runs and kept from
+    /// pass to pass, as SjASMPlus keeps its own.
+    #[cfg(feature = "lua")]
+    lua: Option<crate::dialects::sjasmplus_lua::Runtime>,
+    /// The device's memory as a script last read it, with how many
+    /// statements had been made by then.
+    #[cfg(feature = "lua")]
+    memory: Option<(usize, Vec<u8>)>,
+    /// While a script gives a line, where the script gave it, and the most
+    /// bytes the line may make.
+    #[cfg(feature = "lua")]
+    giving: Option<(Span, usize)>,
+    /// The labels scripts have defined with `sj.insert_label`.
+    #[cfg(feature = "lua")]
+    inserted: std::collections::BTreeSet<String>,
 }
 
 /// A warning the walk gives about a line itself.
@@ -166,15 +211,24 @@ impl Walk {
             files: Rc::default(),
             early: Vec::new(),
             raw,
-            written: false,
+            emitted: 0,
+            lines: 0,
             noted: Vec::new(),
-            in_device: false,
+            device: None,
             past_limit: false,
             global: None,
             first_device: None,
             once: HashSet::new(),
             strict: HashSet::new(),
             names: None,
+            #[cfg(feature = "lua")]
+            lua: None,
+            #[cfg(feature = "lua")]
+            memory: None,
+            #[cfg(feature = "lua")]
+            giving: None,
+            #[cfg(feature = "lua")]
+            inserted: Default::default(),
         }
     }
 
@@ -191,10 +245,27 @@ impl Walk {
             let last = pass == PASSES;
             self.pass_over(source, &mut *load, &mut *binaries, last.then_some(&mut out))?;
         }
+        #[cfg(feature = "lua")]
+        self.keep_inserted(&mut out.0);
         // The early warnings were shown first, in the passes before.
         let mut warnings = std::mem::take(&mut self.early);
         warnings.append(&mut out.1);
         Ok((out.0, warnings, std::mem::take(&mut self.strict)))
+    }
+
+    /// Puts a label a script defined only in an earlier pass before the last
+    /// pass's statements, whose names the engine looks up.
+    #[cfg(feature = "lua")]
+    fn keep_inserted(&self, statements: &mut Vec<Statement>) {
+        let at = Span::in_file(FileId(0), 0, 0);
+        let kept = self.inserted.iter().filter_map(|name| {
+            let symbol = self.symbols.get(name)?;
+            (symbol.pass != PASSES).then(|| {
+                let value = Operation::Equ(Expr::Num(symbol.value));
+                statement(&at, Some(name.clone()), Some(value))
+            })
+        });
+        statements.splice(0..0, kept);
     }
 
     fn last(&self) -> bool {
@@ -207,11 +278,16 @@ impl Walk {
         source: &str,
         load: Load<'_>,
         binaries: Binaries<'_>,
-        mut out: Option<&mut (Vec<Statement>, Vec<Warning>)>,
+        mut out: Option<&mut Output>,
     ) -> Result<(), AsmError> {
         self.pc = 0;
-        self.written = false;
-        self.in_device = false;
+        self.emitted = 0;
+        self.lines = 0;
+        self.device = None;
+        #[cfg(feature = "lua")]
+        {
+            self.memory = None;
+        }
         self.past_limit = false;
         let mut runner = Runner::new(
             ROOT,
@@ -228,14 +304,34 @@ impl Walk {
         // one begins, so every line is assembled for it.
         if let Some((device, op)) = self.global.take() {
             runner.set_global_device(device);
-            self.in_device = true;
+            if let Operation::Device(spec) = &*op {
+                self.device = spec.as_ref().map(Paging::new);
+            }
             if let Some((statements, _)) = out.as_deref_mut() {
                 statements.push(statement(&Span::in_file(FileId(0), 0, 0), None, Some(*op)));
             }
         }
+        self.run_lines(&mut runner, binaries, &mut out)?;
+        self.global = runner
+            .global_device()
+            .zip(self.first_device.take().map(Box::new));
+        Ok(())
+    }
+
+    /// Runs and applies lines until `runner` has no more: the end of the
+    /// pass, or of a line a Lua script gave.
+    fn run_lines<L>(
+        &mut self,
+        runner: &mut Runner<L>,
+        binaries: Binaries<'_>,
+        out: &mut Option<&mut Output>,
+    ) -> Result<(), AsmError>
+    where
+        L: FnMut(&str) -> Option<String>,
+    {
         loop {
             let line = runner.next_line(self);
-            self.check(&runner)?;
+            self.check(runner)?;
             // The runner's warnings, for what it read to reach this line,
             // come before the line's own. An early one is kept from the
             // passes before the last, any other from the last.
@@ -245,12 +341,14 @@ impl Walk {
                 if given.is_early() == last {
                     continue;
                 }
-                let span = at.map(|at| locate(&runner, &self.files.borrow(), at));
+                let span = at.map(|at| locate(runner, &self.files.borrow(), at));
                 let mut warning = Warning::new(
                     span.as_ref().map_or(0, |span| span.line as usize),
                     given.message(),
                 );
+                let span = span.or_else(|| self.given_at());
                 if let Some(span) = span {
+                    warning.line = span.line as usize;
                     warning.file = span.file;
                 }
                 if strict {
@@ -262,14 +360,23 @@ impl Walk {
                 }
             }
             let Some(line) = line else {
-                self.global = runner
-                    .global_device()
-                    .zip(self.first_device.take().map(Box::new));
                 return Ok(());
             };
-            let at = place(&runner, &self.files.borrow(), &line);
+            self.lines += 1;
+            let mut at = place(runner, &self.files.borrow(), &line);
+            // No file holds a line a script gave: it is where the script is.
+            if at.line == 0
+                && let Some(given) = self.given_at()
+            {
+                at = given;
+            }
             if self.last() && line.warnings_are_errors() {
                 self.strict.insert((at.file.0, at.line as usize));
+            }
+            #[cfg(feature = "lua")]
+            if let Some(block) = line.lua() {
+                self.run_lua(&line, block, &at, runner, &mut *binaries, out)?;
+                continue;
             }
             let lowered = lower::line(&line, &self.profile, self.cpu, self, &mut *binaries)
                 .map_err(|diagnostic| {
@@ -281,9 +388,9 @@ impl Walk {
                         _ => diagnostic.message().to_owned(),
                     };
                     let mut error =
-                        AsmError::at(locate(&runner, &self.files.borrow(), span), message);
+                        AsmError::at(locate(runner, &self.files.borrow(), span), message);
                     if let Some(span) = error.span.as_mut() {
-                        span.expansion_frames = frames(&runner, &self.files.borrow(), &line);
+                        span.expansion_frames = frames(runner, &self.files.borrow(), &line);
                     }
                     error
                 })?;
@@ -348,6 +455,14 @@ impl Walk {
         }
     }
 
+    /// Where the script giving the line being run is, if one is.
+    fn given_at(&self) -> Option<Span> {
+        #[cfg(feature = "lua")]
+        return self.giving.as_ref().map(|(at, _)| at.clone());
+        #[cfg(not(feature = "lua"))]
+        None
+    }
+
     /// Stops at the runner's first problem: SjASMPlus refuses the program.
     fn check<L>(&self, runner: &Runner<L>) -> Result<(), AsmError>
     where
@@ -389,7 +504,7 @@ impl Walk {
                 let address = self.read(address)? & 0xFFFF;
                 // `dirORG` warns of a jump once bytes are in an open output
                 // file, which here is only the `--raw` one.
-                if self.last() && self.raw && self.written && address != self.pc {
+                if self.last() && self.raw && self.emitted > 0 && address != self.pc {
                     self.noted
                         .push(Note::Named(lower::Warning::FileOrg(address - self.pc)));
                 }
@@ -401,9 +516,33 @@ impl Walk {
                 if let Some(label) = label {
                     self.define(label, self.pc, Kind::Fixed)?;
                 }
-                self.in_device = spec.is_some();
+                self.device = spec.as_ref().map(Paging::new);
                 if self.first_device.is_none() {
                     self.first_device = op.cloned();
+                }
+                Ok(None)
+            }
+            Some(Operation::DeviceSlot(slot)) => {
+                if let Some(label) = label {
+                    self.define(label, self.pc, Kind::Fixed)?;
+                }
+                let slot = usize::try_from(self.read(slot)?).ok();
+                if let (Some(device), Some(slot)) = (&mut self.device, slot)
+                    && slot < device.slots.len()
+                {
+                    device.current = slot;
+                }
+                Ok(None)
+            }
+            Some(Operation::DevicePage(page)) => {
+                if let Some(label) = label {
+                    self.define(label, self.pc, Kind::Fixed)?;
+                }
+                let page = usize::try_from(self.read(page)?).ok();
+                if let (Some(device), Some(page)) = (&mut self.device, page)
+                    && page < device.spec.pages
+                {
+                    device.slots[device.current] = page;
                 }
                 Ok(None)
             }
@@ -416,12 +555,10 @@ impl Walk {
                 };
                 let next = next_pc(op, self.pc, self.set, self.ext, 1, 0)
                     .map_err(|error| error.message)?;
-                if next != self.pc {
-                    self.written = true;
-                }
+                self.emitted += u64::try_from(next - self.pc).unwrap_or(0);
                 // Without a device SjASMPlus keeps counting past $FFFF,
                 // warning once as it writes the first byte there.
-                if self.in_device {
+                if self.device.is_some() {
                     self.pc = next & 0xFFFF;
                 } else {
                     if next > 0x1_0000 && !self.past_limit {
@@ -524,6 +661,10 @@ impl Walk {
                 }
                 _ => {}
             }
+        } else if self.last() && kind == Kind::Fixed {
+            // Only a line that pass 3 alone runs, as a `LUA` block gives,
+            // defines a label no pass before did.
+            return Err(format!("Label not found: {name}"));
         }
         self.symbols.insert(
             name.to_owned(),
@@ -584,6 +725,11 @@ impl Known for Walk {
     fn last_pass(&self) -> bool {
         self.last()
     }
+
+    #[cfg(feature = "lua")]
+    fn most_bytes(&self) -> Option<usize> {
+        self.giving.as_ref().map(|(_, most)| *most)
+    }
 }
 
 impl Host for Walk {
@@ -593,6 +739,10 @@ impl Host for Walk {
 
     fn evaluate(&mut self, expr: &SourceExpr) -> Result<i64, String> {
         self.now(expr).map(|(value, _)| value)
+    }
+
+    fn runs_lua(&self) -> bool {
+        cfg!(feature = "lua")
     }
 
     /// Which labels the program uses is not tracked yet.

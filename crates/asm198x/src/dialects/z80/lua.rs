@@ -222,8 +222,9 @@ impl<S: Z80Syntax> SjasmEval<'_, S> {
                 {
                     let empty = BTreeMap::new();
                     let seed = self.forward.as_ref().map_or(&empty, |f| &f.seed);
-                    let bytes = crate::engine::lua_memory_snapshot(out, seed, self.ext.is_some())
-                        .map_err(asm_error)?;
+                    let bytes =
+                        crate::engine::lua_memory_snapshot(out, seed, self.ext.is_some(), false)
+                            .map_err(asm_error)?;
                     self.lua_memory = Some((out.len(), bytes));
                 }
                 let bytes = &self.lua_memory.as_ref().expect("snapshot above").1;

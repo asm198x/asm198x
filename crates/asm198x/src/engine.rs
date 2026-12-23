@@ -746,12 +746,14 @@ pub(crate) struct Run {
 // section, and this is where it would go.
 
 /// Reuse the ordinary encoder and device replay for a Lua read at a source
-/// boundary. Forward values come from the previous SjASMPlus pass.
+/// boundary. Forward values come from the previous SjASMPlus pass. `lang198x`
+/// says which of the two SjASMPlus paths made the statements.
 #[cfg(feature = "lua")]
 pub(crate) fn lua_memory_snapshot(
     statements: &[Statement],
     seed: &BTreeMap<String, i64>,
     z80n: bool,
+    lang198x: bool,
 ) -> Result<Vec<u8>, AsmError> {
     let mut prefix = Vec::new();
     for (name, value) in seed {
@@ -804,7 +806,7 @@ pub(crate) fn lua_memory_snapshot(
         Vec::new(),
         &crate::dialects::Sjasmplus {
             z80n,
-            lang198x: false,
+            lang198x,
             raw: false,
             strict: Default::default(),
         },
