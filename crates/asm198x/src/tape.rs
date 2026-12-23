@@ -13,7 +13,7 @@
 //! guess wrong:
 //!
 //! - **The block name is the output path as given**, truncated to ten
-//!   characters and space-padded — not the program's name, and not the file
+//!   bytes and space-padded — not the program's name, and not the file
 //!   stem. `pasmo --tap x.asm sub/o.tap` names the block `sub/o.tap`.
 //! - **The stub's last line is conditional.** `RANDOMIZE USR` is emitted only
 //!   when the source gave an entry point with `end`; without one the loader
@@ -43,10 +43,6 @@ const TZX_VERSION: tzx::Version = tzx::Version::new(1, 13);
 
 /// The pause after each block, in milliseconds, as pasmo writes it.
 const TZX_PAUSE_MS: u16 = 1000;
-
-/// How long a tape block's name may be. Longer is truncated, shorter is
-/// space-padded — the header field is fixed width.
-const NAME_LEN: usize = 10;
 
 /// The BASIC line number the stub auto-starts from, which is also its first
 /// line.
@@ -83,6 +79,7 @@ pub fn tape(
         ));
     }
 
+    let too_long = |error: tap::EncodeError| AsmError::new(0, error.to_string());
     let mut blocks = Vec::new();
     if autorun {
         let basic = loader_stub(origin, asm.start);
@@ -98,7 +95,7 @@ pub fn tape(
     }
     let code = tap::Header::new(
         tap::HeaderKind::Code,
-        &clipped(name),
+        &header_name(name),
         asm.bytes.len() as u16,
         origin,
         0x8000,
@@ -107,14 +104,14 @@ pub fn tape(
     blocks.push(tap::TapBlock::data(asm.bytes.clone()));
 
     Ok(match format {
-        Tap => tap::encode(&blocks),
+        Tap => tap::encode(&blocks).map_err(too_long)?,
         Tzx => {
             // A TZX is the same block stream with each block introduced: the
             // type byte, the pause that follows it, and its length. The block's
             // own bytes — flag, payload, checksum — are the `.tap` ones.
             let mut framed = Vec::with_capacity(blocks.len());
             for block in &blocks {
-                let bytes = tap::encode(std::slice::from_ref(block));
+                let bytes = tap::encode(std::slice::from_ref(block)).map_err(too_long)?;
                 // `encode` writes each block behind its own 16-bit length,
                 // which TZX carries in its own header instead.
                 let payload = &bytes[2..];
@@ -131,13 +128,12 @@ pub fn tape(
 
 use TapeFormat::{Tap, Tzx};
 
-/// The name as it goes in a header: at most ten characters, space-padded.
-fn clipped(name: &str) -> String {
-    let mut out: String = name.chars().take(NAME_LEN).collect();
-    while out.chars().count() < NAME_LEN {
-        out.push(' ');
-    }
-    out
+/// A name for [`tap::Header`], which writes one byte for each `char`. The
+/// reference tools write the name's own bytes, so an `é` is the two bytes of
+/// its UTF-8 and a long name is cut at ten bytes, even inside a character.
+/// Measured on pasmo and SjASMPlus v1.24.0.
+pub(crate) fn header_name(name: &str) -> String {
+    name.bytes().map(char::from).collect()
 }
 
 /// pasmo's auto-run loader, tokenised as the Spectrum stores a BASIC program.
@@ -299,6 +295,15 @@ mod tests {
         assert_eq!(name("a.tap"), "a.tap     ");
         assert_eq!(name("ten1234567.tap"), "ten1234567");
         assert_eq!(name("sub/x.tap"), "sub/x.tap ");
+    }
+
+    /// A name outside ASCII goes in as its UTF-8 bytes, cut at ten bytes.
+    /// Expected bytes from `pasmo --tap`.
+    #[test]
+    fn a_name_outside_ascii_keeps_its_bytes() {
+        let name = |n: &str| image(TapeFormat::Tap, n, false)[4..14].to_vec();
+        assert_eq!(name("é.tap"), b"\xC3\xA9.tap    ");
+        assert_eq!(name("é€abcdefgh.tap"), b"\xC3\xA9\xE2\x82\xACabcde");
     }
 
     /// `RANDOMIZE USR` needs an address, so a source with no `end` gets a stub

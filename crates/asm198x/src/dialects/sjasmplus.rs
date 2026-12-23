@@ -3167,6 +3167,39 @@ mod tests {
         assert_eq!(&basic.artifacts[0].bytes[14..20], &[4, 0, 0x00, 0x80, 4, 0]);
     }
 
+    /// Expected bytes from SjASMPlus v1.24.0, which writes a name's UTF-8.
+    #[test]
+    fn savetap_keeps_the_bytes_of_a_name_outside_ascii() {
+        let out = asm(" DEVICE ZXSPECTRUM48\n ORG $8000\n DB 1\n \
+                       SAVETAP \"x.tap\",CODE,\"caf\u{e9} \u{20ac} 12\",$8000,1\n")
+        .expect("savetap");
+        assert_eq!(&out.artifacts[0].bytes[4..14], b"caf\xC3\xA9 \xE2\x82\xAC ");
+    }
+
+    /// SjASMPlus v1.24.0 writes a block too long for its length field with the
+    /// length wrapped, and refuses only a length over $FFFF.
+    #[test]
+    fn savetap_wraps_the_length_of_an_overlong_block_and_warns() {
+        let save = |len: u32| {
+            asm(&format!(
+                " DEVICE ZXSPECTRUM48\n ORG $8000\n DB 1\n SAVETAP \"x.tap\",CODE,\"n\",0,{len}\n"
+            ))
+        };
+        for (len, stored, warned) in [(65_533, 0xFFFF, 0), (65_534, 0, 1), (65_535, 1, 1)] {
+            let out = save(len).expect("saves");
+            let tape = &out.artifacts[0].bytes;
+            assert_eq!(tape.len(), 21 + 2 + len as usize + 2);
+            assert_eq!(u16::from_le_bytes([tape[21], tape[22]]), stored, "{len}");
+            let warnings = out
+                .warnings
+                .iter()
+                .filter(|w| w.to_string().contains("tape block"))
+                .count();
+            assert_eq!(warnings, warned, "{len}");
+        }
+        assert!(save(65_536).is_err());
+    }
+
     /// The forms that name no kind save a whole device's memory rather than a
     /// span, so they wait on the same fact a wide `SAVEBIN` does.
     #[test]

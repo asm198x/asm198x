@@ -1578,12 +1578,27 @@ fn assemble_once(
                 let len = length
                     .eval(&symbols, pc, s.line)
                     .map_err(|err| s.stamp(err))?;
+                if len > 0xFFFF {
+                    return Err(s.err("[SAVETAP] Values higher than FFFFh are not allowed"));
+                }
                 let memory = device_memory.as_ref().expect("device checked above");
                 let span = memory.read(at, len).map_err(|err| s.stamp(err))?;
+                if len > MAX_TAPE_SPAN {
+                    warnings.push(
+                        Warning::new(
+                            s.line,
+                            format!(
+                                "a tape block holds at most {MAX_TAPE_SPAN} bytes; SjASMPlus \
+                                 writes this one with a wrapped length, so the tape does not load"
+                            ),
+                        )
+                        .in_file(s.file),
+                    );
+                }
                 artifacts.push(Artifact {
                     name: file.clone(),
                     format: ArtifactFormat::Tap,
-                    bytes: tape_image(*kind, name, at, span),
+                    bytes: tape_image(*kind, name, at, span).map_err(|err| s.stamp(err))?,
                 });
             }
             // Rebinds where it stands, so a use below reads this value and a
@@ -2905,6 +2920,10 @@ fn cpr_image(pages: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
+/// The most bytes a tape block can hold: its 16-bit length also counts the
+/// flag and the parity.
+const MAX_TAPE_SPAN: i64 = 0xFFFF - 2;
+
 /// Wrap a span as a Spectrum tape: a ROM header block naming it, then the span.
 ///
 /// The two parameter words are the tape's, not ours, and SjASMPlus 1.21.0 was
@@ -2912,15 +2931,25 @@ fn cpr_image(pages: &[Vec<u8>]) -> Vec<u8> {
 /// second is `$8000`; for a `Program` the first is `$8000` — the value that
 /// means "no auto-start line", whatever start the directive was given — and
 /// the second is the length again.
-fn tape_image(kind: TapeKind, name: &str, at: i64, span: Vec<u8>) -> Vec<u8> {
+///
+/// A span over [`MAX_TAPE_SPAN`] is written as SjASMPlus v1.24.0 writes it,
+/// with its block length cut to 16 bits. The TAP crate refuses such a block,
+/// so the length is written here.
+fn tape_image(kind: TapeKind, name: &str, at: i64, span: Vec<u8>) -> Result<Vec<u8>, AsmError> {
     use format198x_sinclair_zx_spectrum_tap as tap;
     let len = span.len() as u16;
     let start = at as u16;
+    let name = &crate::tape::header_name(name);
     let header = match kind {
         TapeKind::Code => tap::Header::new(tap::HeaderKind::Code, name, len, start, 0x8000),
         TapeKind::Program => tap::Header::new(tap::HeaderKind::Program, name, len, 0x8000, len),
     };
-    tap::encode(&[header.block(), tap::TapBlock::data(span)])
+    let mut out =
+        tap::encode(&[header.block()]).map_err(|err| AsmError::new(0, err.to_string()))?;
+    let data = tap::TapBlock::data(span).tape_bytes();
+    out.extend_from_slice(&(data.len() as u16).to_le_bytes());
+    out.extend_from_slice(&data);
+    Ok(out)
 }
 
 /// Emit a [`Piece::Val`]: `width` bytes of `v` in the CPU's endianness. `signed`
