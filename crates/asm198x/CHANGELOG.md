@@ -9,13 +9,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.101](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.100...asm198x-v0.0.101) - 2026-12-23
 
-### Added
+### Changed
 
-- *(sjasmplus)* read SjASMPlus source as version 1.24.0 does
+- **SjASMPlus source is now read by Lang198x's front end,** which follows
+  SjASMPlus 1.24.0. `WHILE`, `UNDEFINE`, `DEFARRAY`, `IFUSED`, `OPT push`,
+  `OPT --syntax=f`, `out (c),0`, `abs`, `pair`, `exist`, `norel` and `u16` now
+  assemble, and so do the Next's instructions after `DEVICE ZXSPECTRUMNEXT`.
+  Warnings and errors use SjASMPlus's own words, and an error in a macro is
+  reported at the line of its body. Pairs of operands make an instruction each,
+  as in `ld b,4,c,6`
+  ([#1291](https://github.com/asm198x/asm198x/pull/1291)).
 
 ### Fixed
 
-- *(sjasmplus)* assemble SpecNext Invaders as SjASMPlus does
+- `--listing` shows the lines of included files again for SjASMPlus and
+  PasmoNext source
+  ([#1291](https://github.com/asm198x/asm198x/pull/1291)).
 
 ## [0.0.100](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.99...asm198x-v0.0.100) - 2026-12-23
 
