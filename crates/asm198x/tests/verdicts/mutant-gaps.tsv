@@ -2,8 +2,6 @@
 # Replay requires each listed case to still disagree with the reference;
 # a case that starts agreeing fails until its line is deleted here.
 # Recorded by the `mutant_refusals_record_from_*` tests in tests/conformance.rs.
-Z80	pasmonext	#1162	mutant: JP C,#$1234
-Z80	pasmonext	#1162	mutant: LD IXL,#$12
 Z80	sjasmplus	#1164	mutant: ADC #A,IYL
 Z80	sjasmplus	#1164	mutant: ADD #A,IXH
 Z80	sjasmplus	#1164	mutant: BIT 32768,(HL)
@@ -26,15 +24,6 @@ Z80	sjasmplus	#1164	mutant: RST 65536
 Z80	sjasmplus	#1164	mutant: SLA A,A
 Z80	sjasmplus	#1164	mutant: SRA H,H
 Z80	sjasmplus	#1164	mutant: SUB IXH,IXH
-Z80N	pasmonext	#1162	mutant: ADD BC,#$1234
-Z80N	pasmonext	#1162	mutant: ADD DE,#$1234
-Z80N	pasmonext	#1162	mutant: ADD HL,#$1234
-Z80N	pasmonext	#1162	mutant: ADD HL,A,A
-Z80N	pasmonext	#1162	mutant: NEXTREG #$12,$12
-Z80N	pasmonext	#1162	mutant: NEXTREG #$12,A
-Z80N	pasmonext	#1162	mutant: NEXTREG $12,#$12
-Z80N	pasmonext	#1162	mutant: PUSH #$1234
-Z80N	pasmonext	#1162	mutant: TEST #$12
 Z80N	sjasmplus	#1164	mutant: ADD #BC,$1234
 Z80N	sjasmplus	#1164	mutant: ADD #BC,A
 Z80N	sjasmplus	#1164	mutant: ADD #DE,$1234

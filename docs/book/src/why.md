@@ -52,8 +52,8 @@ fixture somebody wrote by hand.
 **It refuses what the reference refuses.** Every check above starts from source
 the reference accepts, so 9,839 mutants of that source, changed toward the
 invalid, are recorded too; the reference refused 7,232 of them. Replay requires
-us to refuse those as well. 46 cases where we do not yet are listed, under 2
-open issues, and a listed case that starts agreeing fails the build.
+us to refuse those as well. 35 cases where we do not yet are listed, under 1
+open issue, and a listed case that starts agreeing fails the build.
 
 **The curriculum assembles byte-identically.** 258 assembly sources from the
 Code198x curriculum, across the C64, the Amiga and the NES, in 295 comparisons.
