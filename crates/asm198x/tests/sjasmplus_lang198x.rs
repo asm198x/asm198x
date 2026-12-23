@@ -1,4 +1,4 @@
-//! The migration gate's second path for SjASMPlus: source read by Lang198x's
+//! The gate SjASMPlus's path is held to: source read by Lang198x's
 //! front end (`lang198x-z80-asm`) and laid out by the SjASMPlus walk.
 //!
 //! Every committed `sjasmplus` verdict is replayed through it, as
@@ -11,8 +11,8 @@
 //! warnings nor `DISPLAY` output are compared. A case may
 //! differ only if `fixtures/sjasmplus-lang198x-not-yet.tsv` names it, with
 //! the step of Lang198x's SjASMPlus plan that covers it, and a named verdict
-//! that matches fails the test, so the list only shrinks. The new path
-//! becomes the default once it is empty (step 6 of
+//! that matches fails the test, so the list only shrinks. It is empty, and
+//! this path is the default (step 6 of
 //! `docs/plans/2026-12-01-sjasmplus-lowering-and-walk.md` in
 //! `lang198x/z80-asm`).
 //!

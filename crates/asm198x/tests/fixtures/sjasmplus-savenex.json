@@ -1,6 +1,6 @@
 {
   "tool": "/usr/local/bin/sjasmplus",
-  "sha256": "454bfa33058d5a0f5323db1ee65bbdd2b5871f7d697c328e2ee1f1a950f0d78b",
+  "sha256": "25395417da2c0883677af8ff3a730e30cf349bae6d33713cfd3c62386e6d5259",
   "version": {
     "argv": [
       "/usr/local/bin/sjasmplus",
@@ -8,7 +8,7 @@
     ],
     "exit": 0,
     "stdout": "",
-    "stderr": "SjASMPlus Z80 Cross-Assembler v1.21.0 (https://github.com/z00m128/sjasmplus)\n"
+    "stderr": "SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus)\n"
   },
   "cases": [
     {
@@ -413,7 +413,7 @@
       ],
       "exit": 0,
       "stdout": "",
-      "stderr": "",
+      "stderr": "input.asm(6): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\n",
       "outputs": [
         {
           "name": "out.nex",
@@ -1693,7 +1693,7 @@
       ],
       "exit": 0,
       "stdout": "",
-      "stderr": "",
+      "stderr": "input.asm(8): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(12): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(16): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(20): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(24): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(28): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\n",
       "outputs": [
         {
           "name": "out.nex",
@@ -1726,7 +1726,7 @@
       ],
       "exit": 0,
       "stdout": "",
-      "stderr": "",
+      "stderr": "input.asm(8): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(12): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(16): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(20): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(24): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(28): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\n",
       "outputs": [
         {
           "name": "out.nex",
@@ -1759,7 +1759,7 @@
       ],
       "exit": 0,
       "stdout": "",
-      "stderr": "",
+      "stderr": "input.asm(8): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(12): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(16): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(20): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(24): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(28): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\n",
       "outputs": [
         {
           "name": "out.nex",
@@ -1792,7 +1792,7 @@
       ],
       "exit": 0,
       "stdout": "",
-      "stderr": "",
+      "stderr": "input.asm(8): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(12): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(16): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(20): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(24): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(28): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\n",
       "outputs": [
         {
           "name": "out.nex",
@@ -1825,7 +1825,7 @@
       ],
       "exit": 1,
       "stdout": "",
-      "stderr": "input.asm(32): error: [SAVENEX] it's too late to save this bank (correct order: 5, 2, 0, 1, 3, 4, 6, ...): 5\n",
+      "stderr": "input.asm(8): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(12): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(16): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(20): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(24): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(28): warning[fileorg]: ORG does not pad output file to reach target address, bytes skipped: -1\ninput.asm(32): error: [SAVENEX] it's too late to save this bank (correct order: 5, 2, 0, 1, 3, 4, 6, ...): 5\n",
       "outputs": [
         {
           "name": "out.nex",

@@ -365,7 +365,9 @@ where
             }
             "file_exists" => {
                 let name = String::from_lua_multi(args, lua)?;
-                (self.binaries)(&name).is_some().into_lua_multi(lua)
+                (self.binaries)(&name, self.file)
+                    .is_some()
+                    .into_lua_multi(lua)
             }
             "print" => {
                 let stringify: mlua::Function = lua.globals().get("tostring")?;

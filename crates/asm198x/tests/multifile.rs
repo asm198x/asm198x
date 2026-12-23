@@ -399,15 +399,16 @@ fn sjasmplus_device_range_errors_preserve_source_locations() {
                         "defs.inc",
                         format!(" MACRO broken\n {directive} {value}\n ENDM\n"),
                     ),
-                    "main.asm",
-                    3,
+                    // The body's line, as SjASMPlus reports it.
+                    "defs.inc",
+                    2,
                 ),
             ];
             for (source, loader, path, line) in cases {
                 let error = assemble_sjasmplus_files(&source, "main.asm", &loader)
                     .expect_err("index outside device range");
                 assert!(
-                    error.error.message.contains("is outside"),
+                    error.error.message.contains("must be in range"),
                     "{}",
                     error.error.message
                 );
@@ -505,7 +506,7 @@ fn depth_cap_fires_on_a_pathological_chain() {
     let src = "        include \"f0.inc\"\n";
     let e = assemble_sjasmplus_files(src, "main.asm", &loader).expect_err("too deep");
     assert!(
-        e.error.message.contains("nested"),
+        e.error.message.contains("nest more than 20 deep"),
         "names the depth problem: {}",
         e.error.message
     );
@@ -691,11 +692,12 @@ fn incbin_negative_offset_and_length_count_from_the_end() {
 }
 
 /// The `<file>` and bare spellings resolve like the quoted form for
-/// sjasmplus (probes t14/t15), including a bare name with an offset tail.
+/// sjasmplus (probes t14/t15), including a bare name with an offset tail. A
+/// bare name ends at a space: 1.24.0 looks for `data.bin,7` without one.
 #[test]
 fn incbin_angle_and_bare_spellings_resolve() {
     let loader = MemoryLoader::new().binary("data.bin", asset());
-    let src = "        org $8000\n        INCBIN <data.bin>\n        incbin data.bin,7\n";
+    let src = "        org $8000\n        INCBIN <data.bin>\n        incbin data.bin ,7\n";
     let r = assemble_sjasmplus_files(src, "main.asm", &loader).expect("assembles");
     let mut want = asset();
     want.push(0x17);
@@ -779,27 +781,22 @@ fn incbin_zero_length_emits_nothing_and_assembles() {
     }
 }
 
-/// An incbin pushing the image past 64K fails with the engine cap error
-/// carrying the *incbin's* span — proven inside an include, so the file is
-/// the include's, not the root's (the U2 mechanism).
+/// An incbin pushing the image past 64K is written, with the reference's
+/// warning at the *incbin's* line, inside the include.
 #[test]
-fn incbin_past_the_64k_cap_carries_the_directive_span() {
+fn incbin_past_the_64k_cap_warns_at_the_directive() {
     let loader = MemoryLoader::new()
         .text("art.inc", "        nop\n        incbin \"data.bin\"\n")
         .binary("data.bin", asset());
     let src = "        org $fffe\n        include \"art.inc\"\n";
-    let e = assemble_sjasmplus_files(src, "main.asm", &loader).expect_err("past 64K");
-    assert!(
-        e.error.message.contains("64K"),
-        "names the cap: {}",
-        e.error.message
-    );
-    let span = e.error.span.as_ref().expect("span present");
-    assert_eq!(span.line, 2, "the incbin's line inside art.inc");
+    let r = assemble_sjasmplus_files(src, "main.asm", &loader).expect("assembles");
+    assert_eq!(r.bytes.len(), 1 + asset().len());
+    let warning = r.warnings.first().expect("the 64K warning");
+    assert!(warning.message.contains("RAM limit exceeded"));
+    assert_eq!(warning.line, 2, "the incbin's line inside art.inc");
     assert_eq!(
-        e.source_map.file_table().get(span.file.0 as usize),
-        Some(&"art.inc".to_string()),
-        "the span names the include that holds the incbin"
+        r.files.get(warning.file.0 as usize).map(String::as_str),
+        Some("art.inc")
     );
 }
 
@@ -4528,8 +4525,7 @@ fn defines_thread_through_includes_both_ways() {
 
 /// A conditional block cannot span an include boundary, direction one: the
 /// `IF` sits in the includer and the `ENDIF` inside the include. The
-/// includer's own structure parse rejects it before the include is even
-/// consulted (the reference rejects both halves — probe p12).
+/// reference rejects both halves (probe p12), the include's `ENDIF` first.
 #[test]
 fn cross_file_endif_in_include_is_rejected() {
     let loader = MemoryLoader::new().text("tail.inc", "        ld a,9\n        ENDIF\n");
@@ -4537,17 +4533,20 @@ fn cross_file_endif_in_include_is_rejected() {
                \x20       IF 1\n\
                \x20       include \"tail.inc\"\n\
                \x20       ld b,1\n";
-    let e = assemble_sjasmplus_files(src, "main.asm", &loader).expect_err("unterminated IF");
+    let e = assemble_sjasmplus_files(src, "main.asm", &loader).expect_err("stray ENDIF");
     assert!(
-        e.error.message.contains("no matching `ENDIF`"),
-        "names the unterminated block: {}",
+        e.error.message.contains("this ENDIF has no IF before it"),
+        "names the stray ENDIF: {}",
         e.error.message
     );
-    let span = e.error.span.as_ref().expect("span at the IF head");
-    assert_eq!(span.line, 2, "points at the `IF` line");
+    let span = e.error.span.as_ref().expect("span at the ENDIF");
+    assert_eq!(span.line, 2, "the `ENDIF` line of tail.inc");
     assert_eq!(
-        e.source_map.file_table().first().map(String::as_str),
-        Some("main.asm")
+        e.source_map
+            .file_table()
+            .get(span.file.0 as usize)
+            .map(String::as_str),
+        Some("tail.inc")
     );
 }
 
@@ -4560,7 +4559,7 @@ fn cross_file_if_in_include_is_rejected() {
     let src = "        org $8000\n        include \"frag.inc\"\n";
     let e = assemble_sjasmplus_files(src, "main.asm", &loader).expect_err("unterminated IF");
     assert!(
-        e.error.message.contains("no matching `ENDIF`"),
+        e.error.message.contains("this IF has no ENDIF"),
         "names the unterminated block: {}",
         e.error.message
     );
@@ -4584,7 +4583,7 @@ fn stray_endif_in_the_root_is_rejected() {
     let src = "        org $8000\n        include \"frag.inc\"\n        ENDIF\n";
     let e = assemble_sjasmplus_files(src, "main.asm", &loader).expect_err("stray ENDIF");
     assert!(
-        e.error.message.contains("`ENDIF` without a matching `IF`"),
+        e.error.message.contains("this ENDIF has no IF before it"),
         "unexpected: {}",
         e.error.message
     );
@@ -4676,7 +4675,7 @@ fn mutually_recursive_defines_error_instead_of_exhausting_memory() {
     let src = "        DEFINE A B+B\n        DEFINE B A+A\n        db A\n";
     let e = assemble_sjasmplus(src).expect_err("recursive DEFINE");
     assert!(
-        e.message.contains("did not terminate"),
+        e.message.contains("longer than 2048 characters"),
         "the recursive-DEFINE diagnostic: {}",
         e.message
     );
@@ -4949,4 +4948,37 @@ fn rgbasm_macros_and_conditionals_are_read_in_order() {
             ),
         ],
     );
+}
+
+/// SjASMPlus looks for a binary beside the file that asks for it, and names a
+/// `CSPECTMAP` with no name after that file.
+#[test]
+fn sjasmplus_incbin_and_cspectmap_follow_the_file_that_asks() {
+    let dir = temp_tree("sjasmplus-beside");
+    std::fs::create_dir_all(dir.join("art")).expect("make art");
+    std::fs::write(dir.join("data.bin"), [1]).expect("write root data");
+    std::fs::write(dir.join("art/data.bin"), [2]).expect("write art data");
+    std::fs::write(
+        dir.join("art/part.inc"),
+        " incbin \"data.bin\"\n cspectmap\n",
+    )
+    .expect("write include");
+    let input = dir.join("main.asm").to_string_lossy().into_owned();
+    let src = " device zxspectrum48\n org $8000\n include \"art/part.inc\"\n incbin \"data.bin\"\n";
+    let loader = FsLoader::new(&dir, Vec::new());
+    let r = assemble_sjasmplus_files(src, &input, &loader).expect("assembles");
+    assert_eq!(r.bytes, [2, 1]);
+    assert_eq!(r.artifacts[0].name, "part.inc.map");
+}
+
+/// The Next's instructions follow the device, and a `DUP` index is its value
+/// at each turn even where the name is defined again below.
+#[test]
+fn sjasmplus_next_device_and_repeat_index() {
+    let next = " device zxspectrumnext\n org $8000\n nextreg 7,2\n mul d,e\n";
+    let r = assemble_sjasmplus(next).expect("the Next's instructions");
+    assert_eq!(r.bytes, [0xED, 0x91, 7, 2, 0xED, 0x30]);
+    assert!(assemble_sjasmplus(" nextreg 7,2\n").is_err());
+    let r = assemble_sjasmplus(" dup 2,i\n db i\n edup\ni equ 7\n").expect("a repeat");
+    assert_eq!(r.bytes, [0, 1]);
 }

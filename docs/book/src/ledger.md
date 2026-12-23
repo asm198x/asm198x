@@ -5,7 +5,7 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.100`
-- **Corpus hash:** `c2a3ea9e0ac45c6b0eaf575b33726a7b13de13adfbacb99cc759a5dcbd07ea55`
+- **Corpus hash:** `937f5f656c3b76bebcffe62ab0dc24d17d7d8e7e02314789717fb43281518f11`
 - **Pinned curriculum:** `e626033b23f3170c8ea9024fa800d7d6306d18f2` (2026-12-03)
 - **CPUs:** 33, holding 24799 verdict(s)
 
@@ -269,9 +269,7 @@ Form coverage: **798/798** (100.0%)
 | `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 798, fuzz 300, mutant 300, pattern 589, probe 248 |
 | `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 798, fuzz 200, mutant 300, probe 205 |
 
-Tracked divergences — differences we know about and check:
-
-- `issue-1208` — 9 case(s)
+No tracked divergences.
 
 ## Z8000
 

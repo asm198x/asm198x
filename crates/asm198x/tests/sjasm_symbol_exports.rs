@@ -45,9 +45,10 @@ fn last_request_wins_and_virtual_labels_keep_logical_addresses() {
     assert_eq!(text(&result.artifacts[1].bytes), ":8000 code\n");
     assert!(assemble_sjasmplus(" CSPECTMAP \"bad.map\"\n").is_err());
     assert!(assemble_sjasmplus(" DEVICE ZXSPECTRUM48\n LABELSLIST\n").is_err());
+    // SjASMPlus 1.24.0 accepts a value defined below.
     assert!(
         assemble_sjasmplus(" DEVICE ZXSPECTRUM48\n LABELSLIST \"x\",future\nfuture EQU 1\n")
-            .is_err()
+            .is_ok()
     );
 }
 

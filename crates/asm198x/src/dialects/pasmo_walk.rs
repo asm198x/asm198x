@@ -120,6 +120,7 @@ pub(crate) fn statements_multi(
     z80n: bool,
     options: &Options,
 ) -> Result<(Vec<Statement>, Vec<Warning>), AsmError> {
+    let named = loader;
     let loader = &FromRunFolder(loader);
     let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
     let mut files = vec![FileId(0)];
@@ -144,7 +145,7 @@ pub(crate) fn statements_multi(
             .unwrap_or_default();
         let line = u32::try_from(before.matches('\n').count() + 1).unwrap_or(u32::MAX);
         if let (Some(&id), Some(&from)) = (files.get(index), files.get(parent.get() as usize)) {
-            map.set_included_from(id, from, line);
+            super::record_include(map, named, id, from, line);
         }
     }
     let mut binaries = |name: &str| loader.load_binary(name, None).ok();

@@ -1,4 +1,4 @@
-//! SjASMPlus 1.24.0 through Lang198x's Z80 front end, as a second path.
+//! SjASMPlus 1.24.0 through Lang198x's Z80 front end.
 //!
 //! `lang198x-z80-asm`'s SjASMPlus runner reads the source a piece at a time,
 //! as SjASMPlus does, and runs its defines, conditionals, macros and repeats;
@@ -10,9 +10,10 @@
 //! It follows Lang198x's SjASMPlus plan
 //! (`docs/plans/2026-12-01-sjasmplus-lowering-and-walk.md` in
 //! `lang198x/z80-asm`). `LUA` blocks run in `lua.rs`. A form the front end
-//! does not lower yet stops here with an error that names this path. The gate
-//! in `tests/sjasmplus_lang198x.rs` names each verdict that differs, and there
-//! are none. The shared Z80 core stays the default until step 6.
+//! does not lower yet stops here with an error that says the gap is ours. The
+//! gate in `tests/sjasmplus_lang198x.rs` names each verdict that differs, and
+//! there are none. The formatter still reads source through the shared Z80
+//! core.
 
 #[cfg(feature = "lua")]
 mod lua;
@@ -39,8 +40,32 @@ const ROOT: &str = "<source>";
 /// program: `decisions/forward-conditions-and-passes.md`.
 const PASSES: u8 = 3;
 
-/// What this path says where it has not caught up with SjASMPlus.
-const NOT_YET: &str = "(Lang198x's SjASMPlus front end)";
+/// What is said of source SjASMPlus accepts and this path does not yet.
+const NOT_YET: &str = "SjASMPlus accepts it, and asm198x does not implement it yet";
+
+/// The error a front-end problem makes. One that is this path's gap rather
+/// than the source's says so, and has its own code.
+fn refusal(at: Span, diagnostic: &syntax::Diagnostic) -> AsmError {
+    if diagnostic.kind() != DiagnosticKind::Unsupported {
+        return AsmError::at(at, diagnostic.message().to_owned());
+    }
+    // The front end's words end in what it has not done yet. Its limits,
+    // such as how deep macros nest, say what they are themselves.
+    let message = diagnostic.message();
+    let gap = [" lowered yet", " supported yet"]
+        .iter()
+        .any(|words| message.contains(words));
+    let message = if gap {
+        let message = message.replace("not lowered yet", "not supported here");
+        format!(
+            "{}: {NOT_YET}",
+            message.replace("not supported yet", "not supported here")
+        )
+    } else {
+        message.to_owned()
+    };
+    AsmError::at(at, message).with_code(crate::contract::Code::UnsupportedFeature)
+}
 
 /// What a walk gives: the statements, the warnings, and each file and line
 /// where SjASMPlus's `OPT --syntax=w` makes a warning an error.
@@ -52,7 +77,43 @@ type Output = (Vec<Statement>, Vec<Warning>);
 /// Statements for a single source, with no includes. `raw` is whether the
 /// caller writes the file SjASMPlus's `--raw` names.
 pub(crate) fn statements(source: &str, z80n: bool, raw: bool) -> Result<Walked, AsmError> {
-    Walk::new(z80n, raw).run(source, &mut |_| None, &mut |_| None)
+    // This entry assembles one file, so a file the source reads points at
+    // the multi-file entry, as every dialect's single-source entry does.
+    let included = RefCell::new(Vec::new());
+    let binary = RefCell::new(Vec::new());
+    let mut load = |name: &str| {
+        included.borrow_mut().push(name.to_owned());
+        None
+    };
+    let mut binaries = |name: &str, _| {
+        binary.borrow_mut().push(name.to_owned());
+        None
+    };
+    Walk::new(z80n, raw)
+        .run(source, &mut load, &mut binaries)
+        .map_err(|mut error| {
+            let named = |names: &RefCell<Vec<String>>, wording: &dyn Fn(&str) -> String| {
+                let names = names.borrow();
+                names
+                    .iter()
+                    .find(|name| error.message == wording(name))
+                    .cloned()
+            };
+            let found = named(&included, &|name| format!("`{name}` was not found"))
+                .map(|name| ("include", name, "includes"))
+                .or_else(|| {
+                    named(&binary, &|name| format!("opening file: {name}"))
+                        .map(|name| ("incbin", name, "binary inclusions"))
+                });
+            if let Some((directive, name, what)) = found {
+                error.message = format!(
+                    "cannot resolve `{directive} \"{name}\"` here — the single-source API \
+                     assembles one file; use the multi-file entry point (the CLI resolves \
+                     {what} automatically)"
+                );
+            }
+            error
+        })
 }
 
 /// Statements for the program whose root `map` holds, reading the files it
@@ -68,20 +129,44 @@ pub(crate) fn statements_multi(
     let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
     let walk = Walk::new(z80n, raw);
     let files = Rc::clone(&walk.files);
+    let includes = Rc::clone(&walk.includes);
+    let paths = Rc::clone(&walk.paths);
+    paths
+        .borrow_mut()
+        .extend(map.path(FileId(0)).map(|path| (0, path.to_owned())));
     let mut load = |path: &str| {
         let id = map.load(loader, path, FileId(0), 0).ok()?;
         files.borrow_mut().insert(path.to_owned(), id);
+        paths
+            .borrow_mut()
+            .extend(map.path(id).map(|path| (id.0, path.to_owned())));
         map.contents(id).map(str::to_owned)
     };
-    let mut binaries = |name: &str| loader.load_binary(name, None).ok();
-    walk.run(&root, &mut load, &mut binaries)
+    // SjASMPlus looks for a binary beside the file that asks for it.
+    let mut binaries = |name: &str, from: FileId| {
+        let paths = paths.borrow();
+        loader
+            .load_binary(name, paths.get(&from.0).map(String::as_str))
+            .ok()
+    };
+    let walked = walk.run(&root, &mut load, &mut binaries);
+    let mut found: Vec<_> = includes
+        .borrow()
+        .iter()
+        .map(|(&id, &at)| (id, at))
+        .collect();
+    found.sort_by_key(|&(id, _)| id);
+    for (id, (from, line)) in found {
+        super::record_include(map, loader, FileId(id), from, line);
+    }
+    walked
 }
 
 /// A file the runner reads, by the path it opened it at.
 type Load<'a> = &'a mut dyn FnMut(&str) -> Option<String>;
 
-/// A binary file `INCBIN` reads, by name.
-type Binaries<'a> = &'a mut dyn FnMut(&str) -> Option<Vec<u8>>;
+/// A binary file `INCBIN` reads, by name, and the file that asks for it.
+type Binaries<'a> = &'a mut dyn FnMut(&str, FileId) -> Option<Vec<u8>>;
 
 /// How a symbol was defined.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -136,6 +221,12 @@ struct Walk {
     /// The file each path the runner opened is in the source map, which
     /// the root, `ROOT`, is not: it is file 0.
     files: Rc<RefCell<HashMap<String, FileId>>>,
+    /// Each file's path in the source map, by the number there.
+    paths: Rc<RefCell<HashMap<u32, String>>>,
+    /// The file and line that first included each file.
+    includes: Rc<RefCell<HashMap<u32, (FileId, u32)>>>,
+    /// How many of the runner's files `includes` has been told of.
+    noted_files: usize,
     /// The warnings SjASMPlus gives before its last pass only, as its
     /// `W_EARLY` ones, from the passes so far, in order.
     early: Vec<Warning>,
@@ -148,6 +239,9 @@ struct Walk {
     emitted: u64,
     /// How many lines this pass has applied.
     lines: u64,
+    /// The `DUP` indices set since the last line, which the engine is given
+    /// before the next.
+    indices: Vec<(String, i64)>,
     /// The warnings the walk itself has given for the line being applied.
     noted: Vec<Note>,
     /// The device set, if any, which keeps the address in its 64K.
@@ -204,15 +298,19 @@ impl Walk {
             profile,
             cpu: if z80n { Cpu::Z80N } else { Cpu::Z80 },
             set: &isa::z80::SET,
-            ext: z80n.then_some(&isa::z80::NEXT),
+            ext: Some(&isa::z80::NEXT),
             pass: 1,
             symbols: HashMap::new(),
             pc: 0,
             files: Rc::default(),
+            paths: Rc::default(),
+            includes: Rc::default(),
+            noted_files: 1,
             early: Vec::new(),
             raw,
             emitted: 0,
             lines: 0,
+            indices: Vec::new(),
             noted: Vec::new(),
             device: None,
             past_limit: false,
@@ -331,7 +429,9 @@ impl Walk {
     {
         loop {
             let line = runner.next_line(self);
-            self.check(runner)?;
+            self.note_includes(runner);
+            self.check(runner)
+                .map_err(|error| self.cycle(runner, error))?;
             // The runner's warnings, for what it read to reach this line,
             // come before the line's own. An early one is kept from the
             // passes before the last, any other from the last.
@@ -370,6 +470,12 @@ impl Walk {
             {
                 at = given;
             }
+            let indices = std::mem::take(&mut self.indices);
+            if let Some((statements, _)) = out.as_deref_mut() {
+                statements.extend(indices.into_iter().map(|(name, value)| {
+                    statement(&at, Some(name), Some(Operation::Set(Expr::Num(value))))
+                }));
+            }
             if self.last() && line.warnings_are_errors() {
                 self.strict.insert((at.file.0, at.line as usize));
             }
@@ -378,17 +484,17 @@ impl Walk {
                 self.run_lua(&line, block, &at, runner, &mut *binaries, out)?;
                 continue;
             }
-            let lowered = lower::line(&line, &self.profile, self.cpu, self, &mut *binaries)
+            // The file being read, which a macro's body may not be in.
+            let reading = at
+                .expansion_frames
+                .last()
+                .map_or(at.file, |frame| frame.invoked_at.file);
+            let mut binary = |name: &str| binaries(name, reading);
+            let mut lowered = lower::line(&line, &self.profile, self.cpu, self, &mut binary)
                 .map_err(|diagnostic| {
                     let span = syntax::Span::new(line.text(), diagnostic.range());
-                    let message = match diagnostic.kind() {
-                        DiagnosticKind::Unsupported => {
-                            format!("{} {NOT_YET}", diagnostic.message())
-                        }
-                        _ => diagnostic.message().to_owned(),
-                    };
                     let mut error =
-                        AsmError::at(locate(runner, &self.files.borrow(), span), message);
+                        refusal(locate(runner, &self.files.borrow(), span), &diagnostic);
                     if let Some(span) = error.span.as_mut() {
                         span.expansion_frames = frames(runner, &self.files.borrow(), &line);
                     }
@@ -398,9 +504,14 @@ impl Walk {
             {
                 return Err(AsmError::at(
                     at,
-                    format!("this line is not assembled yet {NOT_YET}"),
-                ));
+                    format!("this line is not supported here: {NOT_YET}"),
+                )
+                .with_code(crate::contract::Code::UnsupportedFeature));
             }
+            for item in &mut lowered.items {
+                self.name_map(item.op.as_mut(), reading);
+            }
+            let rewinds = lowered.warned.contains(&lower::Warning::NegativeBlock);
             // A warning SjASMPlus gives once an assembly is kept the first
             // time only.
             let repeated: Vec<String> = lowered
@@ -415,9 +526,17 @@ impl Walk {
                 .filter(|message| !repeated.contains(message))
                 .collect();
             for item in lowered.items {
-                let value = self
-                    .apply(item.label.as_deref(), item.op.as_ref())
-                    .map_err(|message| AsmError::at(at.clone(), message))?;
+                let value = match item.op.as_ref() {
+                    // A negative `BLOCK` moves the address back with none of
+                    // `ORG`'s warnings.
+                    Some(Operation::Org(Expr::Num(address))) if rewinds => {
+                        self.pc = *address;
+                        None
+                    }
+                    op => self
+                        .apply(item.label.as_deref(), op)
+                        .map_err(|message| AsmError::at(at.clone(), message))?,
+                };
                 if let Some((statements, _)) = out.as_deref_mut() {
                     // The engine reads an `EQU` or `DEFL` value where it
                     // stands, so one defined from a name further on would
@@ -455,6 +574,77 @@ impl Walk {
         }
     }
 
+    /// Records where each file the runner has opened was included.
+    fn note_includes<L>(&mut self, runner: &Runner<L>)
+    where
+        L: FnMut(&str) -> Option<String>,
+    {
+        if self.pass != 1 {
+            return;
+        }
+        let files = self.files.borrow();
+        for file in self.noted_files..runner.file_count() {
+            let Some(file) = u32::try_from(file).ok().map(syntax::FileId::new) else {
+                return;
+            };
+            let id = runner.path(file).and_then(|path| files.get(path));
+            if let (Some(&id), Some(at)) = (id, runner.included_at(file)) {
+                let at = in_file(runner, &files, at);
+                self.includes
+                    .borrow_mut()
+                    .entry(id.0)
+                    .or_insert((at.file, at.line));
+            }
+        }
+        self.noted_files = runner.file_count();
+    }
+
+    /// Gives the error for includes nested too deep the files that include
+    /// each other, if some do. SjASMPlus says only that they are too deep.
+    fn cycle<L>(&self, runner: &Runner<L>, mut error: AsmError) -> AsmError
+    where
+        L: FnMut(&str) -> Option<String>,
+    {
+        if !error.message.starts_with("includes nest more than") {
+            return error;
+        }
+        let files = self.files.borrow();
+        let paths = self.paths.borrow();
+        // The deepest file is the last opened; each was asked for by the one
+        // before.
+        let mut stack = Vec::new();
+        let mut file = u32::try_from(runner.file_count().saturating_sub(1)).ok();
+        while let Some(number) = file {
+            let number = syntax::FileId::new(number);
+            let id = runner.path(number).and_then(|path| files.get(path));
+            stack.push(id.copied().unwrap_or(FileId(0)));
+            file = runner.included_at(number).map(|at| at.file.get());
+        }
+        stack.reverse();
+        let again = (1..stack.len()).find(|&at| stack[..at].contains(&stack[at]));
+        if let Some(again) = again {
+            let names: Vec<&str> = stack[..=again]
+                .iter()
+                .map(|id| paths.get(&id.0).map_or("?", String::as_str))
+                .collect();
+            error.message = format!("include cycle: {}", names.join(" -> "));
+        }
+        error
+    }
+
+    /// Names a `CSPECTMAP` written with no name after the file `reading`, as
+    /// SjASMPlus does, without its folder.
+    fn name_map(&self, op: Option<&mut Operation>, reading: FileId) {
+        if let Some(Operation::SymbolMap { name, .. }) = op
+            && name.is_empty()
+        {
+            let paths = self.paths.borrow();
+            let path = paths.get(&reading.0).map_or("input.asm", String::as_str);
+            let file = path.rsplit(['/', '\\']).next().unwrap_or(path);
+            *name = format!("{file}.map");
+        }
+    }
+
     /// Where the script giving the line being run is, if one is.
     fn given_at(&self) -> Option<Span> {
         #[cfg(feature = "lua")]
@@ -472,13 +662,9 @@ impl Walk {
             return Ok(());
         };
         let span = syntax::Span::new(text, diagnostic.range());
-        let message = match diagnostic.kind() {
-            DiagnosticKind::Unsupported => format!("{} {NOT_YET}", diagnostic.message()),
-            _ => diagnostic.message().to_owned(),
-        };
-        Err(AsmError::at(
+        Err(refusal(
             locate(runner, &self.files.borrow(), span),
-            message,
+            &diagnostic,
         ))
     }
 
@@ -496,6 +682,10 @@ impl Walk {
                 Ok(Some(value))
             }
             Some(Operation::Set(value)) => {
+                // Every pass after the first has a value for the name.
+                if self.pass == 1 && self.forward(value) {
+                    return Err("Forward reference".to_owned());
+                }
                 let value = self.read(value)?;
                 self.define(label.unwrap_or_default(), value, Kind::Defl)?;
                 Ok(Some(value))
@@ -635,20 +825,18 @@ impl Walk {
         }
     }
 
-    /// Defines `name`. A label or `EQU` is defined once a pass, and a
-    /// `DEFL` name may be set again, but neither becomes the other.
+    /// Defines `name`. A label or `EQU` is defined once a pass, and nothing
+    /// in the pass may define its name again. A `DEFL` name may be set again,
+    /// or become a label or `EQU`.
     fn define(&mut self, name: &str, value: i64, kind: Kind) -> Result<(), String> {
         if let Some(old) = self.symbols.get(name) {
             match (old.kind, kind) {
-                (Kind::Fixed, Kind::Fixed) if old.pass == self.pass => {
+                (Kind::Fixed, _) if old.pass == self.pass => {
                     return Err(format!("Duplicate label: {name}"));
                 }
-                (Kind::Fixed, Kind::Defl) | (Kind::Defl, Kind::Fixed) => {
-                    return Err(format!("Label already defined differently: {name}"));
-                }
-                // SjASMPlus keeps pass 2's values and warns where the last
+                // SjASMPlus keeps the values it has and warns where the last
                 // pass gives another.
-                (Kind::Fixed, Kind::Fixed) if self.last() && old.value != value => {
+                (_, Kind::Fixed) if self.last() && old.value != value => {
                     // A temporary label is named `number:n`.
                     self.noted.push(if name.contains(':') {
                         Note::Text("Temporary label has different address".to_owned())
@@ -764,7 +952,9 @@ impl Host for Walk {
 
     /// A `DUP` index is a `DEFL` name.
     fn set_index(&mut self, name: &str, value: i64) -> Result<(), String> {
-        self.define(name, value, Kind::Defl)
+        self.define(name, value, Kind::Defl)?;
+        self.indices.push((name.to_owned(), value));
+        Ok(())
     }
 }
 
@@ -825,8 +1015,10 @@ fn statement(at: &Span, label: Option<String>, op: Option<Operation>) -> Stateme
         op,
         operand_span: Some(at.clone()),
         xor_mask: 0,
-        instruction_set: None,
-        extension_set: None,
+        // Lowering refuses the Next's instructions where they are off, and
+        // the source may turn them on part way down.
+        instruction_set: Some(&isa::z80::SET),
+        extension_set: Some(&isa::z80::NEXT),
     }
 }
 
@@ -846,7 +1038,9 @@ mod tests {
         walk.define("x", 2, Kind::Fixed).expect("again in pass 2");
         walk.define("n", 1, Kind::Defl).expect("defl");
         walk.define("n", 2, Kind::Defl).expect("defl again");
-        assert!(walk.define("n", 3, Kind::Fixed).is_err());
+        walk.define("n", 3, Kind::Fixed)
+            .expect("a DEFL name made a label");
+        assert!(walk.define("n", 3, Kind::Defl).is_err());
         assert!(walk.define("x", 3, Kind::Defl).is_err());
     }
 

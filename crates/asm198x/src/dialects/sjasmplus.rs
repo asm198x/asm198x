@@ -116,7 +116,7 @@ pub const DIRECTIVES: &[Directive] = &[
         id: "conditional",
         pattern: Pattern::Sigilled {
             sigil: '.',
-            names: &["if", "ifn", "ifdef", "ifndef"],
+            names: &["if", "ifn", "ifdef", "ifndef", "ifused", "ifnused"],
             required: false,
         },
         category: Category::Operation,
@@ -187,6 +187,25 @@ pub const DIRECTIVES: &[Directive] = &[
     Directive {
         id: "ends",
         pattern: Pattern::Exact(&["ends"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "define-family",
+        pattern: Pattern::Sigilled {
+            sigil: '.',
+            names: &["undefine", "defarray"],
+            required: false,
+        },
+        category: Category::Operation,
+    },
+    // Named by its opener: `ENDW` is part of the block.
+    Directive {
+        id: "while",
+        pattern: Pattern::Sigilled {
+            sigil: '.',
+            names: &["while"],
+            required: false,
+        },
         category: Category::Operation,
     },
     // What sjasmplus has here and we do not.
@@ -308,26 +327,18 @@ pub const DIRECTIVES: &[Directive] = &[
             names: &[
                 "binary",
                 "bplist",
-                "defarray",
                 "defdevice",
                 "dephase",
                 "disp",
                 "emptytap",
                 "emptytrd",
                 "encoding",
-                "endm",
                 "endt",
-                "endw",
                 "ent",
-                "exa",
-                "exd",
                 "export",
                 "fpos",
-                "ifnused",
-                "ifused",
                 "inchob",
                 "inctrd",
-                "inf",
                 "insert",
                 "mmu",
                 "outend",
@@ -351,9 +362,7 @@ pub const DIRECTIVES: &[Directive] = &[
                 "tapend",
                 "tapout",
                 "textarea",
-                "undefine",
                 "unphase",
-                "while",
             ],
             required: false,
         },
@@ -364,8 +373,8 @@ pub const DIRECTIVES: &[Directive] = &[
 pub(crate) struct Sjasmplus {
     pub(crate) z80n: bool,
     /// Whether to read the source with Lang198x's front end and the
-    /// SjASMPlus walk, rather than the shared Z80 core: the second path the
-    /// migration gate measures.
+    /// SjASMPlus walk, as every assembly does. The formatter alone still
+    /// reads source through the shared Z80 core.
     pub(crate) lang198x: bool,
     /// Whether the caller writes the file SjASMPlus's `--raw` names. On the
     /// Lang198x path, an `ORG` that jumps after bytes are written warns
@@ -399,7 +408,7 @@ impl Dialect for Sjasmplus {
     }
 
     /// Lang198x's path counts addresses as SjASMPlus does without a device:
-    /// past $FFFF, its raw output going on. The frozen path keeps 64K.
+    /// past $FFFF, its raw output going on. The shared core keeps 64K.
     fn address_bits(&self) -> u32 {
         if self.lang198x { 32 } else { 16 }
     }
@@ -2475,7 +2484,10 @@ mod tests {
         );
         for source in ["\tdw 1F\n", "\tld hl,1F+0\n", "\tld hl,(1F)\n"] {
             let error = asm(source).expect_err("F is not a general expression suffix");
-            assert!(error.to_string().contains("invalid number `1F`"), "{error}");
+            assert!(
+                error.to_string().contains("`1F` is not a valid number"),
+                "{error}"
+            );
         }
         let error = asm("1\tequ 5\n").expect_err("number EQU");
         assert!(error.to_string().contains("address labels only"), "{error}");
@@ -2583,14 +2595,14 @@ mod tests {
         assert!(e.to_string().contains("without"), "{e}");
         // Probed: `[STRUCT] Unexpected end of structure`.
         let e = asm("\tSTRUCT W\nf BYTE 0\n").expect_err("never closed");
-        assert!(e.to_string().contains("never closed"), "{e}");
+        assert!(e.to_string().contains("Unexpected end of structure"), "{e}");
         // Probed: `[STRUCT] Unexpected: ld a,1` — a statement is not a member.
         let e = asm("\tSTRUCT Q\nf BYTE 0\n\tld a,1\n\tENDS\n").expect_err("not a member");
-        assert!(e.to_string().contains("not a member"), "{e}");
+        assert!(e.to_string().contains("[STRUCT] Unexpected: ld a,1"), "{e}");
         // Probed: `Duplicate label: D.f` — the exported constants collide the
         // way any duplicate label does.
         let e = asm("\tSTRUCT D\nf BYTE 0\nf BYTE 0\n\tENDS\n\tdb D\n").expect_err("duplicate");
-        assert!(e.to_string().contains("duplicate"), "{e}");
+        assert!(e.to_string().contains("Duplicate label: D.f"), "{e}");
     }
 
     /// #477: a structure's definition emits nothing — bytes begin with the
@@ -2675,12 +2687,12 @@ mod tests {
     #[test]
     fn a_symbol_no_pass_defines_is_an_error_on_the_last_pass() {
         let e = asm("\tDS nothere\n\tnop\n").expect_err("refused");
-        assert!(e.to_string().contains("label not found: `nothere`"), "{e}");
+        assert!(e.to_string().contains("Label not found: nothere"), "{e}");
         let e = asm("\tIF nothere\n\tnop\n\tENDIF\n").expect_err("refused");
-        assert!(e.to_string().contains("label not found: `nothere`"), "{e}");
+        assert!(e.to_string().contains("Label not found: nothere"), "{e}");
     }
 
-    /// The reference warns `Negative BLOCK?` and moves the counter backwards,
+    /// The reference warns `Negative BLOCK moves PC backwards` and moves the counter backwards,
     /// while its raw output remains unchanged.
     #[test]
     fn a_negative_ds_count_rewinds_the_counter_without_rewinding_output() {
@@ -2688,12 +2700,15 @@ mod tests {
         assert_eq!(r.bytes, vec![1, 2, 3]);
         assert_eq!(r.symbols.get("here"), Some(&0x101));
         assert_eq!(r.warnings.len(), 1);
-        assert_eq!(r.warnings[0].message, "Negative BLOCK?");
+        assert_eq!(r.warnings[0].message, "Negative BLOCK moves PC backwards");
 
         let wrapped = asm("\tORG 0\n\tBLOCK -2,$ff\nhere:\n\tDB 9\n").expect("wraps");
         assert_eq!(wrapped.bytes, vec![9], "a negative block emits no fill");
         assert_eq!(wrapped.symbols.get("here"), Some(&0xfffe));
-        assert_eq!(wrapped.warnings[0].message, "Negative BLOCK?");
+        assert_eq!(
+            wrapped.warnings[0].message,
+            "Negative BLOCK moves PC backwards"
+        );
     }
 
     #[test]
@@ -2795,9 +2810,9 @@ mod tests {
     fn a_struct_initialiser_with_too_many_values_is_refused() {
         let hb = "\tSTRUCT Hb\nx0\tBYTE 0\ny0\tBYTE 1\n\tENDS\n";
         let e = asm(&format!("{hb}a\tHb {{ 1, 2, 3 }}\n")).expect_err("too many");
-        assert!(e.to_string().contains("too many"), "{e}");
-        let e = asm(&format!("{hb}a\tHb {{ 1, 2\n")).expect_err("unclosed");
         assert!(e.to_string().contains("closing }"), "{e}");
+        let e = asm(&format!("{hb}a\tHb {{ 1, 2\n")).expect_err("unclosed");
+        assert!(e.to_string().contains("expected `}`"), "{e}");
         let e = asm(&format!("{hb}a\tHb 1, 2, 3\n")).expect_err("too many, unbraced");
         assert!(e.to_string().contains("too many"), "{e}");
     }
@@ -2834,10 +2849,10 @@ mod tests {
         assert_eq!(r.bytes, vec![0x11, 0x22, 0x33, 0x44]);
         // Without a brace the list ends with the line.
         let e = asm(&format!("{hb}a\tHitbox $11,\n\t$22, $33, $44\n")).expect_err("no brace");
-        assert!(e.to_string().contains("unknown instruction"), "{e}");
+        assert!(e.to_string().contains("expected an instruction"), "{e}");
         // A brace still open at the end of the source is refused.
         let e = asm(&format!("{hb}a\tHitbox {{ $11,\n\t$22,\n")).expect_err("unclosed");
-        assert!(e.to_string().contains("closing }"), "{e}");
+        assert!(e.to_string().contains("expected `}`"), "{e}");
         // A DEFINE substitutes on a continuation line as it does anywhere.
         let r =
             asm(&format!("{hb}\tDEFINE V $42\na\tHitbox {{ $11,\n\tV }}\n")).expect("assembles");
@@ -2876,10 +2891,10 @@ mod tests {
         // A group the embedded member cannot take is left over, and refused.
         let e =
             asm(&format!("{defs}a\tOut {{ $11, $22, {{$33}}, $44 }}\n")).expect_err("misplaced");
-        assert!(e.to_string().contains("embedded structure"), "{e}");
+        assert!(e.to_string().contains("closing }"), "{e}");
         let e = asm(&format!("{defs}a\tOut {{ $11, {{$22, $33, $34}}, $44 }}\n"))
             .expect_err("too many");
-        assert!(e.to_string().contains("too many"), "{e}");
+        assert!(e.to_string().contains("closing }"), "{e}");
     }
     /// #557: a macro is visible from its definition to the end of the
     /// assembly, whichever file defines it and whichever invokes it — probed
@@ -2949,11 +2964,15 @@ mod tests {
         let e = asm("\tMACRO SHOW\n\tnop\n\tENDM\n\tMACRO SHOW\n\tld a,1\n\tENDM\n\tSHOW\n")
             .expect_err("duplicate");
         assert_eq!(e.line, 4, "{e}");
-        assert!(e.to_string().contains("duplicate macro name `SHOW`"), "{e}");
+        assert!(
+            e.to_string()
+                .contains("the macro `SHOW` is already defined"),
+            "{e}"
+        );
         // A definition left open is reported against its header.
         let e = asm("\tnop\n\tMACRO SHOW\n\tnop\n").expect_err("open");
         assert_eq!(e.line, 2, "{e}");
-        assert!(e.to_string().contains("no matching `endm`"), "{e}");
+        assert!(e.to_string().contains("this MACRO has no ENDM"), "{e}");
     }
 
     /// #551: column 0 is the label column, without exception — a directive
@@ -3033,14 +3052,14 @@ mod tests {
             vec![0xED, 0x91, 0x07, 0x02]
         );
 
-        let err = asm("\topt push\n").expect_err("unsupported option state");
-        assert!(err.to_string().contains("has not implemented"), "{err}");
+        assert!(asm("\topt push\n").is_ok());
+        let err = asm("\topt --dirbol\n").expect_err("unsupported option state");
+        assert!(err.to_string().contains("does not implement"), "{err}");
     }
 
     /// `SLDOPT COMMENT` changes only the optional native `.sld` sidecar: the
-    /// same four data bytes assemble with and without it. Its type spelling is
-    /// nevertheless case-sensitive in SjASMPlus 1.21.0, so accepting it as
-    /// inert must not make the grammar more permissive.
+    /// same data bytes assemble with and without it. SjASMPlus 1.24.0 reads its
+    /// type all in capitals or all in small letters, and needs a word after it.
     #[test]
     fn sldopt_comment_is_explicitly_inert_for_machine_output() {
         let source = "\tdevice zxspectrum128\n\torg $8000\n\tdb 1\n";
@@ -3050,7 +3069,8 @@ mod tests {
             asm(source).expect("same source without SLDOPT").bytes
         );
 
-        assert!(asm("\tSLDOPT comment WPMEM\n").is_err());
+        assert!(asm("\tSLDOPT comment WPMEM\n").is_ok());
+        assert!(asm("\tSLDOPT Comment WPMEM\n").is_err());
         assert!(asm("\tSLDOPT COMMENT\n").is_err());
         assert!(asm("\t.SLDOPT COMMENT WPMEM\n").is_ok());
     }
@@ -3216,13 +3236,13 @@ mod tests {
                        SAVETAP \"x.tap\",$8000,4\n")
         .expect_err("whole memory")
         .to_string();
-        assert!(err.contains("the gap is ours"), "{err}");
+        assert!(err.contains("does not implement"), "{err}");
         // A kind this dialect does not write says which it does.
         let err = asm(" DEVICE ZXSPECTRUM48\n ORG $8000\n DB 1,2,3,4\n \
                        SAVETAP \"x.tap\",SCREEN$,\"n\",$8000,4\n")
         .expect_err("kind")
         .to_string();
-        assert!(err.contains("CODE, BASIC"), "{err}");
+        assert!(err.contains("`SCREEN$` is not supported here"), "{err}");
     }
 
     /// It needs a device to read memory out of — SjASMPlus answers "SAVEBIN
@@ -3311,7 +3331,7 @@ mod tests {
         // Bounds are the device's, and differ between them.
         assert!(asm(" DEVICE ZXSPECTRUM48\n PAGE 3\n db 1\n").is_ok());
         let err = asm(" DEVICE ZXSPECTRUM48\n PAGE 4\n db 1\n").expect_err("out of range");
-        assert!(err.to_string().contains("4 pages"), "got `{err}`");
+        assert!(err.to_string().contains("range 0..3: 4"), "got `{err}`");
         assert!(asm(" DEVICE ZXSPECTRUM128\n PAGE 7\n db 1\n").is_ok());
 
         // The Next is the one with eight slots and 224 pages.
@@ -3322,7 +3342,7 @@ mod tests {
         // slots (#538).
         assert!(asm(" DEVICE AMSTRADCPCPLUS\n SLOT 3\n PAGE 31\n db 1\n").is_ok());
         let err = asm(" DEVICE AMSTRADCPCPLUS\n PAGE 32\n db 1\n").expect_err("out of range");
-        assert!(err.to_string().contains("32 pages"), "got `{err}`");
+        assert!(err.to_string().contains("range 0..31: 32"), "got `{err}`");
         assert!(asm(" DEVICE AMSTRADCPCPLUS\n SLOT 4\n db 1\n").is_err());
 
         // `NONE` is no device: no bounds, as with no `DEVICE` line at all.
@@ -3331,7 +3351,7 @@ mod tests {
 
         let unknown = asm(" DEVICE NOTAREALMACHINE\n nop\n").expect_err("unknown");
         assert!(
-            unknown.to_string().contains("is not a device"),
+            unknown.to_string().contains("[DEVICE] Invalid parameter"),
             "got `{unknown}`"
         );
     }
@@ -3577,16 +3597,13 @@ mod tests {
         assert!(
             r.warnings[0]
                 .message
-                .contains("`ENDMODULE` missing for module `foo`")
+                .contains("ENDMODULE missing for module: foo")
         );
-        assert_eq!(
-            r.warnings[0].line, 1,
-            "reported against the line that opened it"
-        );
+        assert_eq!(r.warnings[0].line, 0, "SjASMPlus gives it no line");
 
         let r = asm("    MODULE foo\n    MODULE baz\nbar: db 1\n").expect("assemble");
         assert_eq!(r.warnings.len(), 1, "one advisory, not one per module");
-        assert!(r.warnings[0].message.contains("`foo.baz`"));
+        assert!(r.warnings[0].message.contains("foo.baz"));
 
         assert!(
             asm("    MODULE foo\nbar: db 1\n    ENDMODULE\n")
@@ -3612,7 +3629,7 @@ mod tests {
         assert!(
             r.warnings[0]
                 .message
-                .contains("forward reference of symbol `later`")
+                .contains("forward reference of symbol: IF later")
         );
         assert_eq!(r.warnings[0].line, 1);
     }
@@ -3640,7 +3657,7 @@ mod tests {
         assert!(
             r.warnings[1]
                 .message
-                .contains("has a different value in pass 3")
+                .contains("Label has different value in pass 3")
         );
         assert!(
             r.warnings[1]
@@ -4193,8 +4210,9 @@ mod tests {
     }
 
     /// An error in generated code must say where the text came from: the
-    /// failing line is nowhere in the file the reader has open. Frames are
-    /// innermost first, matching the `included from` chain's order.
+    /// error is at the line of the macro's body, as SjASMPlus reports it, with
+    /// a frame for each call. Frames are innermost first, matching the
+    /// `included from` chain's order.
     #[test]
     fn an_error_in_an_expansion_carries_its_frames() {
         let err = asm(" MACRO inner\n frobnicate\n ENDM\n MACRO outer\n inner\n ENDM\n outer\n")
@@ -4206,7 +4224,8 @@ mod tests {
             .map(|f| f.macro_name.as_str())
             .collect();
         assert_eq!(named, vec!["inner", "outer"], "innermost first");
-        assert_eq!(span.line, 7, "and it points at the invocation");
+        assert_eq!(span.line, 2, "the line of the body");
+        assert_eq!(span.expansion_frames[1].invoked_at.line, 7);
     }
 
     /// Source with no macros is untouched — no frames, nothing to explain.
@@ -4298,8 +4317,7 @@ mod tests {
     #[test]
     fn runaway_recursion_is_reported_not_crashed_on() {
         let err = asm(" MACRO recur\n recur\n ENDM\n recur\n").expect_err("recursive");
-        assert!(err.message.contains("recur"), "names the macro: {err:?}");
-        assert!(err.message.contains("recursive"), "{err:?}");
+        assert!(err.message.contains("nest more than 512 deep"), "{err:?}");
     }
 
     /// A *plain* label in a macro body stays global, so a second invocation
@@ -4309,7 +4327,7 @@ mod tests {
     fn a_plain_label_in_a_macro_body_stays_global() {
         let err = asm(" MACRO m\nplain djnz plain\n ENDM\n m\n m\n")
             .expect_err("the second expansion redefines `plain`");
-        assert!(err.message.contains("duplicate label"), "{err:?}");
+        assert!(err.message.contains("Duplicate label: plain"), "{err:?}");
     }
 
     /// Substitution respects word boundaries: a parameter `v` must leave the
@@ -4349,13 +4367,14 @@ mod tests {
     }
 
     /// A diagnostic must name a line the author wrote. An error inside a macro
-    /// body reports the **invocation**, which is where a reader looks first —
-    /// the expanded line number never existed in their file.
+    /// body reports the body's line, as SjASMPlus does, and names the call.
     #[test]
     fn an_error_inside_an_expansion_names_the_invocation() {
         let err = asm(" nop\n MACRO bad\n frobnicate\n ENDM\n nop\n bad\n")
             .expect_err("frobnicate is not an instruction");
-        assert_eq!(err.line, 6, "the invocation is on line 6: {err:?}");
+        assert_eq!(err.line, 3, "the body's line: {err:?}");
+        let span = err.span.as_ref().expect("a span");
+        assert_eq!(span.expansion_frames[0].invoked_at.line, 6, "{err:?}");
     }
 
     /// A label may sit in front of an invocation, and binds to the address the
@@ -4408,13 +4427,16 @@ mod tests {
     /// means the call is wrong, too few usually means the macro moved on.
     #[test]
     fn arity_and_termination_are_checked() {
-        let short = asm(" MACRO m v\n ld a,v\n ENDM\n m\n").expect_err("too few arguments");
+        // One missing argument is an empty one, so the body's line is refused.
+        let empty = asm(" MACRO m v\n ld a,v\n ENDM\n m\n").expect_err("an empty argument");
+        assert_eq!(empty.line, 2, "{empty:?}");
+        let short = asm(" MACRO m v,w\n ld a,v\n ENDM\n m 1\n").expect_err("too few arguments");
         assert!(short.message.contains("not enough arguments"), "{short:?}");
         let long = asm(" MACRO m v\n ld a,v\n ENDM\n m 1,2\n").expect_err("too many arguments");
         assert!(long.message.contains("too many arguments"), "{long:?}");
         let open = asm(" MACRO m\n nop\n").expect_err("no endm");
         assert_eq!(open.line, 1, "reported where the definition opened");
-        assert!(open.message.contains("`endm`"), "{open:?}");
+        assert!(open.message.contains("has no ENDM"), "{open:?}");
     }
 
     #[test]
@@ -4666,7 +4688,7 @@ mod tests {
         );
         // A duplicate DEFINE is the reference's error (p23).
         let e = asm("        DEFINE X 1\n        DEFINE X 2\n").expect_err("p23");
-        assert!(e.message.contains("duplicate"), "unexpected: {e}");
+        assert!(e.message.contains("already defined"), "unexpected: {e}");
     }
 
     /// A skipped branch defines nothing — labels, `equ` constants, and
@@ -4751,14 +4773,14 @@ mod tests {
 
     /// The block-structure error postures: an unterminated `IF`, a stray
     /// `ENDIF`, junk after `ENDIF` (the reference rejects it; junk after
-    /// `ELSE` it ignores — probes p43/p43b/p35/p40), a stray `ELSEIF`, and an
-    /// `ELSEIF` after `ELSE` all error clearly.
+    /// `ELSE` it ignores — probes p43/p43b/p35/p40), and a stray
+    /// `ELSEIF` all error clearly.
     #[test]
     fn block_structure_errors() {
         let e = asm("        IF 1\n        ld a,1\n").expect_err("p43");
         assert!(e.message.contains("ENDIF"), "unexpected: {e}");
         let e = asm("        ENDIF\n").expect_err("p43b");
-        assert!(e.message.contains("without a matching"), "unexpected: {e}");
+        assert!(e.message.contains("no IF before it"), "unexpected: {e}");
         let e = asm("        IF 1\n        ENDIF junk\n").expect_err("p35");
         assert!(e.message.contains("unexpected text"), "unexpected: {e}");
         // Junk after ELSE is tolerated, as the reference does (p40).
@@ -4769,16 +4791,14 @@ mod tests {
             vec![0x3E, 2]
         );
         let e = asm("        ELSEIF 1\n        ENDIF\n").expect_err("stray elseif");
-        assert!(e.message.contains("without a matching"), "unexpected: {e}");
-        // The reference tolerates an `ELSEIF` after `ELSE` by discarding it and
-        // everything to the `ENDIF` (re-probed 2026-08-18). Dropping source
-        // silently is worse than saying so, and no real program means it.
-        let e = asm(
+        assert!(e.message.contains("no IF"), "unexpected: {e}");
+        // An `ELSEIF` after the `ELSE` taken is skipped to the `ENDIF`.
+        let r = asm(
             "        IF 0\n        ld a,1\n        ELSE\n        ld a,2\n\
              \x20       ELSEIF 1\n        ld a,3\n        ENDIF\n",
         )
-        .expect_err("elseif after else");
-        assert!(e.message.contains("already closed"), "unexpected: {e}");
+        .expect("elseif after else");
+        assert_eq!(r.bytes, vec![0x3E, 2]);
     }
 
     /// `ELSEIF` chains (#67), probed against the reference: the first true leg

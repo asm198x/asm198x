@@ -54,3 +54,22 @@ pub(crate) use sjasmplus::Sjasmplus;
 pub(crate) use tms7000::Tms7000;
 pub(crate) use tms9900::Tms9900;
 pub(crate) use z8000::Z8000;
+
+/// Records that `id` was included by `from` at `line`, for a walk whose
+/// front end says where an include was only after reading it. `map` has the
+/// file from line 0 until then. The loader is asked for the file again with
+/// the line, because that is how one that records includes, as the command's
+/// does for `--listing`, learns of it.
+pub(crate) fn record_include(
+    map: &mut crate::source::SourceMap,
+    loader: &dyn crate::source::SourceLoader,
+    id: crate::span::FileId,
+    from: crate::span::FileId,
+    line: u32,
+) {
+    map.set_included_from(id, from, line);
+    if let Some(path) = map.path(id) {
+        // The file has been read once, so a failure now changes nothing.
+        let _ = loader.load_text_at(path, map.path(from), line);
+    }
+}
