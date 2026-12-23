@@ -59,27 +59,30 @@ pub(crate) fn label_costs_debug(
         })
         .collect();
     labels.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(b.1)));
+    // In order of offset, so each span is found by searching, not by reading
+    // the whole program for every label.
+    let mut cycles: Vec<_> = debug.cycles.iter().collect();
+    cycles.sort_by_key(|c| c.offset);
+    let mut lines: Vec<_> = debug.lines.iter().collect();
+    lines.sort_by_key(|l| l.offset);
     let mut out = Vec::new();
     for &(start, name, section) in &labels {
-        let end = labels
-            .iter()
-            .map(|&(o, _, _)| o)
-            .find(|&o| o > start)
-            .unwrap_or(u64::MAX);
-        let in_span = |offset: u64| offset >= start && offset < end;
+        let next = labels.partition_point(|&(offset, _, _)| offset <= start);
+        let end = labels.get(next).map_or(u64::MAX, |&(offset, _, _)| offset);
         let mut cost = (0u64, Some(0u64));
         let mut any = false;
-        for c in debug.cycles.iter().filter(|c| in_span(c.offset)) {
+        let from = cycles.partition_point(|c| c.offset < start);
+        for c in cycles[from..].iter().take_while(|c| c.offset < end) {
             any = true;
             let (min, max) = c.range();
             cost.0 += min;
             cost.1 = cost.1.zip(max).map(|(a, b)| a + b);
         }
         if any {
-            let bytes: u64 = debug
-                .lines
+            let from = lines.partition_point(|l| l.offset < start);
+            let bytes: u64 = lines[from..]
                 .iter()
-                .filter(|l| in_span(l.offset))
+                .take_while(|l| l.offset < end)
                 .map(|l| l.length * addr_unit)
                 .sum();
             out.push(LabelCost {
