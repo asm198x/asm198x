@@ -1,0 +1,1041 @@
+{
+ "version": "SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus)",
+ "sha256": "25395417da2c0883677af8ff3a730e30cf349bae6d33713cfd3c62386e6d5259",
+ "argv": [
+  "sjasmplus",
+  "--nologo",
+  "--raw=o.bin",
+  "input.asm"
+ ],
+ "text_files": {
+  "inc.lua": "function emit() sj.add_byte(7) end\n",
+  "emit.lua": "print('p1') sj.add_byte(1)\n",
+  "bad.lua": "x=1\nerror('oops')\n",
+  "syn.lua": "x=1\nif then\n",
+  "cnt.lua": "cnt=(cnt or 0)+1\n",
+  "sub/a.lua": "print('sub a')\n",
+  "sub/m.asm": " includelua \"a.lua\"\n",
+  "a.lua": "print('root a')\n",
+  "x.asm": " db 6\n"
+ },
+ "cases": [
+  {
+   "name": "getbyte-nodev",
+   "source": " db 5\n lua allpass\n sj.add_byte(sj.get_byte(0)+1)\n endlua\n",
+   "exit": 0,
+   "hex": "0501",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "getbyte-passes",
+   "source": " device zxspectrum48\n org 0x8000\n db 5\n lua allpass\n print('v',sj.get_byte(0x8000))\n endlua\n",
+   "exit": 0,
+   "hex": "05",
+   "prints": [
+    "v\t0",
+    "v\t0",
+    "v\t5"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "getword-edge",
+   "source": " device zxspectrum48\n org 0x8000\n lua\n print(sj.get_word(0xffff), sj.get_byte(-1), sj.get_byte(65536))\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "0\t0\t0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "error-pass1",
+   "source": " lua pass1\n sj.error('bad','v')\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "error-pass3",
+   "source": " lua\n sj.error('bad','v')\n print('after')\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "after"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "warning-all",
+   "source": " lua allpass\n sj.warning('w','v')\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": [
+    "input.asm:2: [LUA] w: v",
+    "input.asm:2: [LUA] w: v",
+    "input.asm:2: [LUA] w: v"
+   ]
+  },
+  {
+   "name": "warning-p1",
+   "source": " lua pass1\n sj.warning('w')\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": [
+    "input.asm:2: [LUA] w"
+   ]
+  },
+  {
+   "name": "exit0",
+   "source": " db 1\n lua\n sj.exit(0)\n endlua\n db 2\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "exit-p1",
+   "source": " db 1\n lua pass1\n sj.exit(3,'x')\n endlua\n db 2\n",
+   "exit": 3,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-error-p1",
+   "source": " lua pass1\n error('boom')\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "calc-forward",
+   "source": " lua allpass\n print(_c('later'), _c('later+1'))\n endlua\nlater: db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "0\t1",
+    "0\t1",
+    "0\t1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-missing-p1",
+   "source": " lua pass1\n print(_c('missing'))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-missing-p3",
+   "source": " lua\n print(_c('missing'))\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-trailing",
+   "source": " lua\n print(_c('1 2'))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-bad",
+   "source": " lua allpass\n print(_c('1+'))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "0",
+    "0",
+    "0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-empty",
+   "source": " lua\n print(_c(''))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-big",
+   "source": " lua\n print(_c('$ffffffff'), _c('-1'), _c('$+2'))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "-1\t-1\t2"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-local",
+   "source": "m1: nop\n.l: nop\n lua allpass\n print(_c('.l'),_c('m1.l'),sj.get_label('.l'),sj.get_label('m1.l'))\n endlua\n",
+   "exit": 0,
+   "hex": "0000",
+   "prints": [
+    "1\t1\t1\t1",
+    "1\t1\t1\t1",
+    "1\t1\t1\t1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-define",
+   "source": " define V 7\n lua\n print(_c('V+1'))\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "8"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "calc-macroarg",
+   "source": " macro m x\n lua\n print(_c('x+1'))\n _pc('db x')\n endlua\n endm\n m 4\n",
+   "exit": 0,
+   "hex": "04",
+   "prints": [
+    "5"
+   ],
+   "warnings": [
+    "input.asm:5: When lua script emits machine code bytes, use \"ALLPASS\" modifier"
+   ]
+  },
+  {
+   "name": "calc-templabel",
+   "source": "1: nop\n lua\n print(_c('1B'), _c('1b'))\n endlua\n1 nop\n",
+   "exit": 0,
+   "hex": "0000",
+   "prints": [
+    "1\t1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "getlabel-forward",
+   "source": " lua allpass\n print(sj.get_label('later'))\n endlua\nlater: db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "0",
+    "0",
+    "0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "getlabel-missing-p1",
+   "source": " lua pass1\n print(sj.get_label('missing'))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "getlabel-missing-p3",
+   "source": " lua\n print(sj.get_label('missing'))\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "getlabel-missing-all",
+   "source": " lua allpass\n print(sj.get_label('missing'))\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "0",
+    "0",
+    "0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "getlabel-invalid",
+   "source": " lua\n print(sj.get_label('1x'))\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "-1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "getlabel-define",
+   "source": " define foo 5\nbar equ 9\n lua\n print(sj.get_label('bar'))\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "9"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "getlabel-global",
+   "source": " module a\nx equ 1\n endmodule\nx equ 2\n module a\n lua\n print(sj.get_label('x'),sj.get_label('@x'),sj.get_label('a.x'))\n endlua\n endmodule\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "1\t2\t1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "insert-dup",
+   "source": "foo equ 1\n lua allpass\n print(sj.insert_label('foo',2),sj.get_label('foo'))\n endlua\n db foo\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "false\t1",
+    "false\t1",
+    "false\t1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "insert-twice",
+   "source": " lua allpass\n print(sj.insert_label('foo',2),sj.insert_label('foo',3))\n endlua\n db foo\n",
+   "exit": 0,
+   "hex": "02",
+   "prints": [
+    "true\tfalse",
+    "true\tfalse",
+    "true\tfalse"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "insert-invalid",
+   "source": " lua allpass\n print(sj.insert_label('1x',2))\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "false",
+    "false",
+    "false"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "insert-p1-p2",
+   "source": " lua pass1\n print(sj.insert_label('foo',2))\n endlua\n lua pass2\n print(sj.insert_label('foo',3))\n endlua\n lua pass3\n print(sj.insert_label('foo',4))\n endlua\n db foo\n",
+   "exit": 0,
+   "hex": "04",
+   "prints": [
+    "true",
+    "true",
+    "true"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "insert-define",
+   "source": " define foo bar\n lua allpass\n print(sj.insert_label('foo',2))\n endlua\n ifdef foo\n endif\n lua\n print(sj.get_label('foo'),sj.get_label('bar'))\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "true",
+    "true",
+    "true",
+    "2\t0"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "insert-scope",
+   "source": " lua allpass\n sj.insert_label('foo',2)\n endlua\n.x db 1\n db foo.x\n",
+   "exit": 0,
+   "hex": "0100",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "insert-equ-then",
+   "source": " lua allpass\n sj.insert_label('foo',2)\n endlua\nfoo equ 2\n db foo\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "insert-neg",
+   "source": " lua allpass\n sj.insert_label('foo',-1)\n print(sj.get_label('foo'))\n endlua\n dw foo\n",
+   "exit": 0,
+   "hex": "ffff",
+   "prints": [
+    "-1",
+    "-1",
+    "-1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "insdef-invalid",
+   "source": " lua\n print(sj.insert_define('1x','2'),sj.get_define('1x'))\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "false\tnil"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "insdef-nil",
+   "source": " lua\n print(sj.insert_define('q'),sj.get_define('q'),sj.get_define('nope'))\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "true\t\tnil"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "counts",
+   "source": " lua\n sj.warning('a')\n print(sj.warning_count, sj.error_count, sj.current_address)\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "1\t0\t0"
+   ],
+   "warnings": [
+    "input.asm:2: [LUA] a"
+   ]
+  },
+  {
+   "name": "curaddr",
+   "source": " org 0x1234\n lua allpass\n print(sj.current_address)\n _pc('nop')\n print(sj.current_address)\n endlua\n",
+   "exit": 0,
+   "hex": "00",
+   "prints": [
+    "4660",
+    "4661",
+    "4660",
+    "4661",
+    "4660",
+    "4661"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "curaddr-over",
+   "source": " org 0xffff\n db 1,2,3\n lua\n print(sj.current_address)\n endlua\n",
+   "exit": 0,
+   "hex": "010203",
+   "prints": [
+    "65538"
+   ],
+   "warnings": [
+    "input.asm:2: RAM limit exceeded 0x10000 by ORG"
+   ]
+  },
+  {
+   "name": "addbyte-range",
+   "source": " lua allpass\n sj.add_byte(300)\n sj.add_byte(-1)\n sj.add_word(70000)\n endlua\n",
+   "exit": 0,
+   "hex": "2cff7011",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "addbyte-float",
+   "source": " lua allpass\n sj.add_byte(3.0)\n endlua\n",
+   "exit": 0,
+   "hex": "03",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "addbyte-frac",
+   "source": " lua allpass\n sj.add_byte(3.7)\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "addbyte-str",
+   "source": " lua allpass\n sj.add_byte('12')\n endlua\n",
+   "exit": 0,
+   "hex": "0c",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "dev-get",
+   "source": " lua allpass\n print(sj.get_device(), sj.set_device('zxspectrum48'), sj.get_device())\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "NONE\ttrue\tZXSPECTRUM48",
+    "ZXSPECTRUM48\ttrue\tZXSPECTRUM48",
+    "ZXSPECTRUM48\ttrue\tZXSPECTRUM48"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "dev-bad",
+   "source": " device zxspectrum48\n lua allpass\n print(sj.set_device('nosuch'), sj.get_device())\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "false\tNONE",
+    "false\tNONE",
+    "false\tNONE"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "dev-ramtop",
+   "source": " lua allpass\n print(sj.set_device('zxspectrum48',0x5fff))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "true",
+    "true",
+    "true"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "dev-nil",
+   "source": " device zxspectrum48\n lua allpass\n print(sj.set_device(), sj.get_device())\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "true\tNONE",
+    "true\tNONE",
+    "true\tNONE"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "slot",
+   "source": " device zxspectrum128\n lua allpass\n print(sj.set_slot(1),sj.set_page(5),sj.get_page_at(0x4000),sj.set_slot(9),sj.set_slot(0x8000),sj.set_page(99),sj.get_page_at(0x4000),sj.get_page_at(0xc000),sj.get_page_at(-1),sj.get_page_at(65536))\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "true\ttrue\t5\tfalse\ttrue\tfalse\t5\t0\t32640\t32640",
+    "true\ttrue\t5\tfalse\ttrue\tfalse\t5\t0\t32640\t32640",
+    "true\ttrue\t5\tfalse\ttrue\tfalse\t5\t0\t32640\t32640"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "slot-nodev",
+   "source": " lua allpass\n print(sj.set_slot(1),sj.set_page(5),sj.get_page_at(0x4000))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "false\tfalse\t32512",
+    "false\tfalse\t32512",
+    "false\tfalse\t32512"
+   ],
+   "warnings": [
+    "input.asm:2: [LUA] sj.set_slot: only allowed in real device emulation mode (See DEVICE)",
+    "input.asm:2: [LUA] sj.set_page: only allowed in real device emulation mode (See DEVICE)",
+    "input.asm:2: [LUA] sj.get_page_at: only allowed in real device emulation mode (See DEVICE)"
+   ]
+  },
+  {
+   "name": "modules",
+   "source": " module a\n module b\n lua\n print('['..sj.get_modules()..']')\n endlua\n endmodule\n endmodule\n lua\n print('['..sj.get_modules()..']')\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "[a.b]",
+    "[]"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "luamc-pl",
+   "source": " lua\n _pl('foo: nop')\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": [
+    "input.asm:3: When lua script emits machine code bytes, use \"ALLPASS\" modifier"
+   ]
+  },
+  {
+   "name": "luamc-label",
+   "source": " lua\n _pl('foo: equ 1')\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "luamc-p1",
+   "source": " lua pass1\n _pc('nop')\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": [
+    "input.asm:3: When lua script emits machine code bytes, use \"ALLPASS\" modifier"
+   ]
+  },
+  {
+   "name": "luamc-macro",
+   "source": " macro q\n db 1\n endm\n lua\n _pc('q')\n endlua\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": [
+    "input.asm:6: When lua script emits machine code bytes, use \"ALLPASS\" modifier"
+   ]
+  },
+  {
+   "name": "pc-err-continue",
+   "source": " lua allpass\n _pc('zork')\n print('on')\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [
+    "on",
+    "on",
+    "on"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "pc-err-p1",
+   "source": " lua pass1\n _pc('zork')\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "pc-end",
+   "source": " lua allpass\n _pc('end')\n sj.add_byte(1)\n endlua\n db 2\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "pc-multi",
+   "source": " lua allpass\n _pc('nop : halt')\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "pl-newline",
+   "source": " lua allpass\n _pc('nop\\n halt')\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "nested",
+   "source": " macro q\n lua allpass\n sj.add_byte(4)\n endlua\n endm\n lua allpass\n _pc('q')\n sj.add_byte(5)\n endlua\n",
+   "exit": 0,
+   "hex": "0405",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "fileexists",
+   "source": " lua\n print(sj.file_exists('inc.lua'),sj.file_exists('zz'))\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "true\tfalse"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "inclua",
+   "source": " includelua \"inc.lua\"\n lua allpass\n emit()\n endlua\n",
+   "exit": 0,
+   "hex": "07",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-emit",
+   "source": " includelua \"emit.lua\"\n db 9\n",
+   "exit": 0,
+   "hex": "09",
+   "prints": [
+    "p1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "inclua-missing",
+   "source": " includelua \"zz.lua\"\n db 9\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-bare",
+   "source": " includelua inc.lua\n lua allpass\n emit()\n endlua\n",
+   "exit": 0,
+   "hex": "07",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-angle",
+   "source": " includelua <inc.lua>\n lua allpass\n emit()\n endlua\n",
+   "exit": 0,
+   "hex": "07",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-trail",
+   "source": " includelua \"inc.lua\" junk\n db 9\n",
+   "exit": 0,
+   "hex": "09",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-comment",
+   "source": " includelua \"inc.lua\" ; ok\n db 9\n",
+   "exit": 0,
+   "hex": "09",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-label",
+   "source": "foo: includelua \"inc.lua\"\n db foo+9\n",
+   "exit": 0,
+   "hex": "09",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-err",
+   "source": " includelua \"bad.lua\"\n db 9\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-define",
+   "source": " define N \"inc.lua\"\n includelua N\n lua allpass\n emit()\n endlua\n",
+   "exit": 0,
+   "hex": "07",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-path",
+   "source": " includelua \"sub/a.lua\"\n db 9\n",
+   "exit": 0,
+   "hex": "09",
+   "prints": [
+    "sub a"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "inclua-sub",
+   "source": " include \"sub/m.asm\"\n db 9\n",
+   "exit": 0,
+   "hex": "09",
+   "prints": [
+    "sub a"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "inclua-if0",
+   "source": " if 0\n includelua \"zz.lua\"\n endif\n db 9\n",
+   "exit": 0,
+   "hex": "09",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-macro",
+   "source": " macro q\n includelua \"inc.lua\"\n endm\n q\n lua allpass\n emit()\n endlua\n",
+   "exit": 0,
+   "hex": "07",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-count",
+   "source": " includelua \"cnt.lua\"\n includelua \"cnt.lua\"\n lua allpass\n sj.add_byte(cnt)\n endlua\n",
+   "exit": 0,
+   "hex": "02",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-empty",
+   "source": " includelua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-syntax",
+   "source": " includelua \"syn.lua\"\n db 9\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-dot",
+   "source": " .includelua \"inc.lua\"\n lua allpass\n emit()\n endlua\n",
+   "exit": 0,
+   "hex": "07",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "inclua-warnmc",
+   "source": " includelua \"emit.lua\"\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "p1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "sine-like",
+   "source": " lua allpass\n for i=0,3 do sj.add_byte(math.floor(math.sin(i)*100)&255) end\n endlua\n",
+   "exit": 0,
+   "hex": "00545a0e",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "calc-after-pc",
+   "source": " org 100\n lua allpass\n _pc('nop')\n sj.add_byte(_c('$'))\n _pc('nop')\n sj.add_byte(_c('$'))\n endlua\n",
+   "exit": 0,
+   "hex": "00650067",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "label-in-allpass",
+   "source": " lua allpass\n _pl('foo: nop')\n sj.add_byte(sj.get_label('foo'))\n endlua\n dw foo\n",
+   "exit": 0,
+   "hex": "00000000",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "print-line",
+   "source": " nop\n lua allpass\n\n print('a',nil,true,1.5)\n endlua\n",
+   "exit": 0,
+   "hex": "00",
+   "prints": [
+    "a\tnil\ttrue\t1.5",
+    "a\tnil\ttrue\t1.5",
+    "a\tnil\ttrue\t1.5"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "ds-after-insert",
+   "source": " lua pass1\n sj.insert_label('n',3)\n endlua\n ds n,7\n",
+   "exit": 0,
+   "hex": "070707",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "org-in-lua",
+   "source": " db 1\n lua allpass\n _pc('org 0x8000')\n endlua\n dw $\n",
+   "exit": 0,
+   "hex": "010080",
+   "prints": [],
+   "warnings": [
+    "input.asm:3: [LUA] ORG does not pad output file to reach target address, bytes skipped: 32767"
+   ]
+  },
+  {
+   "name": "if-on-lua-define",
+   "source": " lua allpass\n sj.insert_define('YES','1')\n endlua\n ifdef YES\n db 1\n else\n db 2\n endif\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "macro-from-lua",
+   "source": " macro q a,b\n db a,b\n.l jr .l\n endm\n lua allpass\n for i=1,3 do _pc('q '..i..','..i*2) end\n endlua\n",
+   "exit": 0,
+   "hex": "010218fe020418fe030618fe",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "read-back",
+   "source": " device zxspectrum48\n org 0x8000\nst: ld hl,later\n db 1,2,3\n lua allpass\n local s=0 for a=sj.get_label('st'),sj.current_address-1 do s=s+sj.get_byte(a) end\n sj.add_byte(s)\n endlua\nlater: nop\n",
+   "exit": 0,
+   "hex": "210780010203ae00",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "strict",
+   "source": " opt --syntax=w\n lua allpass\n sj.warning('w')\n endlua\n db 1\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "strict-luamc",
+   "source": " opt --syntax=w\n lua\n _pc('nop')\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "after-end",
+   "source": " db 1\n end\n lua allpass\n sj.add_byte(1)\n endlua\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "warn-in-injected",
+   "source": " lua allpass\n _pc('ld a,300')\n endlua\n",
+   "exit": 0,
+   "hex": "3e2c",
+   "prints": [],
+   "warnings": [
+    "input.asm:2: [LUA] value 0x12C is truncated to 8bit value: 0x2C"
+   ]
+  },
+  {
+   "name": "include-from-lua",
+   "source": " lua allpass\n _pc('include \"x.asm\"')\n endlua\n",
+   "exit": 0,
+   "hex": "06",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "incbin-from-lua",
+   "source": " lua allpass\n _pc('incbin \"x.asm\",0,3')\n endlua\n",
+   "exit": 0,
+   "hex": "206462",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "temp-from-lua",
+   "source": "1: nop\n lua allpass\n _pl('1: nop')\n _pc('dw 1B')\n endlua\n dw 1B\n",
+   "exit": 0,
+   "hex": "000001000100",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "pages-128",
+   "source": " device zxspectrum128\n lua allpass\n sj.set_slot(3)\n for p=0,2 do sj.set_page(p) _pc('org 0xc000') sj.add_byte(p+10) end\n sj.set_page(1)\n sj.add_byte(sj.get_byte(0xc000))\n endlua\n",
+   "exit": 0,
+   "hex": "0a0b0c0b",
+   "prints": [],
+   "warnings": [
+    "input.asm:4: [LUA] ORG does not pad output file to reach target address, bytes skipped: -1",
+    "input.asm:4: [LUA] ORG does not pad output file to reach target address, bytes skipped: -1"
+   ]
+  },
+  {
+   "name": "ramtop-kept",
+   "source": " lua allpass\n sj.set_device('zxspectrum48',0x5fff)\n print(sj.get_page_at(0),sj.get_page_at(0xffff))\n endlua\n db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [
+    "0\t3",
+    "0\t3",
+    "0\t3"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "defl",
+   "source": " lua allpass\n _pl('n = 3')\n _pl('n = n+1')\n sj.add_byte(sj.get_label('n'))\n endlua\n",
+   "exit": 0,
+   "hex": "04",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "next",
+   "source": " device zxspectrumnext\n lua allpass\n _pc('swapnib')\n print(sj.get_page_at(0xe000))\n endlua\n",
+   "exit": 0,
+   "hex": "ed23",
+   "prints": [
+    "1",
+    "1",
+    "1"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "unknown-sj",
+   "source": " lua\n print(sj.nothing)\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [
+    "nil"
+   ],
+   "warnings": []
+  },
+  {
+   "name": "add-word-neg",
+   "source": " lua allpass\n sj.add_word(-2)\n endlua\n",
+   "exit": 0,
+   "hex": "feff",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "in-repeat",
+   "source": " dup 3,i\n lua allpass\n sj.add_byte(_c('i')*2)\n endlua\n edup\n",
+   "exit": 0,
+   "hex": "000204",
+   "prints": [],
+   "warnings": []
+  }
+ ]
+}

@@ -6,7 +6,8 @@
 //! the curriculum digests when code-samples is checked out, and so is every
 //! case of the SjASMPlus 1.24.0 fixtures the `sjasmplus_*` suites record,
 //! whether it was refused and what it wrote, and every case of
-//! `sjasmplus-savenex.json`, with each file it wrote. Neither messages,
+//! `sjasmplus-savenex.json`, with each file it wrote. A build with the `lua`
+//! feature also replays the Lua verdicts. Neither messages,
 //! warnings nor `DISPLAY` output are compared. A case may
 //! differ only if `fixtures/sjasmplus-lang198x-not-yet.tsv` names it, with
 //! the step of Lang198x's SjASMPlus plan that covers it, and a named verdict
@@ -332,8 +333,15 @@ fn every_sjasmplus_verdict_matches_through_lang198x() {
     let mut curriculum_skipped = 0;
     let mut left_out = 0;
     let mut differ: BTreeMap<Case, String> = BTreeMap::new();
-    for cpu in ["z80", "z80n"] {
-        let corpus = Corpus::read(&corpus_path(cpu)).expect("the corpus reads");
+    let mut corpora = vec![corpus_path("z80"), corpus_path("z80n")];
+    // The Lua verdicts are kept apart, as only a build with Lua can match.
+    if cfg!(feature = "lua") {
+        corpora.push(
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/lua/verdicts.ndjson"),
+        );
+    }
+    for path in corpora {
+        let corpus = Corpus::read(&path).expect("the corpus reads");
         for verdict in corpus.verdicts() {
             if verdict.dialect != "sjasmplus" {
                 continue;
