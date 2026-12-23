@@ -11,12 +11,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* run LUA and INCLUDELUA on the Lang198x path
+- **`assemble_sjasmplus_lang198x` runs `LUA` and `INCLUDELUA`,** through
+  lang198x-z80-asm 0.3.42, in builds with the `lua` feature. A script runs in
+  the middle of the pass, so what it reads after `_pc` has moved on, as in
+  SjASMPlus 1.24.0. The 15 recorded Lua verdicts now go through the migration
+  gate, which still has no differences, and 105 more programs recorded from
+  1.24.0 are compared on their printed lines and warnings too. The `asm198x`
+  command still uses the older path, whose Lua is unchanged
+  ([#1287](https://github.com/asm198x/asm198x/pull/1287)).
 
 ### Fixed
 
-- *(sjasmplus)* warn when SAVETAP writes a tape that cannot load
-- *(pasmonext)* accept the last spellings PasmoNext takes and we refused
+- **`pasmonext` reads `#$12` as the number 12h,** as PasmoNext 0.1.3 does, so
+  source with a `$` after the `#`, such as `jp c,#$1234` or `nextreg #$12,a`,
+  assembles. It was refused with "'#' is not allowed here"
+  ([#1286](https://github.com/asm198x/asm198x/pull/1286)).
+- **`pasmonext` ignores operands after the Next's `add hl,a`,** as PasmoNext
+  0.1.3 does, and warns that it has: `add hl,a,b` is `add hl,a`
+  ([#1286](https://github.com/asm198x/asm198x/pull/1286)).
+- `SAVETAP` now warns when a block is too long for a tape, over 65,533 bytes.
+  The file is still the one SjASMPlus writes, but it does not load. A length
+  over `$FFFF` is refused, as in SjASMPlus
+  ([#1288](https://github.com/asm198x/asm198x/pull/1288)).
 
 ## [0.0.99](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.98...asm198x-v0.0.99) - 2026-12-22
 
