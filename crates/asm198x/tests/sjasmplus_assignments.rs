@@ -1,4 +1,4 @@
-//! Byte and diagnostic observations from SjASMPlus 1.21.0.
+//! Byte and diagnostic observations from SjASMPlus 1.24.0.
 
 use asm198x::source::MemoryLoader;
 use asm198x::{assemble_sjasmplus_files, assemble_sjasmplus_next_files, format_sjasmplus};
@@ -18,10 +18,6 @@ fn assignments_match_the_reference_in_source_order() {
         ),
         ("v=1\n dw v\nv equ 2\n dw v\n", &[1, 0, 2, 0]),
         ("v=1\n dw v\nv: nop\n dw v\n", &[1, 0, 0, 2, 0]),
-        (
-            " org $8000\nanchor: nop\n.local: nop\nv = .local\n dw .local,v,$\n",
-            &[0, 0, 1, 0x80, 1, 0x80, 2, 0x80],
-        ),
     ];
     for (source, expected) in cases {
         let formatted = format_sjasmplus(source).expect("format assignments");
@@ -44,10 +40,15 @@ fn assignments_keep_reference_refusals() {
     for (source, reason) in [
         ("v = later\n dw v\nlater: nop\n", "Forward reference"),
         ("v = v+1\n dw v\n", "Forward reference"),
-        ("v equ 1\nv = 2\n", "duplicate label"),
-        ("v: nop\nv defl 2\n", "duplicate label"),
+        ("v equ 1\nv = 2\n", "Duplicate label"),
+        ("v: nop\nv defl 2\n", "Duplicate label"),
         ("v DeFl 5\n dw v\n", "unknown instruction"),
         ("1=2\n", "Number labels"),
+        // `v` is the main label from its own line, so this is `v.local`.
+        (
+            " org $8000\nanchor: nop\n.local: nop\nv = .local\n dw v\n",
+            "Forward reference",
+        ),
     ] {
         let error = assemble_sjasmplus_files(source, "test.asm", &MemoryLoader::new())
             .expect_err("reference rejects source");

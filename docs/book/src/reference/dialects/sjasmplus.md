@@ -8,15 +8,16 @@ Z80, sjasmplus syntax.
 
 ## Directives
 
-30 directives, 212 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+32 directives, 202 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
 | `align` | `.align`, `align` |  |
 | `assert` | `.assert`, `assert` |  |
 | `bytes` | `.defb`, `.db`, `.defm`, `.dm`, `.byte`, `defb`, `db`, `defm`, `dm`, `byte` |  |
-| `conditional` | `.if`, `.ifn`, `.ifdef`, `.ifndef`, `if`, `ifn`, `ifdef`, `ifndef` |  |
+| `conditional` | `.if`, `.ifn`, `.ifdef`, `.ifndef`, `.ifused`, `.ifnused`, `if`, `ifn`, `ifdef`, `ifndef`, `ifused`, `ifnused` |  |
 | `define` | `.define`, `define` |  |
+| `define-family` | `.undefine`, `.defarray`, `undefine`, `defarray` |  |
 | `device` | `.device`, `.slot`, `device`, `slot` |  |
 | `display` | `.display`, `display` |  |
 | `end` | `.end`, `end` |  |
@@ -40,7 +41,8 @@ Z80, sjasmplus syntax.
 | `sldopt-comment` | `.sldopt`, `sldopt` |  |
 | `struct` | `.struct`, `struct` |  |
 | `symbol-maps` | `.cspectmap`, `.labelslist`, `cspectmap`, `labelslist` |  |
-| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defarray`, `.defdevice`, `.dephase`, `.disp`, `.emptytap`, `.emptytrd`, `.encoding`, `.endm`, `.endt`, `.endw`, `.ent`, `.exa`, `.exd`, `.export`, `.fpos`, `.ifnused`, `.ifused`, `.inchob`, `.inctrd`, `.inf`, `.insert`, `.mmu`, `.outend`, `.output`, `.phase`, `.relocate_end`, `.relocate_start`, `.relocate_table`, `.save3dos`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savedev`, `.savehob`, `.savesna`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `.size`, `.tapend`, `.tapout`, `.textarea`, `.undefine`, `.unphase`, `.while`, `binary`, `bplist`, `defarray`, `defdevice`, `dephase`, `disp`, `emptytap`, `emptytrd`, `encoding`, `endm`, `endt`, `endw`, `ent`, `exa`, `exd`, `export`, `fpos`, `ifnused`, `ifused`, `inchob`, `inctrd`, `inf`, `insert`, `mmu`, `outend`, `output`, `phase`, `relocate_end`, `relocate_start`, `relocate_table`, `save3dos`, `saveamsdos`, `savecdt`, `savecpcsna`, `savedev`, `savehob`, `savesna`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec`, `size`, `tapend`, `tapout`, `textarea`, `undefine`, `unphase`, `while` | Recognised, and not implemented |
+| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.dephase`, `.disp`, `.emptytap`, `.emptytrd`, `.encoding`, `.endt`, `.ent`, `.export`, `.fpos`, `.inchob`, `.inctrd`, `.insert`, `.mmu`, `.outend`, `.output`, `.phase`, `.relocate_end`, `.relocate_start`, `.relocate_table`, `.save3dos`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savedev`, `.savehob`, `.savesna`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `.size`, `.tapend`, `.tapout`, `.textarea`, `.unphase`, `binary`, `bplist`, `defdevice`, `dephase`, `disp`, `emptytap`, `emptytrd`, `encoding`, `endt`, `ent`, `export`, `fpos`, `inchob`, `inctrd`, `insert`, `mmu`, `outend`, `output`, `phase`, `relocate_end`, `relocate_start`, `relocate_table`, `save3dos`, `saveamsdos`, `savecdt`, `savecpcsna`, `savedev`, `savehob`, `savesna`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec`, `size`, `tapend`, `tapout`, `textarea`, `unphase` | Recognised, and not implemented |
+| `while` | `.while`, `while` |  |
 | `words` | `.defw`, `.dw`, `defw`, `dw` |  |
 
 Instruction mnemonics are not listed here — they come from the instruction-set spec and have their own reference.

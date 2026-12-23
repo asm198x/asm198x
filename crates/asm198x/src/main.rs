@@ -507,8 +507,11 @@ fn listing_sources(
                 };
             }
             // The first recorded load is the first inclusion — the one the
-            // source map's include graph records.
-            match loads.iter().find(|l| l.canonical == *path) {
+            // source map's include graph records. A walk that learns where an
+            // include was written after reading it records line 0 first.
+            let mut of_path = loads.iter().filter(|l| l.canonical == *path);
+            let first = of_path.clone().next();
+            match of_path.find(|l| l.line != 0).or(first) {
                 Some(l) => {
                     let parent = l
                         .from

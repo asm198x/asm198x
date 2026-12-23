@@ -1825,12 +1825,28 @@ pub fn assemble_sjasmplus(source: &str) -> Result<AssemblyResult, AsmError> {
         source,
         &dialects::Sjasmplus {
             z80n: false,
-            lang198x: false,
-            raw: false,
+            lang198x: true,
+            raw: true,
             strict: Default::default(),
         },
     )
     .map(AssemblyResult::from)
+    .map_err(sjasmplus_error)
+}
+
+/// Gives a temporary label that is not there the words SjASMPlus uses. The
+/// walk names each definition of label `1` `1:n`, counting from 1, so a
+/// reference to `1:0` looked back and any other looked forward.
+fn sjasmplus_error(mut error: AsmError) -> AsmError {
+    let missing = error
+        .message
+        .strip_prefix("undefined symbol `")
+        .and_then(|rest| rest.strip_suffix('`'));
+    if let Some((number, n)) = missing.and_then(|name| name.split_once(':')) {
+        let way = if n == "0" { 'B' } else { 'F' };
+        error.message = format!("Temporary label not found: {number}{way}");
+    }
+    error
 }
 
 /// The failure shape of the include-capable entry points (language-surface
@@ -1910,14 +1926,18 @@ pub fn assemble_sjasmplus_files(
     assemble_files(
         &dialects::Sjasmplus {
             z80n: false,
-            lang198x: false,
-            raw: false,
+            lang198x: true,
+            raw: true,
             strict: Default::default(),
         },
         source,
         input_path,
         loader,
     )
+    .map_err(|mut failed| {
+        failed.error = sjasmplus_error(failed.error);
+        failed
+    })
 }
 
 /// As [`assemble_sjasmplus_files`], targeting the ZX Spectrum Next (Z80N).
@@ -1932,14 +1952,18 @@ pub fn assemble_sjasmplus_next_files(
     assemble_files(
         &dialects::Sjasmplus {
             z80n: true,
-            lang198x: false,
-            raw: false,
+            lang198x: true,
+            raw: true,
             strict: Default::default(),
         },
         source,
         input_path,
         loader,
     )
+    .map_err(|mut failed| {
+        failed.error = sjasmplus_error(failed.error);
+        failed
+    })
 }
 
 /// Assemble a **multi-file** pasmo program (language-surface U3): as
@@ -1998,24 +2022,25 @@ pub fn assemble_sjasmplus_next(source: &str) -> Result<AssemblyResult, AsmError>
         source,
         &dialects::Sjasmplus {
             z80n: true,
-            lang198x: false,
-            raw: false,
+            lang198x: true,
+            raw: true,
             strict: Default::default(),
         },
     )
     .map(AssemblyResult::from)
+    .map_err(sjasmplus_error)
 }
 
 /// Assemble SjASMPlus source through Lang198x's front end
-/// (`lang198x-z80-asm`) and the SjASMPlus walk, rather than the shared Z80
-/// core: the second path the migration gate compares against every verdict.
+/// (`lang198x-z80-asm`) and the SjASMPlus walk, as the gate that compares
+/// them with every verdict does.
 /// `z80n` selects the Spectrum Next's instructions, as
 /// [`assemble_sjasmplus_next`] does. `raw` assembles as SjASMPlus does when
 /// given `--raw`: only then does an `ORG` that jumps after bytes are
 /// written warn that the file skips them.
 ///
-/// Not a stable interface: it goes once the gate holds and the new path is
-/// the default.
+/// Not a stable interface. Both this and [`assemble_sjasmplus`] take this
+/// path now; the gate still needs this one to assemble without `raw`.
 ///
 /// # Errors
 /// Returns an [`AsmError`] on anything SjASMPlus 1.24.0 rejects, or that the
@@ -2036,14 +2061,15 @@ pub fn assemble_sjasmplus_lang198x(
         },
     )
     .map(AssemblyResult::from)
+    .map_err(sjasmplus_error)
 }
 
 /// As [`assemble_sjasmplus_lang198x`], for a program that reads other files:
 /// `INCLUDE` and `INCBIN` resolve through `loader`, from `input_path`, the
 /// root's name.
 ///
-/// Not a stable interface: it goes once the gate holds and the new path is
-/// the default.
+/// Not a stable interface. Both this and [`assemble_sjasmplus`] take this
+/// path now; the gate still needs this one to assemble without `raw`.
 ///
 /// # Errors
 /// Returns a [`MultiFileError`] on anything SjASMPlus 1.24.0 rejects, or
@@ -2067,6 +2093,10 @@ pub fn assemble_sjasmplus_lang198x_files(
         input_path,
         loader,
     )
+    .map_err(|mut failed| {
+        failed.error = sjasmplus_error(failed.error);
+        failed
+    })
 }
 
 /// Format PasmoNext 0.1.3 source (`asm198x fmt`), with Lang198x's

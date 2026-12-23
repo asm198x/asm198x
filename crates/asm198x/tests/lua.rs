@@ -158,10 +158,14 @@ fn catching_a_host_error_does_not_make_the_assembly_succeed() {
 #[cfg(feature = "lua")]
 #[test]
 fn host_generated_work_is_bounded() {
-    for code in ["ds 1000000000", "DUP 1000000000\\n EDUP"] {
+    // SjASMPlus refuses a repeat given as one line of text.
+    for (code, reason) in [
+        ("ds 1000000000", "budget"),
+        ("DUP 1000000000\\n EDUP", "unexpected text after the DUP"),
+    ] {
         let source = format!(" LUA\n _pc('{code}')\n ENDLUA\n");
         let error = asm198x::assemble_sjasmplus(&source).expect_err("host work is bounded");
-        assert!(error.to_string().contains("budget"), "{error}");
+        assert!(error.to_string().contains(reason), "{error}");
     }
 }
 
@@ -176,7 +180,10 @@ fn machine_code_outside_allpass_has_an_acknowledgeable_warning() {
         let source = format!(" LUA {mode} {comment}\n sj.add_byte(7)\n ENDLUA\n");
         let result = asm198x::assemble_sjasmplus(&source).expect("Lua emits");
         assert_eq!(
-            result.warnings.iter().any(|w| w.message.contains("luamc")),
+            result
+                .warnings
+                .iter()
+                .any(|w| w.message.contains("use \"ALLPASS\" modifier")),
             expected
         );
     }
@@ -279,5 +286,5 @@ fn lua_reference_probes() {
 fn lua_without_the_feature_is_refused_by_name() {
     let error = asm198x::assemble_sjasmplus(" LUA\n sj.add_byte(1)\n ENDLUA\n")
         .expect_err("feature disabled");
-    assert!(error.to_string().contains("not implemented"), "{error}");
+    assert!(error.to_string().contains("does not implement"), "{error}");
 }

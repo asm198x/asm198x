@@ -27,7 +27,7 @@ fn native_nex_images_and_refusals_match_both_targets_and_formatter() {
                 .as_str()
                 .expect("stderr")
                 .lines()
-                .filter(|line| line.contains(": warning:"))
+                .filter(|line| line.contains(": warning"))
                 .count();
             assert_eq!(result.warnings.len(), native_warnings, "{name}: warnings");
             let outputs = case["outputs"].as_array().expect("native outputs");

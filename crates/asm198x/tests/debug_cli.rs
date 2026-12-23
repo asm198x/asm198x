@@ -6,6 +6,9 @@
 use std::path::PathBuf;
 use std::process::Command;
 
+#[path = "support/scratch.rs"]
+mod scratch;
+
 /// The built `asm198x` binary under test.
 fn bin() -> Command {
     Command::new(env!("CARGO_BIN_EXE_asm198x"))
@@ -1137,4 +1140,33 @@ fn vasm_multifile_debug_line_records_name_the_included_file() {
         info.symbols.iter().any(|s| s.name == "sprite"),
         "the include's label reaches the symbol record"
     );
+}
+
+/// PasmoNext's and SjASMPlus's front ends say where an include was only once
+/// they have read it, and a listing still shows its lines there.
+#[test]
+fn a_listing_shows_included_lines_for_both_z80_front_ends() {
+    let dir = scratch::dir("listing-included-z80");
+    let main = dir.join("main.s");
+    std::fs::write(&main, " org $8000\n include \"a.inc\"\n ret\n").expect("write root");
+    std::fs::write(dir.join("a.inc"), " nop\n include \"b.inc\"\n").expect("write a");
+    std::fs::write(dir.join("b.inc"), " halt\n").expect("write b");
+    for dialect in ["sjasmplus", "pasmonext"] {
+        let status = Command::new(env!("CARGO_BIN_EXE_asm198x"))
+            .args(["--dialect", dialect, "--listing", "-o"])
+            .arg(dir.join("main.bin"))
+            .arg(&main)
+            .current_dir(&dir)
+            .status()
+            .expect("run asm198x");
+        assert!(status.success(), "{dialect}");
+        let listing = std::fs::read_to_string(dir.join("main.lst")).expect("read listing");
+        let at = |text: &str| {
+            listing
+                .find(text)
+                .unwrap_or_else(|| panic!("{dialect}: no `{text}`:\n{listing}"))
+        };
+        assert!(at("8000  00") < at("8001  76"), "{dialect}:\n{listing}");
+        assert!(at("8001  76") < at("8002  C9"), "{dialect}:\n{listing}");
+    }
 }

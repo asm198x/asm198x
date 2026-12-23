@@ -164,10 +164,10 @@ fn debug_sidecars_and_listings_use_physical_addresses_and_image_bytes() {
 
 #[test]
 fn other_dialects_keep_their_address_space_limit() {
-    for result in [
-        asm198x::assemble_sjasmplus(" org $ffff\n db 1,2\n"),
-        asm198x::assemble_acme("*=$ffff\n !byte 1,2\n"),
-    ] {
-        assert!(result.expect_err("must not wrap").message.contains("64K"));
-    }
+    let error = asm198x::assemble_acme("*=$ffff\n !byte 1,2\n").expect_err("must not wrap");
+    assert!(error.message.contains("64K"));
+    // SjASMPlus 1.24.0 writes both bytes and warns.
+    let result = asm198x::assemble_sjasmplus(" org $ffff\n db 1,2\n").expect("written");
+    assert_eq!(result.bytes, [1, 2]);
+    assert!(result.warnings[0].message.contains("RAM limit exceeded"));
 }

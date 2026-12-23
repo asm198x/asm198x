@@ -333,7 +333,6 @@ fn a_real_directive_reads_differently_from_a_typo() {
         // `savesna` writes a 48K snapshot, so it waits on a device's memory
         // as well (#318).
         ("sjasmplus", "", "savesna \"x\"", "zzqq"),
-        ("sjasmplus", "", ".defarray x, 1", ".zzqq"),
         // `xdef` sat here, then `output` — each implemented in turn, `output`
         // once the source-named-output rules covered a second dialect. `incdir`
         // adds a directory to the include search path, which is the *host's*
