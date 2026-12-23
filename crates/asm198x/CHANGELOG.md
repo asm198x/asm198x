@@ -11,15 +11,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read device memory back with {address}
+- **`{address}` and `{b address}` read the device's memory back in SjASMPlus
+  source,** as the lines before have left it ([#1305](https://github.com/asm198x/asm198x/pull/1305)).
 
 ### Fixed
 
-- *(sjasmplus)* take jumps to labels named like registers
-
-### Performance
-
-- *(asm198x)* search for each label's span, not scan for it
+- **`sj.get_byte` and `sj.get_word` see `DEVICE`'s RAMTOP and memory that `MMU`
+  runs on into.** They no longer slow down as a program grows ([#1305](https://github.com/asm198x/asm198x/pull/1305)).
+- **A program with very many labels, or a long loop that reassigns a name, no
+  longer spends most of its time adding up cycles** ([#1307](https://github.com/asm198x/asm198x/pull/1307)).
+- **`jp hl`, `jp ix` and `jp iy` assemble in SjASMPlus source,** and a jump may
+  go to a label named like a register, as in `call b` or `jr nz,hl` ([#1307](https://github.com/asm198x/asm198x/pull/1307)).
 
 ## [0.0.103](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.102...asm198x-v0.0.103) - 2026-12-23
 
