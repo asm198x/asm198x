@@ -578,7 +578,8 @@ fn json_save_paths_keep_parent_absolute_and_failure_behavior() {
     let absolute = dir.0.join("absolute.bin");
     for named in [
         "../parent.bin".to_owned(),
-        absolute.to_string_lossy().into_owned(),
+        // SjASMPlus turns a `\` in a file name into `/`, on Windows too.
+        absolute.to_string_lossy().replace('\\', "/"),
     ] {
         std::fs::write(
             &src,
