@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.104](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.103...asm198x-v0.0.104) - 2026-12-23
+
+### Added
+
+- *(sjasmplus)* read device memory back with {address}
+
+### Fixed
+
+- *(sjasmplus)* take jumps to labels named like registers
+
+### Performance
+
+- *(asm198x)* search for each label's span, not scan for it
+
 ## [0.0.103](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.102...asm198x-v0.0.103) - 2026-12-23
 
 ### Added
