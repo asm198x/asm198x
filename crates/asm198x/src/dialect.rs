@@ -442,6 +442,13 @@ pub(crate) trait Dialect {
         Vec::new()
     }
 
+    /// The statements whose bytes, past the end of the device slot they start
+    /// in, go on in the pages after the one mapped there: SjASMPlus's `MMU`
+    /// with `n`. None, by default.
+    fn paged_on(&self) -> std::collections::HashSet<usize> {
+        Default::default()
+    }
+
     /// How many bits of address the CPU's addresses are counted in, which
     /// bounds where a program may put bytes. Sixteen unless the toolchain
     /// counts further.

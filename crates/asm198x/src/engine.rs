@@ -1292,6 +1292,7 @@ fn assemble_once(
     let mut image_saves: Vec<(String, i64, Vec<Option<u8>>)> = Vec::new();
     // The files the source sends its bytes to as they are assembled.
     let mut file_ops = dialect.file_ops().into_iter().peekable();
+    let paged_on = dialect.paged_on();
     let mut files = OutputFiles::default();
     for (index, s) in statements.iter().enumerate() {
         progress.failing = Some(index);
@@ -2185,7 +2186,11 @@ fn assemble_once(
             // moves both, and is in the offset from outside the block.
             let outside = pseudo_stack.first().copied().unwrap_or(pseudo);
             memory
-                .write(pc - pseudo + outside, &bytes[len_before..])
+                .write(
+                    pc - pseudo + outside,
+                    &bytes[len_before..],
+                    paged_on.contains(&index),
+                )
                 .map_err(|err| s.stamp(err))?;
         }
         // An `ORG` pads the image, and nothing the source has open.
@@ -2806,7 +2811,21 @@ impl DeviceMemory {
         Ok(())
     }
 
-    fn write(&mut self, address: i64, bytes: &[u8]) -> Result<(), AsmError> {
+    /// Writes `bytes` from `address` on. With `paged_on`, those past the end
+    /// of the slot go in the pages after the one mapped there.
+    fn write(&mut self, address: i64, bytes: &[u8], paged_on: bool) -> Result<(), AsmError> {
+        if paged_on && let Ok(address) = usize::try_from(address) {
+            let size = self.spec.slot_size;
+            if let Some(&page) = self.slots.get(address / size) {
+                for (at, byte) in (address % size..).zip(bytes) {
+                    let page = self.pages.get_mut(page + at / size).ok_or_else(|| {
+                        AsmError::new(0, "No more memory pages to map next one into slot")
+                    })?;
+                    page[at % size] = *byte;
+                }
+                return Ok(());
+            }
+        }
         for (offset, byte) in bytes.iter().copied().enumerate() {
             let address = address + offset as i64;
             let address = usize::try_from(address)

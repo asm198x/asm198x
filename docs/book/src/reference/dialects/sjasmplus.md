@@ -32,7 +32,7 @@ Z80, sjasmplus syntax.
 | `opt` | `.opt`, `opt` |  |
 | `org` | `.org`, `org` |  |
 | `output` | `.fpos`, `.outend`, `.output`, `.size`, `.tapend`, `.tapout`, `fpos`, `outend`, `output`, `size`, `tapend`, `tapout` |  |
-| `page` | `.page`, `page` |  |
+| `page` | `.mmu`, `.page`, `mmu`, `page` |  |
 | `repeat` | `.dup`, `.rept`, `dup`, `rept` |  |
 | `reserve` | `.defs`, `.ds`, `defs`, `ds` |  |
 | `savebin` | `.savebin`, `savebin` |  |
@@ -43,7 +43,7 @@ Z80, sjasmplus syntax.
 | `sldopt-comment` | `.sldopt`, `sldopt` |  |
 | `struct` | `.struct`, `struct` |  |
 | `symbol-maps` | `.cspectmap`, `.labelslist`, `cspectmap`, `labelslist` |  |
-| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.emptytap`, `.emptytrd`, `.encoding`, `.export`, `.inchob`, `.inctrd`, `.insert`, `.mmu`, `.relocate_end`, `.relocate_start`, `.relocate_table`, `.save3dos`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savedev`, `.savehob`, `.savesna`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `binary`, `bplist`, `defdevice`, `emptytap`, `emptytrd`, `encoding`, `export`, `inchob`, `inctrd`, `insert`, `mmu`, `relocate_end`, `relocate_start`, `relocate_table`, `save3dos`, `saveamsdos`, `savecdt`, `savecpcsna`, `savedev`, `savehob`, `savesna`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec` | Recognised, and not implemented |
+| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.emptytap`, `.emptytrd`, `.encoding`, `.export`, `.inchob`, `.inctrd`, `.insert`, `.relocate_end`, `.relocate_start`, `.relocate_table`, `.save3dos`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savedev`, `.savehob`, `.savesna`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `binary`, `bplist`, `defdevice`, `emptytap`, `emptytrd`, `encoding`, `export`, `inchob`, `inctrd`, `insert`, `relocate_end`, `relocate_start`, `relocate_table`, `save3dos`, `saveamsdos`, `savecdt`, `savecpcsna`, `savedev`, `savehob`, `savesna`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec` | Recognised, and not implemented |
 | `while` | `.while`, `while` |  |
 | `words` | `.defw`, `.dw`, `defw`, `dw` |  |
 
