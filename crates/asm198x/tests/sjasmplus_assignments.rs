@@ -18,6 +18,11 @@ fn assignments_match_the_reference_in_source_order() {
         ),
         ("v=1\n dw v\nv equ 2\n dw v\n", &[1, 0, 2, 0]),
         ("v=1\n dw v\nv: nop\n dw v\n", &[1, 0, 0, 2, 0]),
+        // The value is read under the label before the line: `anchor.local`.
+        (
+            " org $8000\nanchor: nop\n.local: nop\nv = .local\n dw v\n",
+            &[0, 0, 1, 0x80],
+        ),
     ];
     for (source, expected) in cases {
         let formatted = format_sjasmplus(source).expect("format assignments");
@@ -44,9 +49,10 @@ fn assignments_keep_reference_refusals() {
         ("v: nop\nv defl 2\n", "Duplicate label"),
         ("v DeFl 5\n dw v\n", "unknown instruction"),
         ("1=2\n", "Number labels"),
-        // `v` is the main label from its own line, so this is `v.local`.
+        // `v` is the main label once its first line is done, so this is
+        // `v.local`.
         (
-            " org $8000\nanchor: nop\n.local: nop\nv = .local\n dw v\n",
+            " org $8000\nanchor: nop\n.local: nop\nv = 1\nv = .local\n dw v\n",
             "Forward reference",
         ),
     ] {

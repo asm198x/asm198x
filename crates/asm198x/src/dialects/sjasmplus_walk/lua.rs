@@ -159,6 +159,7 @@ impl Walk {
                 kind,
                 pass,
                 place,
+                moves: self.relocated.labels(),
             },
         );
         self.inserted.insert(name.to_owned());
