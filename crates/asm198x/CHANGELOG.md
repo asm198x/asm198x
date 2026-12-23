@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.102](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.101...asm198x-v0.0.102) - 2026-12-23
+
+### Added
+
+- *(sjasmplus)* map memory with MMU
+- *(sjasmplus)* write the files OUTPUT names
+- *(sjasmplus)* assemble DISP blocks and the $$ forms
+
 ## [0.0.101](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.100...asm198x-v0.0.101) - 2026-12-23
 
 ### Changed
