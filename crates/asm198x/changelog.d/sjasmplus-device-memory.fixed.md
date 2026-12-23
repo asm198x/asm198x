@@ -3,4 +3,4 @@
   leaves the memory blank, so files saved from it now match SjASMPlus's.
 - **A device named in small letters is new each time SjASMPlus source opens it,**
   and one in capitals is as it was left, pages included, as in SjASMPlus.
-  Both kept their memory before.
+  Both kept their memory before ([#1301](https://github.com/asm198x/asm198x/pull/1301)).
