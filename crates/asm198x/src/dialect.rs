@@ -442,6 +442,13 @@ pub(crate) trait Dialect {
         Vec::new()
     }
 
+    /// Which device each `DEVICE` statement opens, by the statement's index:
+    /// its number among those the program makes, and its RAMTOP. Without
+    /// this, a device is the last one opened with its name.
+    fn opened_devices(&self) -> std::collections::HashMap<usize, (usize, i64)> {
+        std::collections::HashMap::new()
+    }
+
     /// The statements whose bytes, past the end of the device slot they start
     /// in, go on in the pages after the one mapped there: SjASMPlus's `MMU`
     /// with `n`. None, by default.
