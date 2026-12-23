@@ -246,6 +246,8 @@ struct Walk {
     noted: Vec<Note>,
     /// The device set, if any, which keeps the address in its 64K.
     device: Option<Paging>,
+    /// The addresses to go back to once a label placed elsewhere is defined.
+    placing: Vec<i64>,
     /// Whether the address has gone past $FFFF since it was last below,
     /// which SjASMPlus warns of once each time.
     past_limit: bool,
@@ -313,6 +315,7 @@ impl Walk {
             indices: Vec::new(),
             noted: Vec::new(),
             device: None,
+            placing: Vec::new(),
             past_limit: false,
             global: None,
             first_device: None,
@@ -700,6 +703,18 @@ impl Walk {
                 }
                 self.pc = address;
                 self.past_limit = false;
+                Ok(None)
+            }
+            // Where a structure instance's label is, whatever the address of
+            // the line, then back to the line.
+            Some(Operation::PseudoPc(at)) => {
+                match at {
+                    Some(at) => {
+                        let at = self.read(at)?;
+                        self.placing.push(std::mem::replace(&mut self.pc, at));
+                    }
+                    None => self.pc = self.placing.pop().unwrap_or(self.pc),
+                }
                 Ok(None)
             }
             Some(Operation::Device(spec)) => {

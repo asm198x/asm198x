@@ -750,17 +750,23 @@ fn an_org_jump_after_output_and_a_label_that_moves_are_warned_of() {
         []
     );
     // Without `--raw`, SjASMPlus has no output file open and gives no
-    // warning, so under `OPT --syntax=w` it accepts what `--raw` refuses.
+    // warning, so under `OPT --syntax=w` it accepts this.
     let jumps = " org $8000\n nop\n org $9000\n nop\n";
     let quiet = asm198x::assemble_sjasmplus_lang198x(jumps, false, false).expect("it assembles");
     assert!(quiet.warnings.is_empty(), "{:?}", quiet.warnings);
     let strict = format!(" opt --syntax=w\n{jumps}");
     assert!(asm198x::assemble_sjasmplus_lang198x(&strict, false, false).is_ok());
-    let refused = asm198x::assemble_sjasmplus_lang198x(&strict, false, true)
-        .expect_err("SjASMPlus refuses it with `--raw`");
+    // With `--raw` SjASMPlus refuses it. The command here always writes a raw
+    // file, asked for or not, so it only warns: SpecNext Invaders has strict
+    // syntax, gaps between sections and its own `SAVENEX`.
+    let warned = asm198x::assemble_sjasmplus_lang198x(&strict, false, true).expect("it assembles");
     assert_eq!(
-        refused.message,
+        warned.warnings[0].message,
         "ORG does not pad output file to reach target address, bytes skipped: 4095"
+    );
+    // Any other warning is still an error.
+    assert!(
+        asm198x::assemble_sjasmplus_lang198x(" opt --syntax=w\n db 256\n", false, true).is_err()
     );
     // A label whose last-pass value is not pass 2's.
     assert_eq!(
