@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.101](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.100...asm198x-v0.0.101) - 2026-12-23
+
+### Added
+
+- *(sjasmplus)* read SjASMPlus source as version 1.24.0 does
+
+### Fixed
+
+- *(sjasmplus)* assemble SpecNext Invaders as SjASMPlus does
+
 ## [0.0.100](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.99...asm198x-v0.0.100) - 2026-12-23
 
 ### Added
