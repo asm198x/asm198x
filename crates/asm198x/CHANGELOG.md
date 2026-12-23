@@ -11,9 +11,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* map memory with MMU
-- *(sjasmplus)* write the files OUTPUT names
-- *(sjasmplus)* assemble DISP blocks and the $$ forms
+- **SjASMPlus source can use `DISP`.** Code between `DISP address` and `ENT`
+  is assembled for that address and placed where it stands, for routines that
+  are copied before they run. `PHASE`, `TEXTAREA` and their ends work too, and
+  so do the `$$`, `$$$` and `$$$$` forms, which give a memory page or a
+  physical address
+  ([#1295](https://github.com/asm198x/asm198x/pull/1295)).
+- **SjASMPlus source can name its output files as it goes.** Bytes after
+  `OUTPUT "file"` go to that file until `OUTEND` or the next `OUTPUT`. `SIZE`
+  pads the file, `FPOS` moves about in it, and `TAPOUT` and `TAPEND` add a tape
+  block to a file the program has written. Adding to a file that was there
+  before is not supported yet, and is refused
+  ([#1298](https://github.com/asm198x/asm198x/pull/1298)).
+- **SjASMPlus source can map memory with `MMU`.** `MMU 6,20` puts page 20 in
+  slot 6, `MMU 0 3,4` fills a range of slots, and a third value sets the
+  address. The `e`, `w` and `n` options say what happens when code runs past
+  the end of a slot: `n` carries on in the next page, so data can be longer
+  than one. `ORG address,page` works too
+  ([#1299](https://github.com/asm198x/asm198x/pull/1299)).
 
 ## [0.0.101](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.100...asm198x-v0.0.101) - 2026-12-23
 
