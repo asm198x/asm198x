@@ -11,7 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* list the addresses a relocatable program needs
+- **SjASMPlus programs that can be loaded anywhere.** `RELOCATE_START`,
+  `RELOCATE_END` and `RELOCATE_TABLE` now work, with `HIGH`, `NOREL`,
+  `relocate_count` and `relocate_size`. The table lists each address a loader
+  must correct, and values it could not correct get SjASMPlus's warnings
+  ([#1309](https://github.com/asm198x/asm198x/pull/1309)).
+
+### Fixed
+
+- **Local names in SjASMPlus assignments.** `next equ .loop` now finds the
+  `.loop` of the label before `next`, as SjASMPlus does. It was refused. `=`,
+  `DEFL` and the address in `name STRUCT = .loop` are fixed too
+  ([#1309](https://github.com/asm198x/asm198x/pull/1309)).
+- **`__WARNINGS__` in SjASMPlus source.** It was always 0. It now counts the
+  warnings given so far, apart from those `asm198x` gives only once a line's
+  bytes are written, such as for a value too big for its byte
+  ([#1309](https://github.com/asm198x/asm198x/pull/1309)).
 
 ## [0.0.104](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.103...asm198x-v0.0.104) - 2026-12-23
 
