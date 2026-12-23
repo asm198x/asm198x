@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.103](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.102...asm198x-v0.0.103) - 2026-12-23
+
+### Added
+
+- *(sjasmplus)* count bytes for SIZEOF
+- *(sjasmplus)* save snapshots with SAVESNA, and get device memory right
+
 ## [0.0.102](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.101...asm198x-v0.0.102) - 2026-12-23
 
 ### Added
