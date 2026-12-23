@@ -1,0 +1,229 @@
+//! The files SjASMPlus writes bytes to as it assembles them: `OUTPUT`,
+//! `OUTEND`, `SIZE`, `FPOS`, `TAPOUT` and `TAPEND`.
+//!
+//! Each statement's bytes go to the open file and the open tape block, one
+//! after another whatever their addresses. The rules are those of `sjio.cpp`
+//! in SjASMPlus 1.24.0, each measured.
+
+use crate::engine::{Artifact, ArtifactFormat};
+
+/// What a line does with the files, with its values worked out.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum FileOp {
+    /// Close the open file and open `name`.
+    Open { name: String, mode: Mode },
+    /// Close the open file.
+    Close,
+    /// How long the open file, or the next, is to be; -1 for any length.
+    Size(i64),
+    /// Where in the open file the next byte goes.
+    Seek { to: i64, relative: bool },
+    /// Start a tape block at the end of `name`.
+    OpenTape { name: String, flag: u8 },
+    /// End the open tape block.
+    CloseTape,
+}
+
+/// What opening a file does with what is in it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Mode {
+    Truncate,
+    Rewind,
+    Append,
+}
+
+/// Why a file could not be written as asked.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum FileError {
+    /// SjASMPlus refuses it too, in these words.
+    Refused(String),
+    /// SjASMPlus goes on with a file from outside the program, which is not
+    /// read here.
+    Outside(&'static str),
+}
+
+struct Open {
+    name: String,
+    bytes: Vec<u8>,
+    /// Where the next byte goes.
+    at: usize,
+}
+
+struct Tape {
+    name: String,
+    /// The block's bytes, its flag byte first.
+    block: Vec<u8>,
+}
+
+/// The files open at a point in the program.
+#[derive(Default)]
+pub(crate) struct OutputFiles {
+    file: Option<Open>,
+    tape: Option<Tape>,
+    size: Option<i64>,
+    /// How many bytes have been written since a file or tape block last
+    /// opened or closed, which is what `SIZE` counts.
+    written: i64,
+}
+
+impl OutputFiles {
+    /// Does `op`. A file is added to `artifacts` as it closes.
+    pub(crate) fn apply(
+        &mut self,
+        op: &FileOp,
+        artifacts: &mut Vec<Artifact>,
+    ) -> Result<(), FileError> {
+        match op {
+            FileOp::Open { name, mode } => {
+                self.close(artifacts)?;
+                let bytes = match mode {
+                    Mode::Truncate => Vec::new(),
+                    _ => written_before(name, artifacts)
+                        .ok_or(FileError::Outside("OUTPUT"))?
+                        .bytes
+                        .clone(),
+                };
+                let at = if *mode == Mode::Append {
+                    bytes.len()
+                } else {
+                    0
+                };
+                self.file = Some(Open {
+                    name: name.clone(),
+                    bytes,
+                    at,
+                });
+                self.written = 0;
+            }
+            FileOp::Close => self.close(artifacts)?,
+            FileOp::Size(size) => match self.size {
+                Some(previous) if previous != *size => {
+                    return Err(FileError::Refused(format!(
+                        "[SIZE] Different size than previous: {previous}"
+                    )));
+                }
+                _ => self.size = (*size != -1).then_some(*size),
+            },
+            FileOp::Seek { to, relative } => {
+                if let Some(file) = &mut self.file {
+                    let from = if *relative { file.at as i64 } else { 0 };
+                    file.at = from
+                        .checked_add(*to)
+                        .and_then(|at| usize::try_from(at).ok())
+                        .ok_or_else(|| FileError::Refused("File seek error (FPOS)".to_owned()))?;
+                }
+            }
+            FileOp::OpenTape { name, flag } => {
+                self.close_tape(artifacts);
+                if written_before(name, artifacts).is_none() {
+                    return Err(FileError::Outside("TAPOUT"));
+                }
+                self.tape = Some(Tape {
+                    name: name.clone(),
+                    block: vec![*flag],
+                });
+                self.written = 0;
+            }
+            FileOp::CloseTape => self.close_tape(artifacts),
+        }
+        Ok(())
+    }
+
+    /// Writes a statement's `bytes` to whatever is open.
+    pub(crate) fn write(&mut self, bytes: &[u8]) -> Result<(), FileError> {
+        self.written += bytes.len() as i64;
+        if let Some(file) = &mut self.file {
+            let end = file
+                .at
+                .checked_add(bytes.len())
+                .filter(|end| *end <= MOST)
+                .ok_or_else(|| FileError::Refused("the output file is too long".to_owned()))?;
+            // `FPOS` past the end leaves zeros between.
+            if file.bytes.len() < end {
+                file.bytes.resize(end, 0);
+            }
+            file.bytes[file.at..end].copy_from_slice(bytes);
+            file.at = end;
+        }
+        if let Some(tape) = &mut self.tape {
+            tape.block.extend_from_slice(bytes);
+            // The length, in 16 bits, counts the flag and the checksum.
+            if tape.block.len() + 1 > 0xFFFF {
+                return Err(FileError::Refused(
+                    "Tape block exceeds maximal size".to_owned(),
+                ));
+            }
+        }
+        Ok(())
+    }
+
+    /// Closes everything, as the end of the program does.
+    pub(crate) fn finish(&mut self, artifacts: &mut Vec<Artifact>) -> Result<(), FileError> {
+        self.close(artifacts)?;
+        self.close_tape(artifacts);
+        Ok(())
+    }
+
+    fn close(&mut self, artifacts: &mut Vec<Artifact>) -> Result<(), FileError> {
+        let Some(mut file) = self.file.take() else {
+            return Ok(());
+        };
+        if let Some(size) = self.size.take() {
+            if self.written > size {
+                return Err(FileError::Refused(format!(
+                    "File exceeds 'size' by: {}",
+                    self.written - size
+                )));
+            }
+            let padding = usize::try_from(size - self.written)
+                .ok()
+                .filter(|padding| *padding <= MOST)
+                .ok_or_else(|| FileError::Refused("the output file is too long".to_owned()))?;
+            self.file = Some(file);
+            self.write(&vec![0; padding])?;
+            let Some(padded) = self.file.take() else {
+                return Ok(());
+            };
+            file = padded;
+        }
+        self.written = 0;
+        artifacts.retain(|artifact| artifact.name != file.name);
+        artifacts.push(Artifact {
+            name: file.name,
+            format: ArtifactFormat::Raw,
+            bytes: file.bytes,
+        });
+        Ok(())
+    }
+
+    fn close_tape(&mut self, artifacts: &mut [Artifact]) {
+        let Some(tape) = self.tape.take() else {
+            return;
+        };
+        self.written = 0;
+        let parity = tape.block.iter().fold(0, |parity, byte| parity ^ byte);
+        // `write` keeps the length in 16 bits.
+        let length = (tape.block.len() + 1) as u16;
+        if let Some(file) = artifacts
+            .iter_mut()
+            .rev()
+            .find(|artifact| artifact.name == tape.name)
+        {
+            file.bytes.extend_from_slice(&length.to_le_bytes());
+            file.bytes.extend_from_slice(&tape.block);
+            file.bytes.push(parity);
+        }
+    }
+}
+
+/// The longest file written, which stops a stray `SIZE` or `FPOS` from
+/// asking for all of memory. The largest device is 8 MiB.
+const MOST: usize = 64 * 1024 * 1024;
+
+/// The file `name` as the program last left it.
+fn written_before<'a>(name: &str, artifacts: &'a [Artifact]) -> Option<&'a Artifact> {
+    artifacts
+        .iter()
+        .rev()
+        .find(|artifact| artifact.name == name)
+}

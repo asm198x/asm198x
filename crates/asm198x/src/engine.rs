@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::dialect::{Dialect, Oversize};
+use crate::output_files::{FileError, OutputFiles};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{FileId, Span};
 
@@ -1289,8 +1290,16 @@ fn assemble_once(
         Vec::new()
     };
     let mut image_saves: Vec<(String, i64, Vec<Option<u8>>)> = Vec::new();
+    // The files the source sends its bytes to as they are assembled.
+    let mut file_ops = dialect.file_ops().into_iter().peekable();
+    let mut files = OutputFiles::default();
     for (index, s) in statements.iter().enumerate() {
         progress.failing = Some(index);
+        while let Some((_, op)) = file_ops.next_if(|(before, _)| *before <= index) {
+            files
+                .apply(&op, &mut artifacts)
+                .map_err(|why| file_error(s, why))?;
+        }
         if let Some(value) = fixed_rebindings.get(&index)
             && let Some(label) = &s.label
         {
@@ -2179,6 +2188,12 @@ fn assemble_once(
                 .write(pc - pseudo + outside, &bytes[len_before..])
                 .map_err(|err| s.stamp(err))?;
         }
+        // An `ORG` pads the image, and nothing the source has open.
+        if bytes.len() > len_before && !matches!(s.op, Some(Operation::Org(_))) {
+            files
+                .write(&bytes[len_before..])
+                .map_err(|why| file_error(s, why))?;
+        }
         // `!initmem` writes nothing either: a skip before it is still outside
         // the written range (`!skip 3` then `!initmem $ff` is an empty file).
         if !matches!(
@@ -2325,6 +2340,16 @@ fn assemble_once(
         }
     }
     progress.failing = None;
+    if let Some(last) = statements.last() {
+        for (_, op) in file_ops {
+            files
+                .apply(&op, &mut artifacts)
+                .map_err(|why| file_error(last, why))?;
+        }
+        files
+            .finish(&mut artifacts)
+            .map_err(|why| file_error(last, why))?;
+    }
 
     for (name, at, span) in image_saves {
         let bytes = span
@@ -2544,6 +2569,18 @@ fn flat_space_usage(start: u32, used: u32) -> Vec<AreaUsage> {
         largest_free: below.max(above),
         segments: Vec::new(),
     }]
+}
+
+/// `why`, at statement `s`.
+fn file_error(s: &Statement, why: FileError) -> AsmError {
+    match why {
+        FileError::Refused(message) => s.err(message),
+        FileError::Outside(word) => s
+            .err(format!(
+                "`{word}` onto a file this program did not write itself is not supported yet"
+            ))
+            .with_code(crate::contract::Code::UnsupportedFeature),
+    }
 }
 
 /// The page each slot of a device starts with: SjASMPlus's initial slot

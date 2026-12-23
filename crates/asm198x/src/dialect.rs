@@ -435,6 +435,13 @@ pub(crate) trait Dialect {
         None
     }
 
+    /// What the source does with the files bytes go to as they are assembled,
+    /// each with the statement it comes before: SjASMPlus's `OUTPUT` and its
+    /// like. None, by default.
+    fn file_ops(&self) -> Vec<(usize, crate::output_files::FileOp)> {
+        Vec::new()
+    }
+
     /// How many bits of address the CPU's addresses are counted in, which
     /// bounds where a program may put bytes. Sixteen unless the toolchain
     /// counts further.
