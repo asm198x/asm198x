@@ -17,6 +17,7 @@
 
 #[cfg(feature = "lua")]
 mod lua;
+mod relocate;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -29,9 +30,11 @@ use lang198x_z80_asm::expand::sjasmplus::{
 };
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{
-    self, Cpu, FileCommand, Known, LabelSize, Mapping, OpenMode, PastSlot, Place, Size,
+    self, Cpu, FileCommand, Known, LabelSize, Mapping, OpenMode, PastSlot, Place, Relocation, Size,
 };
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
+
+use relocate::{Moves, Relocated};
 
 use crate::engine::{
     AsmError, BinOp, DeviceMemory, DeviceSpec, Expr, Operation, Statement, Warning, next_pc,
@@ -212,6 +215,8 @@ struct Symbol {
     pass: u8,
     /// Where it was, for the `$$` forms.
     place: Placed,
+    /// How its value changes when its relocated block moves.
+    moves: Moves,
 }
 
 /// Where SjASMPlus says a name was defined.
@@ -310,6 +315,8 @@ struct Sizes {
 }
 
 struct Walk {
+    /// The block `RELOCATE_START` opened, and the table.
+    relocated: Relocated,
     profile: Profile,
     cpu: Cpu,
     set: &'static isa::InstructionSet,
@@ -363,6 +370,8 @@ struct Walk {
     filled: Option<(usize, usize)>,
     /// Whether the line being applied is one.
     raw_gap: bool,
+    /// How many warnings were given for such a jump.
+    uncounted: usize,
     /// How many bytes this pass has written since a file or tape block last
     /// opened or closed. Any at all is what `DidWriteOutputByte` asks.
     emitted: u64,
@@ -432,6 +441,7 @@ impl Walk {
             Profile::SJASMPLUS_1_24_0
         };
         Self {
+            relocated: Relocated::default(),
             profile,
             cpu: if z80n { Cpu::Z80N } else { Cpu::Z80 },
             set: &isa::z80::SET,
@@ -458,6 +468,7 @@ impl Walk {
             paged_on: HashSet::new(),
             filled: None,
             raw_gap: false,
+            uncounted: 0,
             emitted: 0,
             lines: 0,
             indices: Vec::new(),
@@ -558,6 +569,7 @@ impl Walk {
         self.file_open = false;
         self.tape_open = false;
         self.lines = 0;
+        self.relocated.begin();
         self.device = None;
         self.devices.clear();
         self.sizes.level = 0;
@@ -572,7 +584,11 @@ impl Walk {
             Vec::new(),
             load,
             self.profile,
-            Defines::predefined(u32::from(self.pass), 0, 0),
+            Defines::predefined(
+                u32::from(self.pass),
+                0,
+                u32::try_from(self.early.len()).unwrap_or(u32::MAX),
+            ),
         )
         .map_err(|error| AsmError::new(0, error.to_string()))?;
         self.first_device = None;
@@ -596,6 +612,10 @@ impl Walk {
             }
         }
         self.run_lines(&mut runner, binaries, &mut out)?;
+        if let Some((_, at)) = self.relocated.block.take() {
+            let missing = "Missing end of relocation block started here";
+            return Err(AsmError::at(at, missing.to_owned()));
+        }
         self.global = runner
             .global_device()
             .zip(self.first_device.take().map(Box::new));
@@ -614,7 +634,15 @@ impl Walk {
         L: FnMut(&str) -> Option<String>,
     {
         let mut before = None;
+        let mut counted = self.early.len();
         loop {
+            // `__WARNINGS__` counts those given so far. The one for a raw
+            // file is left out, as SjASMPlus gives it only with `--raw`.
+            let given = out.as_deref().map_or(0, |(_, warnings)| warnings.len());
+            let count = (self.early.len() + given).saturating_sub(self.uncounted);
+            if self.last() && count != std::mem::replace(&mut counted, count) {
+                runner.set_warning_count(u32::try_from(count).unwrap_or(u32::MAX));
+            }
             let line = runner.next_line(self);
             self.open = runner.open_device();
             self.note_includes(runner);
@@ -745,7 +773,32 @@ impl Walk {
                 .items
                 .iter()
                 .any(|item| matches!(item.op, Some(Operation::Org(_))));
-            for item in lowered.items {
+            let refuse = |message| AsmError::at(at.clone(), message);
+            self.check_fixed(&lowered.fixed);
+            if let Some(address) = &lowered.displaces
+                && self.moves(address) != Moves::No
+            {
+                return Err(refuse(
+                    "Relocation makes one of the expressions unstable, use non-relocatable values \
+                     only"
+                        .to_owned(),
+                ));
+            }
+            if let Some(Relocation::Table { subtract }) = lowered.relocation {
+                let table = self.relocation_table(subtract);
+                for item in &mut lowered.items {
+                    item.op = Some(Operation::Words(table.clone()));
+                }
+            }
+            let mut moving = lowered.moving.iter().copied().peekable();
+            for (number, item) in lowered.items.into_iter().enumerate() {
+                let moved = moving.next_if(|&(at, _)| at == number);
+                if let Some(op) = &item.op {
+                    match moved {
+                        Some((_, moved)) => self.record_default(op, moved),
+                        None => self.record_moves(op).map_err(refuse)?,
+                    }
+                }
                 if let Some(Operation::Entry(end)) = &item.op {
                     self.end = self.read(end).ok();
                 }
@@ -805,6 +858,10 @@ impl Walk {
                         (Some(Operation::Set(_)), Some(value)) => {
                             Some(Operation::Set(Expr::Num(value)))
                         }
+                        // So would an address given to a block or a structure.
+                        (Some(Operation::PseudoPc(Some(_))), _) => {
+                            Some(Operation::PseudoPc(Some(Expr::Num(self.pc))))
+                        }
                         (op, _) => op,
                     };
                     // The engine's `ORG` moves the output, which in a `DISP`
@@ -848,6 +905,7 @@ impl Walk {
                 }
             }
             if std::mem::take(&mut self.raw_gap) {
+                self.uncounted += 1;
                 self.raw_gaps.insert((at.file.0, at.line as usize));
             }
             if paged_org
@@ -864,6 +922,24 @@ impl Walk {
                         start,
                         end,
                     }));
+                }
+            }
+            self.record_unstable();
+            // The line's own label is outside its `DISP` block.
+            if lowered.displaces.is_some() {
+                self.relocated.leave();
+                self.relocated.displace();
+            }
+            if let Some(relocation) = lowered.relocation {
+                self.relocate(relocation, &at).map_err(refuse)?;
+                if let Some(count) = self.relocation_count() {
+                    for (name, value) in [("relocate_count", count), ("relocate_size", count * 2)] {
+                        self.define(name, value, Kind::Defl).map_err(refuse)?;
+                        if let Some((statements, _)) = out.as_deref_mut() {
+                            let set = Operation::Set(Expr::Num(value));
+                            statements.push(statement(&at, Some(name.to_owned()), Some(set)));
+                        }
+                    }
                 }
             }
             if let Some(mapping) = &lowered.mapping {
@@ -1012,8 +1088,10 @@ impl Walk {
     ) -> Result<Option<i64>, String> {
         match op {
             Some(Operation::Equ(value)) => {
+                let moves = self.moves(value);
                 let value = self.read(value)?;
                 self.define(label.unwrap_or_default(), value, Kind::Fixed)?;
+                self.moves_as(label, moves);
                 Ok(Some(value))
             }
             Some(Operation::Set(value)) => {
@@ -1021,8 +1099,10 @@ impl Walk {
                 if self.pass == 1 && self.forward(value) {
                     return Err("Forward reference".to_owned());
                 }
+                let moves = self.moves(value);
                 let value = self.read(value)?;
                 self.define(label.unwrap_or_default(), value, Kind::Defl)?;
+                self.moves_as(label, moves);
                 Ok(Some(value))
             }
             Some(Operation::Org(address)) => {
@@ -1050,10 +1130,17 @@ impl Walk {
             Some(Operation::PseudoPc(at)) => {
                 match at {
                     Some(at) => {
+                        self.relocated.place(self.moves(at));
                         let at = self.read(at)?;
                         self.displaced.push(std::mem::replace(&mut self.pc, at));
                     }
-                    None => self.pc = self.displaced.pop().unwrap_or(self.pc),
+                    None => {
+                        if self.displaced.len() == 1 {
+                            self.relocated.end_displaced()?;
+                        }
+                        self.relocated.leave();
+                        self.pc = self.displaced.pop().unwrap_or(self.pc);
+                    }
                 }
                 Ok(None)
             }
@@ -1514,9 +1601,24 @@ impl Walk {
                 kind,
                 pass: self.pass,
                 place,
+                moves: match kind {
+                    Kind::Fixed => self.relocated.labels(),
+                    Kind::Defl => Moves::No,
+                },
             },
         );
         Ok(())
+    }
+
+    /// Gives `name`, just defined from a value, how that value moves.
+    /// SjASMPlus drops, without a word, any way but an address's.
+    fn moves_as(&mut self, name: Option<&str>, moves: Moves) {
+        if let Some(symbol) = name.and_then(|name| self.symbols.get_mut(name)) {
+            symbol.moves = match moves {
+                Moves::Otherwise => Moves::No,
+                moves => moves,
+            };
+        }
     }
 
     /// Stops counts, or starts or ends a block further in, as `mark` says.
@@ -1615,13 +1717,18 @@ impl Walk {
         forward.into_inner()
     }
 
-    /// Evaluates an expression the runner needs now.
-    fn now(&self, expr: &SourceExpr) -> Result<(i64, bool), String> {
-        let ir = match &self.names {
+    /// An expression the runner needs, lowered.
+    fn lowered(&self, expr: &SourceExpr) -> Result<Expr, String> {
+        match &self.names {
             Some(names) => lower::expression_in(expr, &self.profile, self, names),
             None => lower::expression(expr, &self.profile, self),
         }
-        .map_err(|diagnostic| diagnostic.message().to_owned())?;
+        .map_err(|diagnostic| diagnostic.message().to_owned())
+    }
+
+    /// Evaluates an expression the runner needs now.
+    fn now(&self, expr: &SourceExpr) -> Result<(i64, bool), String> {
+        let ir = self.lowered(expr)?;
         let forward = self.forward(&ir);
         self.read(&ir).map(|value| (value, forward))
     }
@@ -1650,6 +1757,7 @@ impl Known for Walk {
         let physical = self.displaced.first().copied();
         let mapped = |device: &Paging| device.page_at(physical.unwrap_or(self.pc));
         match place {
+            Place::Relocating => self.relocated.block.as_ref().map(|_| 1),
             Place::Address => physical,
             Place::Page => self
                 .device
@@ -1715,6 +1823,14 @@ impl Host for Walk {
     fn evaluate_condition(&mut self, expr: &SourceExpr) -> Result<Evaluated, String> {
         self.now(expr)
             .map(|(value, forward)| Evaluated::new(value, forward))
+    }
+
+    fn evaluate_member(&mut self, expr: &SourceExpr) -> Result<Evaluated, String> {
+        let moves = self
+            .lowered(expr)
+            .map_or(Moves::No, |value| self.moves(&value));
+        self.evaluate_condition(expr)
+            .map(|value| value.with_moves(moves.into()))
     }
 
     fn evaluate_repeat(&mut self, expr: &SourceExpr) -> Result<Evaluated, String> {

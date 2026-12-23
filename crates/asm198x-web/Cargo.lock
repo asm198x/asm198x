@@ -203,9 +203,9 @@ checksum = "f6dfc509f8f68d839e7bd6f095b2d02751926b922c409729033d0c7f4820af33"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.3.52"
+version = "0.3.53"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "563236fca701ebbd2526f51e2b747f71eb5c2d1409d1fa2f786eeeb1103297b1"
+checksum = "3f5f2399ecb095f189165ad7e9a11be2a60f1f73b28ad2781acc3f174f840ecf"
 dependencies = [
  "asm198x-ir",
  "isa198x",
