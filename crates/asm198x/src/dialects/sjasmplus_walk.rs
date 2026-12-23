@@ -33,7 +33,9 @@ use lang198x_z80_asm::lower::{
 };
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
-use crate::engine::{AsmError, BinOp, DeviceSpec, Expr, Operation, Statement, Warning, next_pc};
+use crate::engine::{
+    AsmError, BinOp, DeviceMemory, DeviceSpec, Expr, Operation, Statement, Warning, next_pc,
+};
 use crate::output_files::{FileOp, Mode};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{ExpansionFrame, FileId, Span};
@@ -236,6 +238,9 @@ struct Paging {
     spec: DeviceSpec,
     /// The page in each slot.
     slots: Vec<usize>,
+    /// What is in its memory, kept in the last pass if the program reads
+    /// it back. The slots are those above.
+    memory: Option<Box<DeviceMemory>>,
     /// The slot `PAGE` changes.
     current: usize,
     /// What `MMU` said happens to bytes past the end of each slot.
@@ -253,6 +258,7 @@ impl Paging {
             number,
             spec: spec.clone(),
             slots: crate::engine::first_pages(spec),
+            memory: None,
             current: spec.slots.saturating_sub(1),
             past: vec![PastSlot::NextSlot; spec.slots],
             writing: 0,
@@ -263,6 +269,15 @@ impl Paging {
     fn write_from(&mut self, address: i64) {
         let slot = usize::try_from(address).unwrap_or(0) / self.spec.slot_size;
         self.writing = slot.min(self.spec.slots.saturating_sub(1));
+    }
+
+    /// The `bytes` bytes at `address`, the first lowest.
+    fn read_memory(&self, address: u16, bytes: u8) -> Option<i64> {
+        let memory = self.memory.as_ref()?;
+        let address = i64::from(address);
+        let read = memory.read_mapped(&self.slots, address, i64::from(bytes));
+        let value = |value, byte: &u8| value << 8 | i64::from(*byte);
+        Some(read.ok()?.iter().rev().fold(0, value))
     }
 
     /// The page mapped at `address`.
@@ -390,10 +405,8 @@ struct Walk {
     /// pass to pass, as SjASMPlus keeps its own.
     #[cfg(feature = "lua")]
     lua: Option<crate::dialects::sjasmplus_lua::Runtime>,
-    /// The device's memory as a script last read it, with how many
-    /// statements had been made by then.
-    #[cfg(feature = "lua")]
-    memory: Option<(usize, Vec<u8>)>,
+    /// Whether anything has asked what is in memory, kept from pass to pass.
+    reads_memory: Cell<bool>,
     /// While a script gives a line, where the script gave it, and the most
     /// bytes the line may make.
     #[cfg(feature = "lua")]
@@ -462,8 +475,7 @@ impl Walk {
             names: None,
             #[cfg(feature = "lua")]
             lua: None,
-            #[cfg(feature = "lua")]
-            memory: None,
+            reads_memory: Cell::new(false),
             #[cfg(feature = "lua")]
             giving: None,
             #[cfg(feature = "lua")]
@@ -552,10 +564,6 @@ impl Walk {
         self.sizes.counting.clear();
         self.displaced.clear();
         self.displaced_page = None;
-        #[cfg(feature = "lua")]
-        {
-            self.memory = None;
-        }
         self.past_limit = false;
         self.past_physical = false;
         let mut runner = Runner::new(
@@ -574,7 +582,10 @@ impl Walk {
         if let Some((device, op)) = self.global.take() {
             runner.set_global_device(device);
             if let Operation::Device(spec) = &*op {
-                self.device = spec.as_ref().map(|spec| Paging::new(spec, 0));
+                let ramtop = runner.open_device().map_or(0, |open| open.ramtop);
+                self.device = spec
+                    .as_ref()
+                    .map(|spec| self.opened_device(spec, 0, ramtop));
             }
             if let Some((statements, _)) = out.as_deref_mut() {
                 self.opened.insert(
@@ -672,6 +683,8 @@ impl Walk {
             }
             #[cfg(feature = "lua")]
             if let Some(block) = line.lua() {
+                // A script may read memory in the last pass only.
+                self.reads_memory.set(true);
                 self.run_lua(&line, block, &at, runner, &mut *binaries, out)?;
                 continue;
             }
@@ -737,6 +750,21 @@ impl Walk {
                     self.end = self.read(end).ok();
                 }
                 let before = self.pc;
+                // A program that reads memory back has each line's bytes put
+                // there as it goes.
+                let remembered = match (&item.op, &self.device) {
+                    (
+                        Some(op),
+                        Some(Paging {
+                            memory: Some(_),
+                            slots,
+                            ..
+                        }),
+                    ) => self
+                        .bytes_of(op)
+                        .map(|bytes| (self.physical(), slots.clone(), bytes)),
+                    _ => None,
+                };
                 let value = match item.op.as_ref() {
                     // A negative `BLOCK` moves the address back with none of
                     // `ORG`'s warnings.
@@ -751,6 +779,15 @@ impl Walk {
                         .apply(item.label.as_deref(), op)
                         .map_err(|message| AsmError::at(at.clone(), message))?,
                 };
+                if let Some((address, slots, bytes)) = remembered
+                    && let Some(Paging {
+                        memory: Some(memory),
+                        ..
+                    }) = &mut self.device
+                {
+                    // The engine refuses bytes that do not fit.
+                    let _ = memory.write_mapped(&slots, address, &bytes, self.filled.is_some());
+                }
                 if matches!(item.op, Some(Operation::PseudoPc(_))) {
                     self.displaced_page = lowered
                         .displaced_page
@@ -1028,10 +1065,10 @@ impl Walk {
                 if let Some(left) = self.device.take() {
                     self.devices.insert(left.number, left);
                 }
-                let number = self.open.map_or(0, |open| open.number);
+                let (number, ramtop) = self.open.map_or((0, 0), |open| (open.number, open.ramtop));
                 self.device = spec.as_ref().map(|spec| {
                     let made = self.devices.remove(&number);
-                    made.unwrap_or_else(|| Paging::new(spec, number))
+                    made.unwrap_or_else(|| self.opened_device(spec, number, ramtop))
                 });
                 self.write_afresh();
                 if self.first_device.is_none() {
@@ -1223,6 +1260,47 @@ impl Walk {
         self.write_afresh();
     }
 
+    /// `spec` as `DEVICE` opens it for the first time, with its memory if
+    /// this pass needs it.
+    fn opened_device(&self, spec: &DeviceSpec, number: usize, ramtop: i64) -> Paging {
+        let mut device = Paging::new(spec, number);
+        if self.last() && self.reads_memory.get() {
+            let memory = DeviceMemory::new(spec.clone(), number, ramtop);
+            device.memory = Some(Box::new(memory));
+        }
+        device
+    }
+
+    /// The bytes `op` puts in memory from the current address, if it does.
+    /// An error is the engine's to report.
+    fn bytes_of(&self, op: &Operation) -> Option<Vec<u8>> {
+        let writes = matches!(
+            op,
+            Operation::Bytes(_)
+                | Operation::Words(_)
+                | Operation::Sized { .. }
+                | Operation::Fill { .. }
+                | Operation::Align { .. }
+                | Operation::AlignTo { .. }
+                | Operation::Binary(_)
+                | Operation::Instruction { .. }
+                | Operation::Encoded(_)
+                | Operation::ComputedInstruction(_)
+        );
+        if !writes {
+            return None;
+        }
+        let op = crate::ast::map_syms(op.clone(), &mut |name| match self.symbols.get(&name) {
+            Some(symbol) => Expr::Num(symbol.value),
+            None => Expr::Sym(name),
+        });
+        let nowhere = Span::in_file(FileId(0), 0, 0);
+        crate::engine::sjasmplus_bytes(vec![
+            statement(&nowhere, None, Some(Operation::Org(Expr::Num(self.pc)))),
+            statement(&nowhere, None, Some(op)),
+        ])
+    }
+
     /// The statements that map `page` into `slot` in the engine and leave
     /// `PAGE` changing the slot it did.
     fn mapped(&self, slot: usize, page: usize) -> Vec<Operation> {
@@ -1318,6 +1396,10 @@ impl Walk {
                 {
                     let partial = lower::Warning::SnapshotPartial(name.clone());
                     self.noted.push(Note::Named(partial));
+                }
+                // Saving may put the start address on the program's stack.
+                if let Some(memory) = self.device.as_mut().and_then(|d| d.memory.as_mut()) {
+                    memory.snapshot(start.unwrap_or(0) as u16);
                 }
                 FileOp::Snapshot {
                     name: name.clone(),
@@ -1585,6 +1667,15 @@ impl Known for Walk {
                 self.sizes.asked.borrow_mut().insert(name.to_owned());
                 self.symbols.get(name)?;
                 Some(self.sizes.found.get(name).copied().unwrap_or(0))
+            }
+            Place::Memory { address, bytes } => {
+                self.reads_memory.set(true);
+                let device = self.device.as_ref()?;
+                if self.last() {
+                    device.read_memory(address, bytes)
+                } else {
+                    Some(0)
+                }
             }
             _ => None,
         }
