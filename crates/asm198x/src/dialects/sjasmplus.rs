@@ -320,6 +320,16 @@ pub const DIRECTIVES: &[Directive] = &[
         },
         category: Category::Operation,
     },
+    // The files bytes go to as they are assembled.
+    Directive {
+        id: "output",
+        pattern: Pattern::Sigilled {
+            sigil: '.',
+            names: &["fpos", "outend", "output", "size", "tapend", "tapout"],
+            required: false,
+        },
+        category: Category::Operation,
+    },
     // A block assembled for one address and placed at another, and its end.
     Directive {
         id: "disp",
@@ -344,13 +354,10 @@ pub const DIRECTIVES: &[Directive] = &[
                 "emptytrd",
                 "encoding",
                 "export",
-                "fpos",
                 "inchob",
                 "inctrd",
                 "insert",
                 "mmu",
-                "outend",
-                "output",
                 "relocate_end",
                 "relocate_start",
                 "relocate_table",
@@ -365,9 +372,6 @@ pub const DIRECTIVES: &[Directive] = &[
                 "setbp",
                 "setbreakpoint",
                 "shellexec",
-                "size",
-                "tapend",
-                "tapout",
             ],
             required: false,
         },
@@ -401,18 +405,20 @@ impl Dialect for Sjasmplus {
     /// Under `OPT --syntax=w`, SjASMPlus makes a warning an error with the
     /// warning's text; the program is refused at the first.
     ///
-    /// An `ORG` that skips bytes is left a warning. SjASMPlus gives it only
+    /// An `ORG` that skips bytes is left a warning unless the source has a
+    /// file of its own open with `OUTPUT`. SjASMPlus otherwise gives it only
     /// for a raw file someone asked for with `--raw`, where the command here
     /// always writes one, so a program that saves its own files with
     /// `SAVENEX` or `SAVEBIN` must not be refused for it.
     fn refused_warning(&self, warnings: &[crate::engine::Warning]) -> Option<AsmError> {
-        let strict = &self.settled.borrow().strict;
+        let settled = self.settled.borrow();
         warnings
             .iter()
             .find(|warning| {
                 warning.kind.is_advisory()
-                    && !warning.message.starts_with(RAW_ONLY)
-                    && strict.contains(&(warning.file.0, warning.line))
+                    && settled.strict.contains(&(warning.file.0, warning.line))
+                    && !(warning.message.starts_with(RAW_ONLY)
+                        && settled.raw_gaps.contains(&(warning.file.0, warning.line)))
             })
             .map(|warning| {
                 AsmError::at(
@@ -424,6 +430,10 @@ impl Dialect for Sjasmplus {
 
     fn label_page(&self, name: &str) -> Option<u16> {
         self.settled.borrow().pages.get(name).copied()
+    }
+
+    fn file_ops(&self) -> Vec<(usize, crate::output_files::FileOp)> {
+        self.settled.borrow().files.clone()
     }
 
     /// Lang198x's path counts addresses as SjASMPlus does without a device:

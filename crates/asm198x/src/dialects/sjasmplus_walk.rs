@@ -26,10 +26,11 @@ use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
 use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, GlobalDevice, Host, Names, Runner};
 use lang198x_z80_asm::expand::{ActiveLine, Location};
-use lang198x_z80_asm::lower::{self, Cpu, Known, Place};
+use lang198x_z80_asm::lower::{self, Cpu, FileCommand, Known, OpenMode, Place};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
 use crate::engine::{AsmError, BinOp, DeviceSpec, Expr, Operation, Statement, Warning, next_pc};
+use crate::output_files::{FileOp, Mode};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{ExpansionFrame, FileId, Span};
 
@@ -80,6 +81,11 @@ pub(crate) struct Settled {
     /// The page of each name defined in a `DISP address,page` block, whatever
     /// is mapped at its address.
     pub(crate) pages: HashMap<String, u16>,
+    /// What `OUTPUT` and its like do, each with the statement it comes before.
+    pub(crate) files: Vec<(usize, FileOp)>,
+    /// Each file and line with an `ORG` that skips bytes only in the raw
+    /// output the command always writes, not in a file the source opened.
+    pub(crate) raw_gaps: HashSet<(u32, usize)>,
 }
 
 /// The last pass's statements and warnings.
@@ -272,8 +278,21 @@ struct Walk {
     /// output file open, SjASMPlus has none for an `ORG` jump to skip bytes
     /// in, and does not warn of one.
     raw: bool,
-    /// How many bytes this pass has put in the output. Any at all is what
-    /// `DidWriteOutputByte` asks with `--raw`.
+    /// Whether `OUTPUT` has a file open.
+    file_open: bool,
+    /// Whether `TAPOUT` has a tape block open.
+    tape_open: bool,
+    /// The file `OUTPUT` last named.
+    file_name: Option<String>,
+    /// What this pass has done with those files, each with how many
+    /// statements were made by then.
+    file_ops: Vec<(usize, FileOp)>,
+    /// Lines where an `ORG` skips bytes only in the raw output.
+    raw_gaps: HashSet<(u32, usize)>,
+    /// Whether the line being applied is one.
+    raw_gap: bool,
+    /// How many bytes this pass has written since a file or tape block last
+    /// opened or closed. Any at all is what `DidWriteOutputByte` asks.
     emitted: u64,
     /// How many lines this pass has applied.
     lines: u64,
@@ -356,6 +375,12 @@ impl Walk {
             noted_files: 1,
             early: Vec::new(),
             raw,
+            file_open: false,
+            tape_open: false,
+            file_name: None,
+            file_ops: Vec::new(),
+            raw_gaps: HashSet::new(),
+            raw_gap: false,
             emitted: 0,
             lines: 0,
             indices: Vec::new(),
@@ -403,6 +428,8 @@ impl Walk {
         let settled = Settled {
             strict: std::mem::take(&mut self.strict),
             pages: std::mem::take(&mut self.pages),
+            files: std::mem::take(&mut self.file_ops),
+            raw_gaps: std::mem::take(&mut self.raw_gaps),
         };
         Ok((out.0, warnings, settled))
     }
@@ -410,7 +437,7 @@ impl Walk {
     /// Puts a label a script defined only in an earlier pass before the last
     /// pass's statements, whose names the engine looks up.
     #[cfg(feature = "lua")]
-    fn keep_inserted(&self, statements: &mut Vec<Statement>) {
+    fn keep_inserted(&mut self, statements: &mut Vec<Statement>) {
         let at = Span::in_file(FileId(0), 0, 0);
         let kept = self.inserted.iter().filter_map(|name| {
             let symbol = self.symbols.get(name)?;
@@ -419,7 +446,11 @@ impl Walk {
                 statement(&at, Some(name.clone()), Some(value))
             })
         });
+        let before = statements.len();
         statements.splice(0..0, kept);
+        for (at, _) in &mut self.file_ops {
+            *at += statements.len() - before;
+        }
     }
 
     fn last(&self) -> bool {
@@ -436,6 +467,8 @@ impl Walk {
     ) -> Result<(), AsmError> {
         self.pc = 0;
         self.emitted = 0;
+        self.file_open = false;
+        self.tape_open = false;
         self.lines = 0;
         self.device = None;
         self.displaced.clear();
@@ -644,6 +677,19 @@ impl Walk {
                     }
                 }
             }
+            if std::mem::take(&mut self.raw_gap) {
+                self.raw_gaps.insert((at.file.0, at.line as usize));
+            }
+            if let Some(command) = &lowered.file {
+                let op = self
+                    .file_op(command)
+                    .map_err(|message| AsmError::at(at.clone(), message))?;
+                if let Some((statements, _)) = out.as_deref_mut() {
+                    // A statement of its own gives the engine the line to name.
+                    self.file_ops.push((statements.len(), op));
+                    statements.push(statement(&at, None, None));
+                }
+            }
             // The walk's own warnings follow lowering's, unless the line's
             // comment silences them.
             let noted: Vec<String> = std::mem::take(&mut self.noted)
@@ -782,9 +828,10 @@ impl Walk {
             }
             Some(Operation::Org(address)) => {
                 let address = self.read(address)? & 0xFFFF;
-                // `dirORG` warns of a jump once bytes are in an open output
-                // file, which here is only the `--raw` one.
-                if self.last() && self.raw && self.emitted > 0 && address != self.pc {
+                // `dirORG` warns of a jump once bytes are in an open file.
+                let open = self.file_open || self.tape_open;
+                if self.last() && (self.raw || open) && self.emitted > 0 && address != self.pc {
+                    self.raw_gap = !open;
                     self.noted
                         .push(Note::Named(lower::Warning::FileOrg(address - self.pc)));
                 }
@@ -893,6 +940,62 @@ impl Walk {
                 Ok(None)
             }
         }
+    }
+
+    /// `command` with its values worked out, noting what is open after it.
+    fn file_op(&mut self, command: &FileCommand) -> Result<FileOp, String> {
+        Ok(match command {
+            FileCommand::Open { name, mode } => {
+                if name.is_some() {
+                    self.file_name.clone_from(name);
+                }
+                // With no name yet, the root's own with `.out`.
+                let name = self.file_name.get_or_insert_with(|| {
+                    let paths = self.paths.borrow();
+                    let root = paths.get(&0).map(std::path::Path::new);
+                    let stem = root.and_then(|root| root.file_stem());
+                    let stem = stem.map_or("source".into(), |stem| stem.to_string_lossy());
+                    format!("{stem}.out")
+                });
+                let mode = match mode {
+                    OpenMode::Rewind => Mode::Rewind,
+                    OpenMode::Append => Mode::Append,
+                    _ => Mode::Truncate,
+                };
+                self.file_open = true;
+                self.emitted = 0;
+                FileOp::Open {
+                    name: name.clone(),
+                    mode,
+                }
+            }
+            FileCommand::Close => {
+                if std::mem::take(&mut self.file_open) {
+                    self.emitted = 0;
+                }
+                FileOp::Close
+            }
+            FileCommand::Size(size) => FileOp::Size(self.read(size)?),
+            FileCommand::Seek { to, relative } => FileOp::Seek {
+                to: self.read(to)?,
+                relative: *relative,
+            },
+            FileCommand::OpenTape { name, flag } => {
+                self.tape_open = true;
+                self.emitted = 0;
+                FileOp::OpenTape {
+                    name: name.clone(),
+                    flag: self.read(flag)? as u8,
+                }
+            }
+            FileCommand::CloseTape => {
+                if std::mem::take(&mut self.tape_open) {
+                    self.emitted = 0;
+                }
+                FileOp::CloseTape
+            }
+            _ => return Err(format!("this line is not supported here: {NOT_YET}")),
+        })
     }
 
     /// A value: a name not defined yet reads as 0 before the last pass, and
