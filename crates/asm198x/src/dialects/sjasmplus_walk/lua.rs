@@ -11,8 +11,6 @@
 //! SjASMPlus stops with the status it is given. `sj.shellexec` and the `zx`
 //! calls, which reach outside the assembly, are refused.
 
-use std::collections::BTreeMap;
-
 use lang198x_z80_asm::expand::ActiveLine;
 use lang198x_z80_asm::expand::sjasmplus::{LuaBlock, LuaPass, Runner};
 use lang198x_z80_asm::lower::Warning as Named;
@@ -442,40 +440,21 @@ where
         if !self.walk.last() || self.walk.device.is_none() {
             return Ok(0);
         }
-        let Some(start) = usize::try_from(address)
+        let outside = if address < 0 {
+            address
+        } else {
+            address.max(0x1_0000)
+        };
+        u16::try_from(address)
             .ok()
             .filter(|_| address + width <= 0x1_0000)
-        else {
-            let outside = if address < 0 {
-                address
-            } else {
-                address.max(0x1_0000)
-            };
-            return Err(mlua::Error::runtime(format!(
-                "MemGetByte: Error reading address: {outside}"
-            )));
-        };
-        let statements = self.out.as_deref().map_or(&[][..], |(made, _)| made);
-        let kept = self.walk.memory.take();
-        let bytes = match kept {
-            Some((length, bytes)) if length == statements.len() => bytes,
-            _ => {
-                let seed: BTreeMap<String, i64> = self
-                    .walk
-                    .symbols
-                    .iter()
-                    .map(|(name, symbol)| (name.clone(), symbol.value))
-                    .collect();
-                crate::engine::lua_memory_snapshot(statements, &seed, self.walk.ext.is_some(), true)
-                    .map_err(|error| mlua::Error::runtime(error.message))?
-            }
-        };
-        let value = bytes[start..start + width as usize]
-            .iter()
-            .rev()
-            .fold(0, |value, byte| value << 8 | i64::from(*byte));
-        self.walk.memory = Some((statements.len(), bytes));
-        Ok(value)
+            .and_then(|address| {
+                let device = self.walk.device.as_ref()?;
+                device.read_memory(address, width as u8)
+            })
+            .ok_or_else(|| {
+                mlua::Error::runtime(format!("MemGetByte: Error reading address: {outside}"))
+            })
     }
 
     /// An error SjASMPlus counts only on the last pass; the call answers

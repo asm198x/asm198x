@@ -747,14 +747,12 @@ pub(crate) struct Run {
 // section, and this is where it would go.
 
 /// Reuse the ordinary encoder and device replay for a Lua read at a source
-/// boundary. Forward values come from the previous SjASMPlus pass. `lang198x`
-/// says which of the two SjASMPlus paths made the statements.
+/// boundary. Forward values come from the previous SjASMPlus pass.
 #[cfg(feature = "lua")]
 pub(crate) fn lua_memory_snapshot(
     statements: &[Statement],
     seed: &BTreeMap<String, i64>,
     z80n: bool,
-    lang198x: bool,
 ) -> Result<Vec<u8>, AsmError> {
     let mut prefix = Vec::new();
     for (name, value) in seed {
@@ -807,7 +805,7 @@ pub(crate) fn lua_memory_snapshot(
         Vec::new(),
         &crate::dialects::Sjasmplus {
             z80n,
-            lang198x,
+            lang198x: false,
             raw: false,
             settled: Default::default(),
         },
@@ -818,6 +816,20 @@ pub(crate) fn lua_memory_snapshot(
         .last()
         .map(|a| a.bytes)
         .ok_or_else(|| AsmError::new(0, "Lua device memory was not captured"))
+}
+
+/// The bytes `statements` make, an `ORG` and one more: a line of a SjASMPlus
+/// program that reads its device's memory back.
+pub(crate) fn sjasmplus_bytes(statements: Vec<Statement>) -> Option<Vec<u8>> {
+    let dialect = crate::dialects::Sjasmplus {
+        z80n: true,
+        lang198x: true,
+        raw: false,
+        settled: Default::default(),
+    };
+    let progress = &mut Progress::default();
+    let made = assemble_once(statements, Vec::new(), &dialect, progress);
+    made.ok().map(|assembly| assembly.bytes)
 }
 
 fn address_debug_base(debug: &DebugData, image_origin: u64) -> u64 {
@@ -2752,7 +2764,7 @@ fn apply_nex(
     Ok(())
 }
 
-struct DeviceMemory {
+pub(crate) struct DeviceMemory {
     spec: DeviceSpec,
     /// Which of the devices the program makes this is.
     number: usize,
@@ -2775,7 +2787,7 @@ impl DeviceMemory {
         })
     }
 
-    fn new(spec: DeviceSpec, number: usize, ramtop: i64) -> Self {
+    pub(crate) fn new(spec: DeviceSpec, number: usize, ramtop: i64) -> Self {
         let slots = first_pages(&spec);
         let mut memory = Self {
             number,
@@ -2899,7 +2911,7 @@ impl DeviceMemory {
     /// only if the program has used that memory, at $4000. The memory stays
     /// changed, so a later `SAVEBIN` sees it. The layout is `SaveSNA_ZX`'s in
     /// SjASMPlus, which for a page above 7 is not one the format allows.
-    fn snapshot(&mut self, start: u16) -> (Vec<u8>, bool) {
+    pub(crate) fn snapshot(&mut self, start: u16) -> (Vec<u8>, bool) {
         let small = self.spec.name == "ZXSPECTRUM48";
         let [low, high] = start.to_le_bytes();
         let first = first_pages(&self.spec);
@@ -2947,7 +2959,29 @@ impl DeviceMemory {
         (bytes, small && !unused)
     }
 
+    /// As [`write`](Self::write), with `slots` mapped.
+    pub(crate) fn write_mapped(
+        &mut self,
+        slots: &[usize],
+        address: i64,
+        bytes: &[u8],
+        paged_on: bool,
+    ) -> Result<(), AsmError> {
+        self.slots.copy_from_slice(slots);
+        self.write(address, bytes, paged_on)
+    }
+
     fn read(&self, address: i64, len: i64) -> Result<Vec<u8>, AsmError> {
+        self.read_mapped(&self.slots, address, len)
+    }
+
+    /// The `len` bytes from `address` on, with `slots` mapped.
+    pub(crate) fn read_mapped(
+        &self,
+        slots: &[usize],
+        address: i64,
+        len: i64,
+    ) -> Result<Vec<u8>, AsmError> {
         let end = address.checked_add(len).ok_or_else(|| {
             AsmError::new(0, "device-memory save range overflows its address space")
         })?;
@@ -2960,7 +2994,7 @@ impl DeviceMemory {
         Ok((address..end)
             .map(|address| {
                 let address = address as usize;
-                self.pages[self.slots[address / self.spec.slot_size]][address % self.spec.slot_size]
+                self.pages[slots[address / self.spec.slot_size]][address % self.spec.slot_size]
             })
             .collect())
     }
