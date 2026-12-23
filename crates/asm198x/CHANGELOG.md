@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.100](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.99...asm198x-v0.0.100) - 2026-12-23
+
+### Added
+
+- *(sjasmplus)* run LUA and INCLUDELUA on the Lang198x path
+
+### Fixed
+
+- *(sjasmplus)* warn when SAVETAP writes a tape that cannot load
+- *(pasmonext)* accept the last spellings PasmoNext takes and we refused
+
 ## [0.0.99](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.98...asm198x-v0.0.99) - 2026-12-22
 
 ### Changed
