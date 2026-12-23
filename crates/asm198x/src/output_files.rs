@@ -22,6 +22,14 @@ pub(crate) enum FileOp {
     OpenTape { name: String, flag: u8 },
     /// End the open tape block.
     CloseTape,
+    /// `SAVESNA`: write the device's memory as a snapshot that starts at
+    /// `start`. The engine does this, as it has the memory. `quiet` is
+    /// whether the line silences the warning that the screen is overwritten.
+    Snapshot {
+        name: String,
+        start: u16,
+        quiet: bool,
+    },
 }
 
 /// What opening a file does with what is in it.
@@ -125,6 +133,7 @@ impl OutputFiles {
                 self.written = 0;
             }
             FileOp::CloseTape => self.close_tape(artifacts),
+            FileOp::Snapshot { .. } => {}
         }
         Ok(())
     }

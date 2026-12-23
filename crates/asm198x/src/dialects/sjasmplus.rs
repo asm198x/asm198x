@@ -330,6 +330,16 @@ pub const DIRECTIVES: &[Directive] = &[
         },
         category: Category::Operation,
     },
+    // The device's memory as a ZX Spectrum snapshot.
+    Directive {
+        id: "savesna",
+        pattern: Pattern::Sigilled {
+            sigil: '.',
+            names: &["savesna"],
+            required: false,
+        },
+        category: Category::Operation,
+    },
     // A block assembled for one address and placed at another, and its end.
     Directive {
         id: "disp",
@@ -366,7 +376,6 @@ pub const DIRECTIVES: &[Directive] = &[
                 "savecpcsna",
                 "savedev",
                 "savehob",
-                "savesna",
                 "savetrd",
                 "setbp",
                 "setbreakpoint",
@@ -429,6 +438,10 @@ impl Dialect for Sjasmplus {
 
     fn label_page(&self, name: &str) -> Option<u16> {
         self.settled.borrow().pages.get(name).copied()
+    }
+
+    fn opened_devices(&self) -> std::collections::HashMap<usize, (usize, i64)> {
+        self.settled.borrow().devices.clone()
     }
 
     fn paged_on(&self) -> std::collections::HashSet<usize> {

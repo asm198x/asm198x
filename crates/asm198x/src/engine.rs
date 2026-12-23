@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use crate::dialect::{Dialect, Oversize};
-use crate::output_files::{FileError, OutputFiles};
+use crate::output_files::{FileError, FileOp, OutputFiles};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{FileId, Span};
 
@@ -1188,7 +1188,8 @@ fn assemble_once(
     let mut artifacts: Vec<Artifact> = Vec::new();
     let mut nex_session: Option<NexSession> = None;
     let mut device_memory: Option<DeviceMemory> = None;
-    let mut inactive_devices: BTreeMap<String, DeviceMemory> = BTreeMap::new();
+    let opened_devices = dialect.opened_devices();
+    let mut inactive_devices: BTreeMap<(String, usize), DeviceMemory> = BTreeMap::new();
     let mut export_symbols = BTreeMap::new();
     let mut symbol_maps: Vec<(String, ArtifactFormat, bool, u32)> = Vec::new();
     for s in &statements {
@@ -1297,6 +1298,21 @@ fn assemble_once(
     for (index, s) in statements.iter().enumerate() {
         progress.failing = Some(index);
         while let Some((_, op)) = file_ops.next_if(|(before, _)| *before <= index) {
+            if let FileOp::Snapshot { name, start, quiet } = &op
+                && let Some(memory) = &mut device_memory
+            {
+                let (bytes, overwrites) = memory.snapshot(*start);
+                if overwrites && !quiet {
+                    let message = lang198x_z80_asm::lower::Warning::SnapshotOverwrites.message();
+                    warnings.push(Warning::new(s.line, message).in_file(s.file));
+                }
+                artifacts.retain(|artifact| artifact.name != *name);
+                artifacts.push(Artifact {
+                    name: name.clone(),
+                    format: ArtifactFormat::Raw,
+                    bytes,
+                });
+            }
             files
                 .apply(&op, &mut artifacts)
                 .map_err(|why| file_error(s, why))?;
@@ -1417,12 +1433,14 @@ fn assemble_once(
             }
             Some(Operation::Device(spec)) => {
                 if let Some(memory) = device_memory.take() {
-                    inactive_devices.insert(memory.spec.name.clone(), memory);
+                    inactive_devices.insert((memory.spec.name.clone(), memory.number), memory);
                 }
+                let opened = opened_devices.get(&index).copied();
+                let (number, ramtop) = opened.unwrap_or((0, SPECTRUM_RAMTOP));
                 device_memory = spec.as_ref().map(|spec| {
                     inactive_devices
-                        .remove(&spec.name)
-                        .unwrap_or_else(|| DeviceMemory::new(spec.clone()))
+                        .remove(&(spec.name.clone(), number))
+                        .unwrap_or_else(|| DeviceMemory::new(spec.clone(), number, ramtop))
                 });
             }
             Some(Operation::SymbolMap {
@@ -2736,6 +2754,10 @@ fn apply_nex(
 
 struct DeviceMemory {
     spec: DeviceSpec,
+    /// Which of the devices the program makes this is.
+    number: usize,
+    /// A Spectrum's RAMTOP, or -1 if its memory starts blank.
+    ramtop: i64,
     slots: Vec<usize>,
     current_slot: usize,
     pages: Vec<Vec<u8>>,
@@ -2753,9 +2775,11 @@ impl DeviceMemory {
         })
     }
 
-    fn new(spec: DeviceSpec) -> Self {
+    fn new(spec: DeviceSpec, number: usize, ramtop: i64) -> Self {
         let slots = first_pages(&spec);
         let mut memory = Self {
+            number,
+            ramtop,
             slots,
             current_slot: spec.slots - 1,
             pages: vec![vec![0; spec.slot_size]; spec.pages],
@@ -2771,10 +2795,36 @@ impl DeviceMemory {
                 | "ZXSPECTRUM2048"
                 | "ZXSPECTRUM4096"
                 | "ZXSPECTRUM8192"
-        ) {
+        ) && ramtop != -1
+        {
             seed_spectrum_48k(&mut memory.pages, &memory.slots);
+            memory.set_ramtop();
         }
         memory
+    }
+
+    /// Moves the stack a Spectrum starts with below its RAMTOP, and points
+    /// the system variables ERR_SP and RAMTOP there.
+    fn set_ramtop(&mut self) {
+        let Ok(ramtop) = usize::try_from(self.ramtop) else {
+            return;
+        };
+        let stack = self.stack();
+        let size = self.spec.slot_size;
+        let mut poke = |address: usize, bytes: &[u8]| {
+            for (address, byte) in (address..).zip(bytes) {
+                self.pages[self.slots[address / size]][address % size] = *byte;
+            }
+        };
+        poke(0x5C3D, &(stack as u16).to_le_bytes());
+        poke(0x5CB2, &(ramtop as u16).to_le_bytes());
+        poke(stack, &SPECTRUM_STACK);
+    }
+
+    /// Where the stack a Spectrum starts with is.
+    fn stack(&self) -> usize {
+        let below = self.ramtop + 1 - SPECTRUM_STACK.len() as i64;
+        usize::try_from(below).unwrap_or(0).max(0x4002)
     }
 
     fn select_slot(&mut self, slot: i64) -> Result<(), AsmError> {
@@ -2841,6 +2891,62 @@ impl DeviceMemory {
         Ok(())
     }
 
+    /// The memory as SjASMPlus's `SAVESNA` writes it, starting at `start`,
+    /// and whether that went over the first two bytes of the screen.
+    ///
+    /// A 48K snapshot has no field for the start address: it is taken off
+    /// the stack. SjASMPlus puts it below the stack `DEVICE` sets up, and
+    /// only if the program has used that memory, at $4000. The memory stays
+    /// changed, so a later `SAVEBIN` sees it. The layout is `SaveSNA_ZX`'s in
+    /// SjASMPlus, which for a page above 7 is not one the format allows.
+    fn snapshot(&mut self, start: u16) -> (Vec<u8>, bool) {
+        let small = self.spec.name == "ZXSPECTRUM48";
+        let [low, high] = start.to_le_bytes();
+        let first = first_pages(&self.spec);
+        let size = self.spec.slot_size;
+        let stack = self.stack();
+        let at = |address: usize| (first[address / size % first.len()], address % size);
+        let mut expected = SPECTRUM_STACK.iter().copied().enumerate();
+        let mut unused = expected.all(|(offset, byte)| {
+            let (page, within) = at(stack + offset);
+            self.pages[page][within] == byte
+        });
+        let mut pointer = stack;
+        if small {
+            pointer = stack - 2;
+            unused &= [pointer, pointer + 1].into_iter().all(|address| {
+                let (page, within) = at(address);
+                self.pages[page][within] == 0
+            });
+            if !unused {
+                pointer = 0x4000;
+            }
+            for (address, byte) in [(pointer, low), (pointer + 1, high)] {
+                let (page, within) = at(address);
+                self.pages[page][within] = byte;
+            }
+        } else if !unused {
+            pointer = 0x6000;
+        }
+        let [sp_low, sp_high] = (pointer as u16).to_le_bytes();
+        let mut bytes = vec![
+            0x3F, 0x58, 0x27, 0x9B, 0x36, 0x00, 0x00, 0x44, 0x00, 0x2B, 0x2D, 0xDC, 0x5C, low,
+            high, 0x3A, 0x5C, 0x3C, 0xFF, 0x00, 0x00, 0x54, 0x00, sp_low, sp_high, 0x01, 0x07,
+        ];
+        let paged = self.slots[3];
+        let shown = if small { [1, 2, 3] } else { [5, 2, paged] };
+        for page in shown {
+            bytes.extend_from_slice(&self.pages[page]);
+        }
+        if !small {
+            bytes.extend([low, high, 0x10_u8.wrapping_add(paged as u8), 0]);
+            for page in (0..8).filter(|page| ![2, 5, paged].contains(page)) {
+                bytes.extend_from_slice(&self.pages[page]);
+            }
+        }
+        (bytes, small && !unused)
+    }
+
     fn read(&self, address: i64, len: i64) -> Result<Vec<u8>, AsmError> {
         let end = address.checked_add(len).ok_or_else(|| {
             AsmError::new(0, "device-memory save range overflows its address space")
@@ -2859,6 +2965,11 @@ impl DeviceMemory {
             .collect())
     }
 }
+
+/// The stack a Spectrum `DEVICE` sets up, just below RAMTOP.
+const SPECTRUM_STACK: [u8; 4] = [0x03, 0x13, 0x00, 0x3E];
+/// The RAMTOP a Spectrum `DEVICE` has unless it is given another.
+const SPECTRUM_RAMTOP: i64 = 0x5D5B;
 
 /// The 48K ROM's deterministic START initialisation, derived from the "initialisation routine" in
 /// Logan and O'Hara's *The Complete Spectrum ROM Disassembly* (Melbourne House,
@@ -2957,9 +3068,6 @@ fn seed_spectrum_48k(pages: &mut [Vec<u8>], slots: &[usize]) {
         (0xcb, 0x80),
         (0xcc, 0x0d),
         (0xcd, 0x80),
-        (0x158, 0x03),
-        (0x159, 0x13),
-        (0x15b, 0x3e),
     ];
     for &(offset, value) in SYSVARS {
         pages[slots[1]][0x1c00 + offset] = value;

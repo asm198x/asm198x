@@ -8,7 +8,7 @@ Z80, sjasmplus syntax.
 
 ## Directives
 
-34 directives, 202 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+35 directives, 202 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
@@ -38,12 +38,13 @@ Z80, sjasmplus syntax.
 | `savebin` | `.savebin`, `savebin` |  |
 | `savecpr` | `.savecpr`, `savecpr` |  |
 | `savenex` | `.savenex`, `savenex` |  |
+| `savesna` | `.savesna`, `savesna` |  |
 | `savetap` | `.savetap`, `savetap` |  |
 | `sjasmplus-data` | `.word`, `.dword`, `.dd`, `.defd`, `.d24`, `.dz`, `.dc`, `.dh`, `.hex`, `.defh`, `.dg`, `.defg`, `.abyte`, `.abytec`, `.abytez`, `.block`, `word`, `dword`, `dd`, `defd`, `d24`, `dz`, `dc`, `dh`, `hex`, `defh`, `dg`, `defg`, `abyte`, `abytec`, `abytez`, `block` |  |
 | `sldopt-comment` | `.sldopt`, `sldopt` |  |
 | `struct` | `.struct`, `struct` |  |
 | `symbol-maps` | `.cspectmap`, `.labelslist`, `cspectmap`, `labelslist` |  |
-| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.emptytap`, `.emptytrd`, `.encoding`, `.export`, `.inchob`, `.inctrd`, `.insert`, `.relocate_end`, `.relocate_start`, `.relocate_table`, `.save3dos`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savedev`, `.savehob`, `.savesna`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `binary`, `bplist`, `defdevice`, `emptytap`, `emptytrd`, `encoding`, `export`, `inchob`, `inctrd`, `insert`, `relocate_end`, `relocate_start`, `relocate_table`, `save3dos`, `saveamsdos`, `savecdt`, `savecpcsna`, `savedev`, `savehob`, `savesna`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec` | Recognised, and not implemented |
+| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.emptytap`, `.emptytrd`, `.encoding`, `.export`, `.inchob`, `.inctrd`, `.insert`, `.relocate_end`, `.relocate_start`, `.relocate_table`, `.save3dos`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savedev`, `.savehob`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `binary`, `bplist`, `defdevice`, `emptytap`, `emptytrd`, `encoding`, `export`, `inchob`, `inctrd`, `insert`, `relocate_end`, `relocate_start`, `relocate_table`, `save3dos`, `saveamsdos`, `savecdt`, `savecpcsna`, `savedev`, `savehob`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec` | Recognised, and not implemented |
 | `while` | `.while`, `while` |  |
 | `words` | `.defw`, `.dw`, `defw`, `dw` |  |
 

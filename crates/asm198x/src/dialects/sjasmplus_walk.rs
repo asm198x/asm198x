@@ -24,7 +24,9 @@ use std::rc::Rc;
 
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
-use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, GlobalDevice, Host, Names, Runner};
+use lang198x_z80_asm::expand::sjasmplus::{
+    Defines, Evaluated, GlobalDevice, Host, Names, OpenDevice, Runner,
+};
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{self, Cpu, FileCommand, Known, Mapping, OpenMode, PastSlot, Place};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
@@ -88,6 +90,8 @@ pub(crate) struct Settled {
     pub(crate) raw_gaps: HashSet<(u32, usize)>,
     /// The statements whose bytes go on from page to page in one slot.
     pub(crate) paged_on: HashSet<usize>,
+    /// The number and RAMTOP of the device each `DEVICE` statement opens.
+    pub(crate) devices: HashMap<usize, (usize, i64)>,
 }
 
 /// The last pass's statements and warnings.
@@ -225,6 +229,8 @@ const PAGE_NONE: i64 = 0x7F80;
 /// A device's memory, as `DEVICE`, `SLOT` and `PAGE` leave it.
 #[cfg_attr(not(feature = "lua"), allow(dead_code))]
 struct Paging {
+    /// Which of the devices the program makes this is.
+    number: usize,
     spec: DeviceSpec,
     /// The page in each slot.
     slots: Vec<usize>,
@@ -240,8 +246,9 @@ struct Paging {
 impl Paging {
     /// `spec` as `DEVICE` starts it: page 0 in slot 0 and so on, with the
     /// last slot the one `PAGE` changes.
-    fn new(spec: &DeviceSpec) -> Self {
+    fn new(spec: &DeviceSpec, number: usize) -> Self {
         Self {
+            number,
             spec: spec.clone(),
             slots: crate::engine::first_pages(spec),
             current: spec.slots.saturating_sub(1),
@@ -293,6 +300,14 @@ struct Walk {
     /// output file open, SjASMPlus has none for an `ORG` jump to skip bytes
     /// in, and does not warn of one.
     raw: bool,
+    /// The device open after the line in hand.
+    open: Option<OpenDevice>,
+    /// The devices made this pass that are not open, by number.
+    devices: HashMap<usize, Paging>,
+    /// The number and RAMTOP of the device each `DEVICE` statement opens.
+    opened: HashMap<usize, (usize, i64)>,
+    /// Where the program starts, as `END` says, kept from pass to pass.
+    end: Option<i64>,
     /// Whether `OUTPUT` has a file open.
     file_open: bool,
     /// Whether `TAPOUT` has a tape block open.
@@ -394,6 +409,10 @@ impl Walk {
             noted_files: 1,
             early: Vec::new(),
             raw,
+            open: None,
+            devices: HashMap::new(),
+            opened: HashMap::new(),
+            end: None,
             file_open: false,
             tape_open: false,
             file_name: None,
@@ -452,6 +471,7 @@ impl Walk {
             files: std::mem::take(&mut self.file_ops),
             raw_gaps: std::mem::take(&mut self.raw_gaps),
             paged_on: std::mem::take(&mut self.paged_on),
+            devices: std::mem::take(&mut self.opened),
         };
         Ok((out.0, warnings, settled))
     }
@@ -478,6 +498,11 @@ impl Walk {
             .into_iter()
             .map(|at| at + statements.len() - before)
             .collect();
+        let opened = std::mem::take(&mut self.opened);
+        self.opened = opened
+            .into_iter()
+            .map(|(at, device)| (at + statements.len() - before, device))
+            .collect();
     }
 
     fn last(&self) -> bool {
@@ -498,6 +523,7 @@ impl Walk {
         self.tape_open = false;
         self.lines = 0;
         self.device = None;
+        self.devices.clear();
         self.displaced.clear();
         self.displaced_page = None;
         #[cfg(feature = "lua")]
@@ -522,9 +548,13 @@ impl Walk {
         if let Some((device, op)) = self.global.take() {
             runner.set_global_device(device);
             if let Operation::Device(spec) = &*op {
-                self.device = spec.as_ref().map(Paging::new);
+                self.device = spec.as_ref().map(|spec| Paging::new(spec, 0));
             }
             if let Some((statements, _)) = out.as_deref_mut() {
+                self.opened.insert(
+                    statements.len(),
+                    (0, runner.open_device().map_or(0, |open| open.ramtop)),
+                );
                 statements.push(statement(&Span::in_file(FileId(0), 0, 0), None, Some(*op)));
             }
         }
@@ -548,6 +578,7 @@ impl Walk {
     {
         loop {
             let line = runner.next_line(self);
+            self.open = runner.open_device();
             self.note_includes(runner);
             self.check(runner)
                 .map_err(|error| self.cycle(runner, error))?;
@@ -654,6 +685,9 @@ impl Walk {
                 .iter()
                 .any(|item| matches!(item.op, Some(Operation::Org(_))));
             for item in lowered.items {
+                if let Some(Operation::Entry(end)) = &item.op {
+                    self.end = self.read(end).ok();
+                }
                 let before = self.pc;
                 let value = match item.op.as_ref() {
                     // A negative `BLOCK` moves the address back with none of
@@ -708,6 +742,10 @@ impl Walk {
                     if filled.is_some() {
                         self.paged_on.insert(statements.len());
                     }
+                    if let (Some(Operation::Device(Some(_))), Some(open)) = (&op, self.open) {
+                        let device = (open.number, open.ramtop);
+                        self.opened.insert(statements.len(), device);
+                    }
                     statements.push(statement(&at, item.label, op));
                     // A slot filled under `MMU`'s `n` has its next page, and
                     // the address is back at its start.
@@ -756,8 +794,9 @@ impl Walk {
                 }
             }
             if let Some(command) = &lowered.file {
+                let quiet = line.silences(&lower::Warning::SnapshotOverwrites);
                 let op = self
-                    .file_op(command)
+                    .file_op(command, quiet)
                     .map_err(|message| AsmError::at(at.clone(), message))?;
                 if let Some((statements, _)) = out.as_deref_mut() {
                     // A statement of its own gives the engine the line to name.
@@ -934,7 +973,15 @@ impl Walk {
                 if let Some(label) = label {
                     self.define(label, self.pc, Kind::Fixed)?;
                 }
-                self.device = spec.as_ref().map(Paging::new);
+                // One made before is as it was left.
+                if let Some(left) = self.device.take() {
+                    self.devices.insert(left.number, left);
+                }
+                let number = self.open.map_or(0, |open| open.number);
+                self.device = spec.as_ref().map(|spec| {
+                    let made = self.devices.remove(&number);
+                    made.unwrap_or_else(|| Paging::new(spec, number))
+                });
                 self.write_afresh();
                 if self.first_device.is_none() {
                     self.first_device = op.cloned();
@@ -1142,7 +1189,8 @@ impl Walk {
     }
 
     /// `command` with its values worked out, noting what is open after it.
-    fn file_op(&mut self, command: &FileCommand) -> Result<FileOp, String> {
+    /// `quiet` is whether the line silences a snapshot's warning.
+    fn file_op(&mut self, command: &FileCommand, quiet: bool) -> Result<FileOp, String> {
         Ok(match command {
             FileCommand::Open { name, mode } => {
                 if name.is_some() {
@@ -1192,6 +1240,30 @@ impl Walk {
                     self.emitted = 0;
                 }
                 FileOp::CloseTape
+            }
+            FileCommand::Snapshot { name, start } => {
+                let given = start.as_ref().map(|start| self.read(start)).transpose()?;
+                if given.is_some_and(|start| start < 0) {
+                    return Err("[SAVESNA] Negative values are not allowed".to_owned());
+                }
+                if given.is_some() && self.end.is_some() {
+                    self.noted.push(Note::Named(lower::Warning::SnapshotStart));
+                }
+                let start = given.or(self.end);
+                if start.is_none() && self.last() {
+                    return Err("[SAVESNA] No start address defined".to_owned());
+                }
+                if let Some(device) = &self.device
+                    && device.spec.pages * device.spec.slot_size > 0x2_0000
+                {
+                    let partial = lower::Warning::SnapshotPartial(name.clone());
+                    self.noted.push(Note::Named(partial));
+                }
+                FileOp::Snapshot {
+                    name: name.clone(),
+                    start: start.unwrap_or(0) as u16,
+                    quiet,
+                }
             }
             _ => return Err(format!("this line is not supported here: {NOT_YET}")),
         })
