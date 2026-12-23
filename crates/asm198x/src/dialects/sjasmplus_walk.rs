@@ -25,10 +25,12 @@ use std::rc::Rc;
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
 use lang198x_z80_asm::expand::sjasmplus::{
-    Defines, Evaluated, GlobalDevice, Host, Names, OpenDevice, Runner,
+    Defines, Evaluated, GlobalDevice, Host, Names, OpenDevice, Runner, SizeMark,
 };
 use lang198x_z80_asm::expand::{ActiveLine, Location};
-use lang198x_z80_asm::lower::{self, Cpu, FileCommand, Known, Mapping, OpenMode, PastSlot, Place};
+use lang198x_z80_asm::lower::{
+    self, Cpu, FileCommand, Known, LabelSize, Mapping, OpenMode, PastSlot, Place, Size,
+};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
 use crate::engine::{AsmError, BinOp, DeviceSpec, Expr, Operation, Statement, Warning, next_pc};
@@ -273,6 +275,25 @@ impl Paging {
     }
 }
 
+/// The warning where an `ORG` or `MODULE` stops the count of a label outside
+/// the macro or file it is in.
+const IN_PARENT: &str = "There are labels in parent scope being SIZEOF-tracked at this point. \
+                         Stopping their count here.";
+
+/// The bytes each label has, for `SIZEOF`, as `CLabelTable` counts them.
+#[derive(Default)]
+struct Sizes {
+    /// The labels asked about so far, kept from pass to pass. SjASMPlus
+    /// counts no other.
+    asked: RefCell<HashSet<String>>,
+    /// The last size found for each, kept from pass to pass.
+    found: HashMap<String, i64>,
+    /// How far in the line is: two for each macro, file or module.
+    level: i64,
+    /// The labels being counted, each with its level and where it started.
+    counting: Vec<(String, i64, i64)>,
+}
+
 struct Walk {
     profile: Profile,
     cpu: Cpu,
@@ -300,6 +321,8 @@ struct Walk {
     /// output file open, SjASMPlus has none for an `ORG` jump to skip bytes
     /// in, and does not warn of one.
     raw: bool,
+    /// What `SIZEOF` knows.
+    sizes: Sizes,
     /// The device open after the line in hand.
     open: Option<OpenDevice>,
     /// The devices made this pass that are not open, by number.
@@ -409,6 +432,7 @@ impl Walk {
             noted_files: 1,
             early: Vec::new(),
             raw,
+            sizes: Sizes::default(),
             open: None,
             devices: HashMap::new(),
             opened: HashMap::new(),
@@ -524,6 +548,8 @@ impl Walk {
         self.lines = 0;
         self.device = None;
         self.devices.clear();
+        self.sizes.level = 0;
+        self.sizes.counting.clear();
         self.displaced.clear();
         self.displaced_page = None;
         #[cfg(feature = "lua")]
@@ -576,6 +602,7 @@ impl Walk {
     where
         L: FnMut(&str) -> Option<String>,
     {
+        let mut before = None;
         loop {
             let line = runner.next_line(self);
             self.open = runner.open_device();
@@ -609,6 +636,19 @@ impl Walk {
                     _ => self.early.push(warning),
                 }
             }
+            for mark in runner.take_size_marks(line.is_none()) {
+                self.size_mark(mark);
+            }
+            // A warning a mark gives is about the line before it.
+            for note in std::mem::take(&mut self.noted) {
+                if let (Note::Text(text), Some((_, warnings)), Some((line, file))) =
+                    (note, out.as_deref_mut(), before)
+                {
+                    let mut warning = Warning::new(line, text);
+                    warning.file = file;
+                    warnings.push(warning);
+                }
+            }
             let Some(line) = line else {
                 return Ok(());
             };
@@ -620,6 +660,7 @@ impl Walk {
             {
                 at = given;
             }
+            before = Some((at.line as usize, at.file));
             let indices = std::mem::take(&mut self.indices);
             if let Some((statements, _)) = out.as_deref_mut() {
                 statements.extend(indices.into_iter().map(|(name, value)| {
@@ -640,6 +681,12 @@ impl Walk {
                 .last()
                 .map_or(at.file, |frame| frame.invoked_at.file);
             let mut binary = |name: &str| binaries(name, reading);
+            // `EQU` and the like read their value, then define the label.
+            let sized = lower::label_size(&line);
+            let (after, before) = sized
+                .into_iter()
+                .partition::<Vec<_>, _>(|label| label.size == Size::None);
+            before.iter().for_each(|label| self.count_label(label));
             let mut lowered = lower::line(&line, &self.profile, self.cpu, self, &mut binary)
                 .map_err(|diagnostic| {
                     let span = syntax::Span::new(line.text(), diagnostic.range());
@@ -658,6 +705,7 @@ impl Walk {
                 )
                 .with_code(crate::contract::Code::UnsupportedFeature));
             }
+            after.iter().for_each(|label| self.count_label(label));
             for item in &mut lowered.items {
                 self.name_map(item.op.as_mut(), reading);
             }
@@ -942,6 +990,9 @@ impl Walk {
             }
             Some(Operation::Org(address)) => {
                 let address = self.read(address)? & 0xFFFF;
+                if self.displaced.is_empty() {
+                    self.stop_every_count(IN_PARENT);
+                }
                 // `dirORG` warns of a jump once bytes are in an open file.
                 let open = self.file_open || self.tape_open;
                 if self.last() && (self.raw || open) && self.emitted > 0 && address != self.pc {
@@ -1050,6 +1101,9 @@ impl Walk {
                         }
                     }
                     self.pc = if next > 0x1_0000 && !self.displaced.is_empty() {
+                        if self.device.is_some() {
+                            self.wrap_counts(self.physical() - (next - 0x1_0000));
+                        }
                         next & 0xFFFF
                     } else {
                         next
@@ -1089,6 +1143,7 @@ impl Walk {
     fn leave_slots(&mut self, start: i64, mut end: i64) -> Result<i64, String> {
         let last = self.last();
         let mut back_by = 0;
+        let mut wrapped_at = None;
         let Some(device) = &mut self.device else {
             return Ok(0);
         };
@@ -1113,6 +1168,7 @@ impl Walk {
                     }
                     device.slots[slot] = page;
                     self.filled = Some((slot, page));
+                    wrapped_at.get_or_insert(limit);
                     end -= size;
                     back_by += size;
                     continue;
@@ -1132,6 +1188,9 @@ impl Walk {
                 break;
             }
             device.writing += 1;
+        }
+        if let Some(end) = wrapped_at {
+            self.wrap_counts(end);
         }
         Ok(back_by)
     }
@@ -1155,6 +1214,7 @@ impl Walk {
             None => self.pc &= 0xFFFF,
         }
         if let Some(address) = mapping.address {
+            self.stop_every_count(IN_PARENT);
             self.pc = address;
             if self.last() && !self.displaced.is_empty() {
                 self.noted.push(Note::Named(lower::Warning::DisplacedOrg));
@@ -1377,6 +1437,73 @@ impl Walk {
         Ok(())
     }
 
+    /// Stops counts, or starts or ends a block further in, as `mark` says.
+    fn size_mark(&mut self, mark: SizeMark) {
+        match mark {
+            SizeMark::Open => self.sizes.level += 2,
+            SizeMark::Module => {
+                self.stop_every_count(IN_PARENT);
+                self.sizes.level += 2;
+            }
+            SizeMark::Close => {
+                self.stop_counts(self.sizes.level, self.physical());
+                self.sizes.level -= 2;
+            }
+            SizeMark::Local => self.stop_counts(self.sizes.level + 1, self.physical()),
+            _ => self.stop_counts(self.sizes.level, self.physical()),
+        }
+    }
+
+    /// Stops the counts `label` ends, and starts its own if `SIZEOF` has
+    /// asked for it.
+    fn count_label(&mut self, label: &LabelSize) {
+        if let Size::Fixed(size) = label.size {
+            self.sizes.found.insert(label.name.clone(), size);
+            return;
+        }
+        let level = self.sizes.level + i64::from(label.local);
+        let start = self.physical();
+        self.stop_counts(level, start);
+        if self.sizes.asked.borrow().contains(&label.name) {
+            if label.size == Size::Counted {
+                self.sizes.counting.push((label.name.clone(), level, start));
+            } else {
+                let text = "SIZEOF(...) this type of label is invalid, size is zero";
+                self.noted.push(Note::Text(text.to_owned()));
+            }
+        }
+    }
+
+    /// Stops the counts at `level` or further in, `end` being where bytes go
+    /// next. They were started in order of level, so are the last ones.
+    fn stop_counts(&mut self, level: i64, end: i64) {
+        while let Some((name, _, start)) = self.sizes.counting.pop_if(|(_, at, _)| level <= *at) {
+            // The address may have gone past the end of the 64K.
+            let size = (end - start).rem_euclid(0x1_0000);
+            self.sizes.found.insert(name, size);
+        }
+    }
+
+    /// Stops every count, as `ORG` and `MODULE` do, with `warning` if one
+    /// was for a label further out.
+    fn stop_every_count(&mut self, warning: &str) {
+        let end = self.physical();
+        self.stop_counts(self.sizes.level, end);
+        if !self.sizes.counting.is_empty() {
+            self.noted.push(Note::Text(warning.to_owned()));
+            self.stop_counts(i64::MIN, end);
+        }
+    }
+
+    /// Stops every count at `end`, where the address goes back, and warns.
+    fn wrap_counts(&mut self, end: i64) {
+        if !self.sizes.counting.is_empty() {
+            let text = "SIZEOF-tracking does not work across wrap-around. Stopping count here.";
+            self.noted.push(Note::Text(text.to_owned()));
+            self.stop_counts(i64::MIN, end);
+        }
+    }
+
     /// Where a name defined now with `value` is, as `CLabelTable::Insert`
     /// has it.
     fn placed(&self, value: i64) -> Placed {
@@ -1454,6 +1581,11 @@ impl Known for Walk {
                 of(name).map(|place| place.page)
             }
             Place::LabelPhysicalPage(name) => of(name).map(|place| place.physical_page),
+            Place::LabelSize(name) => {
+                self.sizes.asked.borrow_mut().insert(name.to_owned());
+                self.symbols.get(name)?;
+                Some(self.sizes.found.get(name).copied().unwrap_or(0))
+            }
             _ => None,
         }
     }
