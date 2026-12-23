@@ -270,7 +270,7 @@ pub const DIRECTIVES: &[Directive] = &[
         id: "page",
         pattern: Pattern::Sigilled {
             sigil: '.',
-            names: &["page"],
+            names: &["mmu", "page"],
             required: false,
         },
         category: Category::Operation,
@@ -357,7 +357,6 @@ pub const DIRECTIVES: &[Directive] = &[
                 "inchob",
                 "inctrd",
                 "insert",
-                "mmu",
                 "relocate_end",
                 "relocate_start",
                 "relocate_table",
@@ -430,6 +429,10 @@ impl Dialect for Sjasmplus {
 
     fn label_page(&self, name: &str) -> Option<u16> {
         self.settled.borrow().pages.get(name).copied()
+    }
+
+    fn paged_on(&self) -> std::collections::HashSet<usize> {
+        self.settled.borrow().paged_on.clone()
     }
 
     fn file_ops(&self) -> Vec<(usize, crate::output_files::FileOp)> {

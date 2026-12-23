@@ -26,7 +26,7 @@ use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
 use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, GlobalDevice, Host, Names, Runner};
 use lang198x_z80_asm::expand::{ActiveLine, Location};
-use lang198x_z80_asm::lower::{self, Cpu, FileCommand, Known, OpenMode, Place};
+use lang198x_z80_asm::lower::{self, Cpu, FileCommand, Known, Mapping, OpenMode, PastSlot, Place};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
 use crate::engine::{AsmError, BinOp, DeviceSpec, Expr, Operation, Statement, Warning, next_pc};
@@ -86,6 +86,8 @@ pub(crate) struct Settled {
     /// Each file and line with an `ORG` that skips bytes only in the raw
     /// output the command always writes, not in a file the source opened.
     pub(crate) raw_gaps: HashSet<(u32, usize)>,
+    /// The statements whose bytes go on from page to page in one slot.
+    pub(crate) paged_on: HashSet<usize>,
 }
 
 /// The last pass's statements and warnings.
@@ -228,6 +230,11 @@ struct Paging {
     slots: Vec<usize>,
     /// The slot `PAGE` changes.
     current: usize,
+    /// What `MMU` said happens to bytes past the end of each slot.
+    past: Vec<PastSlot>,
+    /// The slot bytes are going to, whose rule applies when they leave it.
+    /// An `ORG`, `PAGE` or `MMU` sets it afresh.
+    writing: usize,
 }
 
 impl Paging {
@@ -238,7 +245,15 @@ impl Paging {
             spec: spec.clone(),
             slots: crate::engine::first_pages(spec),
             current: spec.slots.saturating_sub(1),
+            past: vec![PastSlot::NextSlot; spec.slots],
+            writing: 0,
         }
+    }
+
+    /// Notes that bytes go to `address` from here, wherever they went before.
+    fn write_from(&mut self, address: i64) {
+        let slot = usize::try_from(address).unwrap_or(0) / self.spec.slot_size;
+        self.writing = slot.min(self.spec.slots.saturating_sub(1));
     }
 
     /// The page mapped at `address`.
@@ -289,6 +304,10 @@ struct Walk {
     file_ops: Vec<(usize, FileOp)>,
     /// Lines where an `ORG` skips bytes only in the raw output.
     raw_gaps: HashSet<(u32, usize)>,
+    /// The last pass's statements that fill a slot `MMU` gave `n`.
+    paged_on: HashSet<usize>,
+    /// The slot the operation being applied filled, with the page now there.
+    filled: Option<(usize, usize)>,
     /// Whether the line being applied is one.
     raw_gap: bool,
     /// How many bytes this pass has written since a file or tape block last
@@ -380,6 +399,8 @@ impl Walk {
             file_name: None,
             file_ops: Vec::new(),
             raw_gaps: HashSet::new(),
+            paged_on: HashSet::new(),
+            filled: None,
             raw_gap: false,
             emitted: 0,
             lines: 0,
@@ -430,6 +451,7 @@ impl Walk {
             pages: std::mem::take(&mut self.pages),
             files: std::mem::take(&mut self.file_ops),
             raw_gaps: std::mem::take(&mut self.raw_gaps),
+            paged_on: std::mem::take(&mut self.paged_on),
         };
         Ok((out.0, warnings, settled))
     }
@@ -451,6 +473,11 @@ impl Walk {
         for (at, _) in &mut self.file_ops {
             *at += statements.len() - before;
         }
+        let paged_on = std::mem::take(&mut self.paged_on);
+        self.paged_on = paged_on
+            .into_iter()
+            .map(|at| at + statements.len() - before)
+            .collect();
     }
 
     fn last(&self) -> bool {
@@ -617,6 +644,15 @@ impl Walk {
                 .warnings()
                 .filter(|message| !repeated.contains(message))
                 .collect();
+            // `ORG address,page` warns when the slot the page goes in does
+            // not hold the address.
+            let paged_org = matches!(
+                lowered.items.last().and_then(|item| item.op.as_ref()),
+                Some(Operation::DevicePage(_))
+            ) && lowered
+                .items
+                .iter()
+                .any(|item| matches!(item.op, Some(Operation::Org(_))));
             for item in lowered.items {
                 let before = self.pc;
                 let value = match item.op.as_ref() {
@@ -668,7 +704,18 @@ impl Walk {
                     let wrapped = !self.displaced.is_empty()
                         && matches!(&op, Some(op) if !matches!(op, Operation::PseudoPc(_)))
                         && self.pc < before;
+                    let filled = self.filled.take();
+                    if filled.is_some() {
+                        self.paged_on.insert(statements.len());
+                    }
                     statements.push(statement(&at, item.label, op));
+                    // A slot filled under `MMU`'s `n` has its next page, and
+                    // the address is back at its start.
+                    if let Some((slot, page)) = filled {
+                        let ops = self.mapped(slot, page).into_iter().chain(self.placed_at());
+                        statements.extend(ops.map(|op| statement(&at, None, Some(op))));
+                        continue;
+                    }
                     // A `DISP` block's address goes back to 0 past $FFFF.
                     if wrapped {
                         statements.push(statement(&at, None, Some(Operation::PseudoPc(None))));
@@ -679,6 +726,34 @@ impl Walk {
             }
             if std::mem::take(&mut self.raw_gap) {
                 self.raw_gaps.insert((at.file.0, at.line as usize));
+            }
+            if paged_org
+                && self.last()
+                && let Some(device) = &self.device
+            {
+                let size = device.spec.slot_size as i64;
+                let start = device.current as i64 * size;
+                let end = start + size - 1;
+                if !(start..=end).contains(&self.pc) {
+                    self.noted.push(Note::Named(lower::Warning::OrgPage {
+                        address: self.pc,
+                        slot: device.current,
+                        start,
+                        end,
+                    }));
+                }
+            }
+            if let Some(mapping) = &lowered.mapping {
+                self.map_slots(mapping);
+                if let Some((statements, _)) = out.as_deref_mut() {
+                    let pages = (mapping.page..).zip(mapping.first..=mapping.last);
+                    for (page, slot) in pages {
+                        let ops = self.mapped(slot as usize, page as usize);
+                        statements.extend(ops.into_iter().map(|op| statement(&at, None, Some(op))));
+                    }
+                    let ops = self.placed_at();
+                    statements.extend(ops.into_iter().map(|op| statement(&at, None, Some(op))));
+                }
             }
             if let Some(command) = &lowered.file {
                 let op = self
@@ -840,6 +915,7 @@ impl Walk {
                 }
                 self.pc = address;
                 self.past_limit = false;
+                self.write_afresh();
                 Ok(None)
             }
             // A `DISP` block, or where a structure instance's label is
@@ -859,6 +935,7 @@ impl Walk {
                     self.define(label, self.pc, Kind::Fixed)?;
                 }
                 self.device = spec.as_ref().map(Paging::new);
+                self.write_afresh();
                 if self.first_device.is_none() {
                     self.first_device = op.cloned();
                 }
@@ -886,6 +963,7 @@ impl Walk {
                 {
                     device.slots[device.current] = page;
                 }
+                self.write_afresh();
                 Ok(None)
             }
             _ => {
@@ -899,9 +977,12 @@ impl Walk {
                     .map_err(|error| error.message)?;
                 self.emitted += u64::try_from(next - self.pc).unwrap_or(0);
                 let from = self.displaced.first().copied();
+                let start = from.unwrap_or(self.pc);
+                let back_by = self.leave_slots(start, start + next - self.pc)?;
                 for back in &mut self.displaced {
-                    *back += next - self.pc;
+                    *back += next - self.pc - back_by;
                 }
+                let next = if from.is_some() { next } else { next - back_by };
                 let by = if self.displaced.is_empty() {
                     "ORG"
                 } else {
@@ -939,6 +1020,124 @@ impl Walk {
                 }
                 Ok(None)
             }
+        }
+    }
+
+    /// Where the next byte goes, whatever address it is assembled for.
+    fn physical(&self) -> i64 {
+        self.displaced.first().copied().unwrap_or(self.pc)
+    }
+
+    /// Notes that bytes go on from an address set outright.
+    fn write_afresh(&mut self) {
+        let address = self.physical();
+        if let Some(device) = &mut self.device {
+            device.write_from(address);
+        }
+    }
+
+    /// Applies `MMU`'s rules to bytes from `start` up to `end`, which may
+    /// leave the slot they are in, as `CDevice::CheckPage` does. Gives how far
+    /// back the address after them goes.
+    fn leave_slots(&mut self, start: i64, mut end: i64) -> Result<i64, String> {
+        let last = self.last();
+        let mut back_by = 0;
+        let Some(device) = &mut self.device else {
+            return Ok(0);
+        };
+        if end <= start {
+            return Ok(0);
+        }
+        let size = device.spec.slot_size as i64;
+        while device.writing < device.spec.slots {
+            let slot = device.writing;
+            let limit = (slot as i64 + 1) * size;
+            if end < limit {
+                break;
+            }
+            match device.past[slot] {
+                // The next page is mapped as soon as this one is full.
+                PastSlot::NextPage => {
+                    let page = device.slots[slot] + 1;
+                    if page >= device.spec.pages {
+                        return Err(format!(
+                            "No more memory pages to map next one into slot: {slot}"
+                        ));
+                    }
+                    device.slots[slot] = page;
+                    self.filled = Some((slot, page));
+                    end -= size;
+                    back_by += size;
+                    continue;
+                }
+                _ if end == limit => break,
+                PastSlot::Error if last => {
+                    let at = start.max(limit);
+                    return Err(format!("Write outside of memory slot: {at}"));
+                }
+                PastSlot::Warning if last => {
+                    let text = "Write outside of memory slot".to_owned();
+                    self.noted.push(Note::Text(text));
+                }
+                _ => {}
+            }
+            if slot + 1 == device.spec.slots {
+                break;
+            }
+            device.writing += 1;
+        }
+        Ok(back_by)
+    }
+
+    /// Maps the pages `MMU` asks for, and moves to its address.
+    fn map_slots(&mut self, mapping: &Mapping) {
+        let Some(device) = &mut self.device else {
+            return;
+        };
+        for (page, slot) in (mapping.page..).zip(mapping.first..=mapping.last) {
+            let (Ok(page), Ok(slot)) = (usize::try_from(page), usize::try_from(slot)) else {
+                continue;
+            };
+            if slot < device.slots.len() && page < device.spec.pages {
+                device.slots[slot] = page;
+                device.past[slot] = mapping.past;
+            }
+        }
+        match self.displaced.first_mut() {
+            Some(physical) => *physical &= 0xFFFF,
+            None => self.pc &= 0xFFFF,
+        }
+        if let Some(address) = mapping.address {
+            self.pc = address;
+            if self.last() && !self.displaced.is_empty() {
+                self.noted.push(Note::Named(lower::Warning::DisplacedOrg));
+            }
+        }
+        self.write_afresh();
+    }
+
+    /// The statements that map `page` into `slot` in the engine and leave
+    /// `PAGE` changing the slot it did.
+    fn mapped(&self, slot: usize, page: usize) -> Vec<Operation> {
+        let current = self.device.as_ref().map_or(0, |device| device.current);
+        let number = |value: usize| Expr::Num(value as i64);
+        vec![
+            Operation::DeviceSlot(number(slot)),
+            Operation::DevicePage(number(page)),
+            Operation::DeviceSlot(number(current)),
+        ]
+    }
+
+    /// The statements that put the engine where the walk is: at an address,
+    /// with bytes going elsewhere in a `DISP` block.
+    fn placed_at(&self) -> Vec<Operation> {
+        match self.displaced.first() {
+            Some(&physical) => vec![
+                Operation::PseudoPc(None),
+                Operation::Org(Expr::Num(physical)),
+                Operation::PseudoPc(Some(Expr::Num(self.pc))),
+            ],
+            None => vec![Operation::Org(Expr::Num(self.pc))],
         }
     }
 
