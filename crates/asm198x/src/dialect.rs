@@ -427,6 +427,14 @@ pub(crate) trait Dialect {
         None
     }
 
+    /// The page the source says `name` is in, where it says so other than by
+    /// what is mapped at the address: SjASMPlus's `DISP address,page`.
+    /// `None`, the default, leaves it to the mapping.
+    fn label_page(&self, name: &str) -> Option<u16> {
+        let _ = name;
+        None
+    }
+
     /// How many bits of address the CPU's addresses are counted in, which
     /// bounds where a program may put bytes. Sixteen unless the toolchain
     /// counts further.

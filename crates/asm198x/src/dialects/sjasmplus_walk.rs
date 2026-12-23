@@ -26,7 +26,7 @@ use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
 use lang198x_z80_asm::expand::sjasmplus::{Defines, Evaluated, GlobalDevice, Host, Names, Runner};
 use lang198x_z80_asm::expand::{ActiveLine, Location};
-use lang198x_z80_asm::lower::{self, Cpu, Known};
+use lang198x_z80_asm::lower::{self, Cpu, Known, Place};
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
 use crate::engine::{AsmError, BinOp, DeviceSpec, Expr, Operation, Statement, Warning, next_pc};
@@ -67,9 +67,20 @@ fn refusal(at: Span, diagnostic: &syntax::Diagnostic) -> AsmError {
     AsmError::at(at, message).with_code(crate::contract::Code::UnsupportedFeature)
 }
 
-/// What a walk gives: the statements, the warnings, and each file and line
-/// where SjASMPlus's `OPT --syntax=w` makes a warning an error.
-type Walked = (Vec<Statement>, Vec<Warning>, HashSet<(u32, usize)>);
+/// What a walk gives: the statements, the warnings, and what only the walk
+/// knows of them.
+type Walked = (Vec<Statement>, Vec<Warning>, Settled);
+
+/// What the engine asks of a program once its statements are made, which no
+/// statement says.
+#[derive(Default)]
+pub(crate) struct Settled {
+    /// Each file and line where `OPT --syntax=w` makes a warning an error.
+    pub(crate) strict: HashSet<(u32, usize)>,
+    /// The page of each name defined in a `DISP address,page` block, whatever
+    /// is mapped at its address.
+    pub(crate) pages: HashMap<String, u16>,
+}
 
 /// The last pass's statements and warnings.
 type Output = (Vec<Statement>, Vec<Warning>);
@@ -183,7 +194,25 @@ struct Symbol {
     kind: Kind,
     /// The pass that last defined it.
     pass: u8,
+    /// Where it was, for the `$$` forms.
+    place: Placed,
 }
+
+/// Where SjASMPlus says a name was defined.
+#[derive(Clone, Copy, Default, Debug)]
+struct Placed {
+    /// The page its value is in, which `DISP` may give.
+    page: i64,
+    /// Where bytes were going.
+    address: i64,
+    /// The page they were going to.
+    physical_page: i64,
+}
+
+/// SjASMPlus's page for an address while there is no device.
+const PAGE_ROM: i64 = 0x7F00;
+/// SjASMPlus's page for a value that is no address in the device's 64K.
+const PAGE_NONE: i64 = 0x7F80;
 
 /// A device's memory, as `DEVICE`, `SLOT` and `PAGE` leave it.
 #[cfg_attr(not(feature = "lua"), allow(dead_code))]
@@ -201,9 +230,18 @@ impl Paging {
     fn new(spec: &DeviceSpec) -> Self {
         Self {
             spec: spec.clone(),
-            slots: (0..spec.slots).collect(),
+            slots: crate::engine::first_pages(spec),
             current: spec.slots.saturating_sub(1),
         }
+    }
+
+    /// The page mapped at `address`.
+    fn page_at(&self, address: i64) -> i64 {
+        usize::try_from(address)
+            .ok()
+            .and_then(|address| self.slots.get(address / self.spec.slot_size))
+            .and_then(|&page| i64::try_from(page).ok())
+            .unwrap_or(PAGE_NONE)
     }
 }
 
@@ -246,11 +284,17 @@ struct Walk {
     noted: Vec<Note>,
     /// The device set, if any, which keeps the address in its 64K.
     device: Option<Paging>,
-    /// The addresses to go back to once a label placed elsewhere is defined.
-    placing: Vec<i64>,
+    /// The address each `DISP` block, or label placed elsewhere, that is open
+    /// goes back to, which moves on with the bytes. The first is where bytes
+    /// go.
+    displaced: Vec<i64>,
+    /// The page the open `DISP` block says it is in.
+    displaced_page: Option<i64>,
     /// Whether the address has gone past $FFFF since it was last below,
     /// which SjASMPlus warns of once each time.
     past_limit: bool,
+    /// The same of where a `DISP` block's bytes go.
+    past_physical: bool,
     /// The device a pass that ran one `DEVICE` line only sets before the
     /// next begins, with the device's description from that line.
     global: Option<(GlobalDevice, Box<Operation>)>,
@@ -261,6 +305,8 @@ struct Walk {
     /// Each file and line where a warning is an error, under
     /// `OPT --syntax=w`.
     strict: HashSet<(u32, usize)>,
+    /// The names the last pass defined in a `DISP` block with a page.
+    pages: HashMap<String, u16>,
     /// What the runner says the names in the expression it asks for next
     /// are read under.
     names: Option<Names>,
@@ -315,12 +361,15 @@ impl Walk {
             indices: Vec::new(),
             noted: Vec::new(),
             device: None,
-            placing: Vec::new(),
+            displaced: Vec::new(),
+            displaced_page: None,
             past_limit: false,
+            past_physical: false,
             global: None,
             first_device: None,
             once: HashSet::new(),
             strict: HashSet::new(),
+            pages: HashMap::new(),
             names: None,
             #[cfg(feature = "lua")]
             lua: None,
@@ -351,7 +400,11 @@ impl Walk {
         // The early warnings were shown first, in the passes before.
         let mut warnings = std::mem::take(&mut self.early);
         warnings.append(&mut out.1);
-        Ok((out.0, warnings, std::mem::take(&mut self.strict)))
+        let settled = Settled {
+            strict: std::mem::take(&mut self.strict),
+            pages: std::mem::take(&mut self.pages),
+        };
+        Ok((out.0, warnings, settled))
     }
 
     /// Puts a label a script defined only in an earlier pass before the last
@@ -385,11 +438,14 @@ impl Walk {
         self.emitted = 0;
         self.lines = 0;
         self.device = None;
+        self.displaced.clear();
+        self.displaced_page = None;
         #[cfg(feature = "lua")]
         {
             self.memory = None;
         }
         self.past_limit = false;
+        self.past_physical = false;
         let mut runner = Runner::new(
             ROOT,
             source,
@@ -529,10 +585,14 @@ impl Walk {
                 .filter(|message| !repeated.contains(message))
                 .collect();
             for item in lowered.items {
+                let before = self.pc;
                 let value = match item.op.as_ref() {
                     // A negative `BLOCK` moves the address back with none of
                     // `ORG`'s warnings.
                     Some(Operation::Org(Expr::Num(address))) if rewinds => {
+                        for back in &mut self.displaced {
+                            *back += address - self.pc;
+                        }
                         self.pc = *address;
                         None
                     }
@@ -540,6 +600,11 @@ impl Walk {
                         .apply(item.label.as_deref(), op)
                         .map_err(|message| AsmError::at(at.clone(), message))?,
                 };
+                if matches!(item.op, Some(Operation::PseudoPc(_))) {
+                    self.displaced_page = lowered
+                        .displaced_page
+                        .or(self.displaced_page.filter(|_| !self.displaced.is_empty()));
+                }
                 if let Some((statements, _)) = out.as_deref_mut() {
                     // The engine reads an `EQU` or `DEFL` value where it
                     // stands, so one defined from a name further on would
@@ -554,7 +619,29 @@ impl Walk {
                         }
                         (op, _) => op,
                     };
+                    // The engine's `ORG` moves the output, which in a `DISP`
+                    // block stays where it is unless a negative `BLOCK` took
+                    // it back.
+                    if let (Some(Operation::Org(_)), Some(&back)) = (&op, self.displaced.first()) {
+                        let displace = |to| statement(&at, None, Some(Operation::PseudoPc(to)));
+                        statements.push(displace(None));
+                        if rewinds {
+                            let org = Operation::Org(Expr::Num(back));
+                            statements.push(statement(&at, None, Some(org)));
+                        }
+                        statements.push(displace(Some(Expr::Num(self.pc))));
+                        continue;
+                    }
+                    let wrapped = !self.displaced.is_empty()
+                        && matches!(&op, Some(op) if !matches!(op, Operation::PseudoPc(_)))
+                        && self.pc < before;
                     statements.push(statement(&at, item.label, op));
+                    // A `DISP` block's address goes back to 0 past $FFFF.
+                    if wrapped {
+                        statements.push(statement(&at, None, Some(Operation::PseudoPc(None))));
+                        let to = Operation::PseudoPc(Some(Expr::Num(self.pc)));
+                        statements.push(statement(&at, None, Some(to)));
+                    }
                 }
             }
             // The walk's own warnings follow lowering's, unless the line's
@@ -701,19 +788,22 @@ impl Walk {
                     self.noted
                         .push(Note::Named(lower::Warning::FileOrg(address - self.pc)));
                 }
+                if self.last() && !self.displaced.is_empty() {
+                    self.noted.push(Note::Named(lower::Warning::DisplacedOrg));
+                }
                 self.pc = address;
                 self.past_limit = false;
                 Ok(None)
             }
-            // Where a structure instance's label is, whatever the address of
-            // the line, then back to the line.
+            // A `DISP` block, or where a structure instance's label is
+            // whatever the address of the line, then back.
             Some(Operation::PseudoPc(at)) => {
                 match at {
                     Some(at) => {
                         let at = self.read(at)?;
-                        self.placing.push(std::mem::replace(&mut self.pc, at));
+                        self.displaced.push(std::mem::replace(&mut self.pc, at));
                     }
-                    None => self.pc = self.placing.pop().unwrap_or(self.pc),
+                    None => self.pc = self.displaced.pop().unwrap_or(self.pc),
                 }
                 Ok(None)
             }
@@ -761,20 +851,44 @@ impl Walk {
                 let next = next_pc(op, self.pc, self.set, self.ext, 1, 0)
                     .map_err(|error| error.message)?;
                 self.emitted += u64::try_from(next - self.pc).unwrap_or(0);
+                let from = self.displaced.first().copied();
+                for back in &mut self.displaced {
+                    *back += next - self.pc;
+                }
+                let by = if self.displaced.is_empty() {
+                    "ORG"
+                } else {
+                    "DISP"
+                };
                 // Without a device SjASMPlus keeps counting past $FFFF,
-                // warning once as it writes the first byte there.
-                if self.device.is_some() {
+                // warning once as it writes the first byte there. In a
+                // `DISP` block the address goes back to 0, device or not.
+                if self.device.is_some() && self.displaced.is_empty() {
                     self.pc = next & 0xFFFF;
                 } else {
                     if next > 0x1_0000 && !self.past_limit {
-                        self.past_limit = true;
+                        self.past_limit = self.displaced.is_empty();
                         if self.last() {
                             let at = self.pc.max(0x1_0000);
                             self.noted
-                                .push(Note::Text(format!("RAM limit exceeded 0x{at:X} by ORG")));
+                                .push(Note::Text(format!("RAM limit exceeded 0x{at:X} by {by}")));
                         }
                     }
-                    self.pc = next;
+                    self.pc = if next > 0x1_0000 && !self.displaced.is_empty() {
+                        next & 0xFFFF
+                    } else {
+                        next
+                    };
+                    // Where the bytes go has a limit of its own.
+                    let past = self.displaced.first().is_some_and(|&to| to > 0x1_0000);
+                    if let Some(from) = from.filter(|_| past && self.device.is_none())
+                        && !std::mem::replace(&mut self.past_physical, true)
+                        && self.last()
+                    {
+                        let at = from.max(0x1_0000);
+                        self.noted
+                            .push(Note::Text(format!("RAM limit exceeded 0x{at:X} by ORG")));
+                    }
                 }
                 Ok(None)
             }
@@ -869,15 +983,39 @@ impl Walk {
             // defines a label no pass before did.
             return Err(format!("Label not found: {name}"));
         }
+        let place = self.placed(value);
+        if self.last() {
+            let page = self.displaced_page.filter(|_| self.device.is_some());
+            match page.and_then(|page| u16::try_from(page).ok()) {
+                Some(page) => self.pages.insert(name.to_owned(), page),
+                None => self.pages.remove(name),
+            };
+        }
         self.symbols.insert(
             name.to_owned(),
             Symbol {
                 value,
                 kind,
                 pass: self.pass,
+                place,
             },
         );
         Ok(())
+    }
+
+    /// Where a name defined now with `value` is, as `CLabelTable::Insert`
+    /// has it.
+    fn placed(&self, value: i64) -> Placed {
+        let address = self.displaced.first().copied().unwrap_or(self.pc);
+        let page = |at| self.device.as_ref().map_or(PAGE_ROM, |d| d.page_at(at));
+        Placed {
+            page: match (&self.device, self.displaced_page) {
+                (Some(_), Some(page)) => page,
+                _ => page(value),
+            },
+            address,
+            physical_page: page(address),
+        }
     }
 
     /// Whether `expr`, lowered, reads a name not defined yet.
@@ -922,6 +1060,28 @@ impl Known for Walk {
 
     fn pc(&self) -> Option<i64> {
         Some(self.pc)
+    }
+
+    fn place(&self, place: Place<'_>) -> Option<i64> {
+        let of = |name: &str| self.symbols.get(name).map(|symbol| symbol.place);
+        let physical = self.displaced.first().copied();
+        let mapped = |device: &Paging| device.page_at(physical.unwrap_or(self.pc));
+        match place {
+            Place::Address => physical,
+            Place::Page => self
+                .device
+                .as_ref()
+                .map(|device| self.displaced_page.unwrap_or_else(|| mapped(device))),
+            // With no device a block has no page, which SjASMPlus says is -1.
+            Place::PhysicalPage => physical.map(|_| self.device.as_ref().map_or(-1, mapped)),
+            Place::LabelAddress(name) => of(name).map(|place| place.address),
+            Place::LabelPage(name) => {
+                self.device.as_ref()?;
+                of(name).map(|place| place.page)
+            }
+            Place::LabelPhysicalPage(name) => of(name).map(|place| place.physical_page),
+            _ => None,
+        }
     }
 
     /// Lowering refuses a division by zero only on the last pass.

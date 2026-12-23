@@ -808,7 +808,7 @@ pub(crate) fn lua_memory_snapshot(
             z80n,
             lang198x,
             raw: false,
-            strict: Default::default(),
+            settled: Default::default(),
         },
     )?;
     result
@@ -2058,6 +2058,10 @@ fn assemble_once(
                 }));
         }
         if let Some(label) = &s.label {
+            let label_page = label_page.map(|mut location| {
+                location.page = dialect.label_page(label).unwrap_or(location.page);
+                location
+            });
             // A number label is not a name to export. SjASMPlus's `0>p`, the
             // label `.p` in the macro call it numbers 0, is.
             let number = label.starts_with(|c: char| c.is_ascii_digit()) && !label.contains('>');
@@ -2078,7 +2082,7 @@ fn assemble_once(
                     label.clone(),
                     crate::sjasm_symbols::Symbol {
                         value,
-                        page: page.map(|p| p.page),
+                        page: dialect.label_page(label).or(page.map(|p| p.page)),
                         kind,
                     },
                 );
@@ -2167,8 +2171,12 @@ fn assemble_once(
             && !matches!(s.op, Some(Operation::Org(_)) | Some(Operation::Reserve(_)))
             && let Some(memory) = &mut device_memory
         {
+            // Bytes a `DISP` block displaces go where they were going before
+            // it, not to the address the block is assembled for. An `ORG`
+            // moves both, and is in the offset from outside the block.
+            let outside = pseudo_stack.first().copied().unwrap_or(pseudo);
             memory
-                .write(pc, &bytes[len_before..])
+                .write(pc - pseudo + outside, &bytes[len_before..])
                 .map_err(|err| s.stamp(err))?;
         }
         // `!initmem` writes nothing either: a skip before it is still outside
@@ -2538,6 +2546,18 @@ fn flat_space_usage(start: u32, used: u32) -> Vec<AreaUsage> {
     }]
 }
 
+/// The page each slot of a device starts with: SjASMPlus's initial slot
+/// mapping, not sequential bank numbers. Native `CSPECTMAP` probes cover
+/// every slot of every built-in device.
+pub(crate) fn first_pages(spec: &DeviceSpec) -> Vec<usize> {
+    match spec.name.as_str() {
+        "ZXSPECTRUMNEXT" => vec![14, 15, 10, 11, 4, 5, 0, 1],
+        "ZXSPECTRUM128" | "ZXSPECTRUM256" | "ZXSPECTRUM512" | "ZXSPECTRUM1024"
+        | "ZXSPECTRUM2048" | "ZXSPECTRUM4096" | "ZXSPECTRUM8192" => vec![7, 5, 2, 0],
+        _ => (0..spec.slots).collect(),
+    }
+}
+
 /// SjASMPlus's live device memory, distinct from its raw emission log.
 struct NexSession {
     name: String,
@@ -2692,14 +2712,7 @@ impl DeviceMemory {
     }
 
     fn new(spec: DeviceSpec) -> Self {
-        // SjASMPlus 1.21.0's initial slot mapping, not sequential bank IDs.
-        // Native CSPECTMAP probes cover every slot of every built-in device.
-        let slots = match spec.name.as_str() {
-            "ZXSPECTRUMNEXT" => vec![14, 15, 10, 11, 4, 5, 0, 1],
-            "ZXSPECTRUM128" | "ZXSPECTRUM256" | "ZXSPECTRUM512" | "ZXSPECTRUM1024"
-            | "ZXSPECTRUM2048" | "ZXSPECTRUM4096" | "ZXSPECTRUM8192" => vec![7, 5, 2, 0],
-            _ => (0..spec.slots).collect(),
-        };
+        let slots = first_pages(&spec);
         let mut memory = Self {
             slots,
             current_slot: spec.slots - 1,

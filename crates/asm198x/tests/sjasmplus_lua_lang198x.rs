@@ -11,7 +11,7 @@
 use asm198x::source::MemoryLoader;
 
 /// The cases this path answers otherwise, and why.
-const DIFFERENT: [(&str, &str); 6] = [
+const DIFFERENT: [(&str, &str); 5] = [
     ("exit0", "`sj.exit` stops with part of the program written"),
     (
         "calc-trailing",
@@ -22,10 +22,6 @@ const DIFFERENT: [(&str, &str); 6] = [
     (
         "pc-err-p1",
         "SjASMPlus ignores an error before its last pass",
-    ),
-    (
-        "next",
-        "`DEVICE ZXSPECTRUMNEXT` does not turn the Next's instructions on yet, with Lua or without",
     ),
 ];
 

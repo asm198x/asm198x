@@ -153,8 +153,16 @@ impl Walk {
         }
         let pass = self.pass;
         let kind = Kind::Fixed;
-        self.symbols
-            .insert(name.to_owned(), Symbol { value, kind, pass });
+        let place = self.placed(value);
+        self.symbols.insert(
+            name.to_owned(),
+            Symbol {
+                value,
+                kind,
+                pass,
+                place,
+            },
+        );
         self.inserted.insert(name.to_owned());
         true
     }

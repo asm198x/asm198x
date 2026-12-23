@@ -8,7 +8,7 @@ Z80, sjasmplus syntax.
 
 ## Directives
 
-32 directives, 202 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+33 directives, 202 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
@@ -19,6 +19,7 @@ Z80, sjasmplus syntax.
 | `define` | `.define`, `define` |  |
 | `define-family` | `.undefine`, `.defarray`, `undefine`, `defarray` |  |
 | `device` | `.device`, `.slot`, `device`, `slot` |  |
+| `disp` | `.dephase`, `.disp`, `.endt`, `.ent`, `.phase`, `.textarea`, `.unphase`, `dephase`, `disp`, `endt`, `ent`, `phase`, `textarea`, `unphase` |  |
 | `display` | `.display`, `display` |  |
 | `end` | `.end`, `end` |  |
 | `ends` | `.ends`, `ends` |  |
@@ -41,7 +42,7 @@ Z80, sjasmplus syntax.
 | `sldopt-comment` | `.sldopt`, `sldopt` |  |
 | `struct` | `.struct`, `struct` |  |
 | `symbol-maps` | `.cspectmap`, `.labelslist`, `cspectmap`, `labelslist` |  |
-| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.dephase`, `.disp`, `.emptytap`, `.emptytrd`, `.encoding`, `.endt`, `.ent`, `.export`, `.fpos`, `.inchob`, `.inctrd`, `.insert`, `.mmu`, `.outend`, `.output`, `.phase`, `.relocate_end`, `.relocate_start`, `.relocate_table`, `.save3dos`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savedev`, `.savehob`, `.savesna`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `.size`, `.tapend`, `.tapout`, `.textarea`, `.unphase`, `binary`, `bplist`, `defdevice`, `dephase`, `disp`, `emptytap`, `emptytrd`, `encoding`, `endt`, `ent`, `export`, `fpos`, `inchob`, `inctrd`, `insert`, `mmu`, `outend`, `output`, `phase`, `relocate_end`, `relocate_start`, `relocate_table`, `save3dos`, `saveamsdos`, `savecdt`, `savecpcsna`, `savedev`, `savehob`, `savesna`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec`, `size`, `tapend`, `tapout`, `textarea`, `unphase` | Recognised, and not implemented |
+| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.emptytap`, `.emptytrd`, `.encoding`, `.export`, `.fpos`, `.inchob`, `.inctrd`, `.insert`, `.mmu`, `.outend`, `.output`, `.relocate_end`, `.relocate_start`, `.relocate_table`, `.save3dos`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savedev`, `.savehob`, `.savesna`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `.size`, `.tapend`, `.tapout`, `binary`, `bplist`, `defdevice`, `emptytap`, `emptytrd`, `encoding`, `export`, `fpos`, `inchob`, `inctrd`, `insert`, `mmu`, `outend`, `output`, `relocate_end`, `relocate_start`, `relocate_table`, `save3dos`, `saveamsdos`, `savecdt`, `savecpcsna`, `savedev`, `savehob`, `savesna`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec`, `size`, `tapend`, `tapout` | Recognised, and not implemented |
 | `while` | `.while`, `while` |  |
 | `words` | `.defw`, `.dw`, `defw`, `dw` |  |
 

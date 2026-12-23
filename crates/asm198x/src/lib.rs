@@ -1827,7 +1827,7 @@ pub fn assemble_sjasmplus(source: &str) -> Result<AssemblyResult, AsmError> {
             z80n: false,
             lang198x: true,
             raw: true,
-            strict: Default::default(),
+            settled: Default::default(),
         },
     )
     .map(AssemblyResult::from)
@@ -1928,7 +1928,7 @@ pub fn assemble_sjasmplus_files(
             z80n: false,
             lang198x: true,
             raw: true,
-            strict: Default::default(),
+            settled: Default::default(),
         },
         source,
         input_path,
@@ -1954,7 +1954,7 @@ pub fn assemble_sjasmplus_next_files(
             z80n: true,
             lang198x: true,
             raw: true,
-            strict: Default::default(),
+            settled: Default::default(),
         },
         source,
         input_path,
@@ -2024,7 +2024,7 @@ pub fn assemble_sjasmplus_next(source: &str) -> Result<AssemblyResult, AsmError>
             z80n: true,
             lang198x: true,
             raw: true,
-            strict: Default::default(),
+            settled: Default::default(),
         },
     )
     .map(AssemblyResult::from)
@@ -2057,7 +2057,7 @@ pub fn assemble_sjasmplus_lang198x(
             z80n,
             lang198x: true,
             raw,
-            strict: Default::default(),
+            settled: Default::default(),
         },
     )
     .map(AssemblyResult::from)
@@ -2087,7 +2087,7 @@ pub fn assemble_sjasmplus_lang198x_files(
             z80n,
             lang198x: true,
             raw,
-            strict: Default::default(),
+            settled: Default::default(),
         },
         source,
         input_path,
@@ -2133,7 +2133,7 @@ pub fn format_sjasmplus(source: &str) -> Result<String, AsmError> {
             z80n: false,
             lang198x: false,
             raw: false,
-            strict: Default::default(),
+            settled: Default::default(),
         },
         source,
     )
@@ -2149,7 +2149,7 @@ pub fn format_sjasmplus_next(source: &str) -> Result<String, AsmError> {
             z80n: true,
             lang198x: false,
             raw: false,
-            strict: Default::default(),
+            settled: Default::default(),
         },
         source,
     )

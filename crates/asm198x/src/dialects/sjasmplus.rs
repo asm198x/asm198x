@@ -43,7 +43,7 @@
 //! on forward symbols remain open under #67.
 
 use std::cell::RefCell;
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use crate::dialect::{Dialect, Oversize};
 use crate::dialects::macros::{self, Expand};
@@ -320,6 +320,18 @@ pub const DIRECTIVES: &[Directive] = &[
         },
         category: Category::Operation,
     },
+    // A block assembled for one address and placed at another, and its end.
+    Directive {
+        id: "disp",
+        pattern: Pattern::Sigilled {
+            sigil: '.',
+            names: &[
+                "dephase", "disp", "endt", "ent", "phase", "textarea", "unphase",
+            ],
+            required: false,
+        },
+        category: Category::Operation,
+    },
     Directive {
         id: "unsupported-sjasmplus",
         pattern: Pattern::Sigilled {
@@ -328,13 +340,9 @@ pub const DIRECTIVES: &[Directive] = &[
                 "binary",
                 "bplist",
                 "defdevice",
-                "dephase",
-                "disp",
                 "emptytap",
                 "emptytrd",
                 "encoding",
-                "endt",
-                "ent",
                 "export",
                 "fpos",
                 "inchob",
@@ -343,7 +351,6 @@ pub const DIRECTIVES: &[Directive] = &[
                 "mmu",
                 "outend",
                 "output",
-                "phase",
                 "relocate_end",
                 "relocate_start",
                 "relocate_table",
@@ -361,8 +368,6 @@ pub const DIRECTIVES: &[Directive] = &[
                 "size",
                 "tapend",
                 "tapout",
-                "textarea",
-                "unphase",
             ],
             required: false,
         },
@@ -382,7 +387,7 @@ pub(crate) struct Sjasmplus {
     pub(crate) raw: bool,
     /// Where the Lang198x path found `OPT --syntax=w` on: each file and
     /// line a warning there is an error.
-    pub(crate) strict: RefCell<HashSet<(u32, usize)>>,
+    pub(crate) settled: RefCell<super::sjasmplus_walk::Settled>,
 }
 
 /// How the warning about bytes an `ORG` skips in the raw output begins.
@@ -401,7 +406,7 @@ impl Dialect for Sjasmplus {
     /// always writes one, so a program that saves its own files with
     /// `SAVENEX` or `SAVEBIN` must not be refused for it.
     fn refused_warning(&self, warnings: &[crate::engine::Warning]) -> Option<AsmError> {
-        let strict = self.strict.borrow();
+        let strict = &self.settled.borrow().strict;
         warnings
             .iter()
             .find(|warning| {
@@ -415,6 +420,10 @@ impl Dialect for Sjasmplus {
                     warning.message.clone(),
                 )
             })
+    }
+
+    fn label_page(&self, name: &str) -> Option<u16> {
+        self.settled.borrow().pages.get(name).copied()
     }
 
     /// Lang198x's path counts addresses as SjASMPlus does without a device:
@@ -457,9 +466,9 @@ impl Dialect for Sjasmplus {
         source: &str,
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
-            let (statements, warnings, strict) =
+            let (statements, warnings, settled) =
                 super::sjasmplus_walk::statements(source, self.z80n, self.raw)?;
-            *self.strict.borrow_mut() = strict;
+            *self.settled.borrow_mut() = settled;
             return Ok((statements, warnings));
         }
         z80::assemble_keyword_warned(
@@ -498,9 +507,9 @@ impl Dialect for Sjasmplus {
         loader: &dyn SourceLoader,
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
-            let (statements, warnings, strict) =
+            let (statements, warnings, settled) =
                 super::sjasmplus_walk::statements_multi(map, loader, self.z80n, self.raw)?;
-            *self.strict.borrow_mut() = strict;
+            *self.settled.borrow_mut() = settled;
             return Ok((statements, warnings));
         }
         z80::parse_program_multi_keyword_warned(
