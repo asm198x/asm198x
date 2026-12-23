@@ -2058,7 +2058,10 @@ fn assemble_once(
                 }));
         }
         if let Some(label) = &s.label {
-            if !label.starts_with(|c: char| c.is_ascii_control() || c.is_ascii_digit()) {
+            // A number label is not a name to export. SjASMPlus's `0>p`, the
+            // label `.p` in the macro call it numbers 0, is.
+            let number = label.starts_with(|c: char| c.is_ascii_digit()) && !label.contains('>');
+            if !number && !label.starts_with(|c: char| c.is_ascii_control()) {
                 let value = symbols.get(label).copied().unwrap_or(pc);
                 let (kind, page) = match &s.op {
                     Some(Operation::Equ(_)) => (

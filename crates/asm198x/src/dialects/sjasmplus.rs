@@ -385,6 +385,9 @@ pub(crate) struct Sjasmplus {
     pub(crate) strict: RefCell<HashSet<(u32, usize)>>,
 }
 
+/// How the warning about bytes an `ORG` skips in the raw output begins.
+const RAW_ONLY: &str = "ORG does not pad output file";
+
 impl Dialect for Sjasmplus {
     fn fixed_rebinds_assignment(&self) -> bool {
         true
@@ -392,12 +395,19 @@ impl Dialect for Sjasmplus {
 
     /// Under `OPT --syntax=w`, SjASMPlus makes a warning an error with the
     /// warning's text; the program is refused at the first.
+    ///
+    /// An `ORG` that skips bytes is left a warning. SjASMPlus gives it only
+    /// for a raw file someone asked for with `--raw`, where the command here
+    /// always writes one, so a program that saves its own files with
+    /// `SAVENEX` or `SAVEBIN` must not be refused for it.
     fn refused_warning(&self, warnings: &[crate::engine::Warning]) -> Option<AsmError> {
         let strict = self.strict.borrow();
         warnings
             .iter()
             .find(|warning| {
-                warning.kind.is_advisory() && strict.contains(&(warning.file.0, warning.line))
+                warning.kind.is_advisory()
+                    && !warning.message.starts_with(RAW_ONLY)
+                    && strict.contains(&(warning.file.0, warning.line))
             })
             .map(|warning| {
                 AsmError::at(
