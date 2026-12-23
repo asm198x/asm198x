@@ -11,8 +11,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* count bytes for SIZEOF
-- *(sjasmplus)* save snapshots with SAVESNA, and get device memory right
+- **SjASMPlus source can save a Spectrum snapshot with `SAVESNA`,** for the 48K
+  machine and those with 128K or more. The start address is the command's own or
+  `END`'s. Unlike SjASMPlus, a comma with no address after it is an error, not a
+  snapshot silently left unwritten ([#1301](https://github.com/asm198x/asm198x/pull/1301)).
+- **`SIZEOF(label)` works in SjASMPlus source.** It gives the bytes from a label
+  to the next at its level, or a structure's size. `::` and `:.:` stop the
+  count early, as do `ORG` and `MODULE` ([#1303](https://github.com/asm198x/asm198x/pull/1303)).
+
+### Fixed
+
+- **`DEVICE`'s RAMTOP is no longer ignored in SjASMPlus source.** It sets where a
+  Spectrum's stack starts and the system variables that point there, and -1
+  leaves the memory blank, so files saved from it now match SjASMPlus's.
+- **A device named in small letters is new each time SjASMPlus source opens it,**
+  and one in capitals is as it was left, pages included, as in SjASMPlus.
+  Both kept their memory before ([#1301](https://github.com/asm198x/asm198x/pull/1301)).
 
 ## [0.0.102](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.101...asm198x-v0.0.102) - 2026-12-23
 
