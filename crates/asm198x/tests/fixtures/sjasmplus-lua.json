@@ -1036,6 +1036,194 @@
    "hex": "000204",
    "prints": [],
    "warnings": []
+  },
+  {
+   "name": "lua-names-01",
+   "source": " lua allpass\n sj.current_address=0x1234\n endlua\nx: dw x\n",
+   "exit": 0,
+   "hex": "3412",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-02",
+   "source": " lua allpass\n sj.current_address=\"77\"\n endlua\nx: dw x\n",
+   "exit": 0,
+   "hex": "4d00",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-03",
+   "source": " lua allpass\n sj.current_address=nil\n endlua\nx: dw x\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-04",
+   "source": " lua allpass\n sj.current_address=1.5\n endlua\nx: dw x\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-05",
+   "source": " lua pass3\n sj.current_address=9\n endlua\nx: db 1\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": [
+    "input.asm:4: Label has different value in pass 3: previous value 0 not equal 9"
+   ]
+  },
+  {
+   "name": "lua-names-06",
+   "source": " lua allpass\n sj.pass=5\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-07",
+   "source": " lua allpass\n _pc(\"db \"..sj.pass)\n endlua\n",
+   "exit": 0,
+   "hex": "03",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-08",
+   "source": " lua allpass\n sj.warning_count=5\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-09",
+   "source": " lua allpass\n sj.foo=5\n _pc(\"db \"..sj.foo)\n endlua\n",
+   "exit": 1,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-10",
+   "source": " lua allpass\n _pc(\"db \"..tostring(sj.insert_define(nil)==false and 1 or 0))\n endlua\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-11",
+   "source": " lua allpass\n _pc(\"db \"..tostring(sj.get_define(nil)==nil and 1 or 0))\n endlua\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-12",
+   "source": " lua allpass\n _pc(\"db \"..(sj.insert_define(\" FAR \",\" ! \") and 1 or 0)..(sj.insert_define(\" FAR \") and 1 or 0))\n endlua\n",
+   "exit": 0,
+   "hex": "0a",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-13",
+   "source": " lua allpass\n _pc(\"db \"..(sj.insert_define(\"FAR x\",\"3\") and 1 or 0))\n endlua\n db FAR\n",
+   "exit": 0,
+   "hex": "0103",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-14",
+   "source": " lua allpass\n _pc(\"db \"..(sj.insert_define(\"FAR-x\",\"3\") and 1 or 0))\n endlua\n db FAR\n",
+   "exit": 0,
+   "hex": "0103",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-15",
+   "source": " lua allpass\n _pc(\"db \"..(sj.insert_define(\"a.b?!#@\",\"3\") and 1 or 0))\n endlua\n db a.b?!#@\n",
+   "exit": 0,
+   "hex": "0103",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-16",
+   "source": " lua allpass\n _pc(\"db \"..(sj.insert_define(\".b\",\"3\") and 1 or 0))\n endlua\n",
+   "exit": 0,
+   "hex": "01",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-17",
+   "source": " lua allpass\n _pc(\"db \"..(sj.insert_define(\"b\",\"3\") and 1 or 0)..(sj.insert_define(\"b\",\"4\") and 1 or 0))\n endlua\n db b\n",
+   "exit": 0,
+   "hex": "0a04",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-18",
+   "source": " lua allpass\n sj.insert_define(5,6)\n endlua\n",
+   "exit": 0,
+   "hex": "",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-19",
+   "source": " lua allpass\n _pc(\"dw \"..sj.get_page_at())\n endlua\n",
+   "exit": 0,
+   "hex": "007f",
+   "prints": [],
+   "warnings": [
+    "input.asm:2: [LUA] sj.get_page_at: only allowed in real device emulation mode (See DEVICE)"
+   ]
+  },
+  {
+   "name": "lua-names-20",
+   "source": " device zxspectrum128\n org $8000\n lua allpass\n _pc(\"dw \"..sj.get_page_at())\n endlua\n",
+   "exit": 0,
+   "hex": "0200",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-21",
+   "source": " device zxspectrum128\n org $8000\n lua allpass\n _pc(\"dw \"..sj.get_page_at(nil))\n endlua\n",
+   "exit": 0,
+   "hex": "0200",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-22",
+   "source": " macro m a?\n lua allpass\n sj.add_word(_c(\"a?\"))\n endlua\n endm\n m 5\n",
+   "exit": 0,
+   "hex": "0500",
+   "prints": [],
+   "warnings": []
+  },
+  {
+   "name": "lua-names-23",
+   "source": " macro m a?\n lua allpass\n _pl(\"!x = \"..5)\n endlua\n endm\nx = 1\nbig:\n m 5\n.l: dw big.l\n",
+   "exit": 0,
+   "hex": "0000",
+   "prints": [],
+   "warnings": []
   }
  ]
 }

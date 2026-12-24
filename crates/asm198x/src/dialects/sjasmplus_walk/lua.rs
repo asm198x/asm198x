@@ -266,7 +266,10 @@ where
                 }
             }
             "get_define" => {
-                let (Text(name), arguments) = <(Text, Option<bool>)>::from_lua_multi(args, lua)?;
+                let (name, arguments) = <(Option<Text>, Option<bool>)>::from_lua_multi(args, lua)?;
+                let Some(Text(name)) = name else {
+                    return Value::Nil.into_lua_multi(lua);
+                };
                 arguments
                     .unwrap_or(false)
                     .then(|| self.runner.argument_text(&name))
@@ -276,20 +279,23 @@ where
                     .into_lua_multi(lua)
             }
             "insert_define" => {
-                let (Text(name), value) = <(Text, Option<Text>)>::from_lua_multi(args, lua)?;
-                let letter = |c: char| c.is_ascii_alphabetic() || c == '_';
-                if !name.starts_with(letter)
-                    || !name.chars().all(|c| letter(c) || c.is_ascii_digit())
-                {
+                let (name, value) = <(Option<Text>, Option<Text>)>::from_lua_multi(args, lua)?;
+                let Some(name) = name.as_ref().and_then(|Text(name)| define_name(name)) else {
                     return false.into_lua_multi(lua);
-                }
-                let new = self.runner.define_text(&name).is_none();
+                };
+                let new = self.runner.define_text(name).is_none();
                 self.runner
-                    .set_define(&name, &value.map(|Text(value)| value).unwrap_or_default());
+                    .set_define(name, &value.map(|Text(value)| value).unwrap_or_default());
                 new.into_lua_multi(lua)
             }
             "get_modules" => self.runner.module().into_lua_multi(lua),
             "current_address" => self.walk.pc.into_lua_multi(lua),
+            "set_address" => {
+                let value = i32::from_lua_multi(args, lua)?;
+                self.inject(&format!(" ORG {value}"))?;
+                ().into_lua_multi(lua)
+            }
+            "pass" => self.walk.pass.into_lua_multi(lua),
             // The first error ends the assembly, so a script never sees one.
             "error_count" => 0.into_lua_multi(lua),
             "warning_count" => {
@@ -362,7 +368,7 @@ where
                 true.into_lua_multi(lua)
             }
             "get_page_at" => {
-                let address = i64::from_lua_multi(args, lua)?;
+                let address = Option::<i64>::from_lua_multi(args, lua)?.unwrap_or(self.walk.pc);
                 let Some(Paging { spec, slots, .. }) = &self.walk.device else {
                     self.no_device("sj.get_page_at", at);
                     return PAGE_UNDEFINED.into_lua_multi(lua);
@@ -490,6 +496,20 @@ where
             .with_kind(kind);
         self.walk.give(warning, self.strict, self.out);
     }
+}
+
+/// The name `sj.insert_define` takes from `text`: the first word, which stops
+/// at anything a name can't hold.
+fn define_name(text: &str) -> Option<&str> {
+    let text = text.trim_start_matches([' ', '\t']);
+    if !text.starts_with(|c: char| c.is_ascii_alphabetic() || matches!(c, '_' | '.')) {
+        return None;
+    }
+    let holds = |c: char| c.is_ascii_alphanumeric() || "_.?!#@".contains(c);
+    Some(
+        text.split_once(|c| !holds(c))
+            .map_or(text, |(name, _)| name),
+    )
 }
 
 /// Text a script gives or gets. Lua's strings are bytes, so one that is not

@@ -112,11 +112,15 @@ impl Runtime {
         meta.set("__index", getter.call::<Function>(dispatch.clone())?)?;
         meta.set(
             "__newindex",
-            lua.create_function(
-                |_, (_table, name, _value): (mlua::Table, String, Value)| -> mlua::Result<()> {
+            lua.create_function({
+                let dispatch = dispatch.clone();
+                move |_, (_table, name, value): (mlua::Table, String, Value)| {
+                    if name == "current_address" {
+                        return dispatch.call::<()>(("set_address", value));
+                    }
                     Err(mlua::Error::runtime(format!("sj.{name} is read-only")))
-                },
-            )?,
+                }
+            })?,
         )?;
         sj.set_metatable(Some(meta))?;
         for (alias, name) in [("_c", "calc"), ("_pl", "parse_line"), ("_pc", "parse_code")] {

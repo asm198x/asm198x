@@ -153,3 +153,37 @@ fn a_script_that_catches_every_error_still_ends() {
         "{error}"
     );
 }
+
+/// SjASMPlus gives these on the line of the `ENDLUA`.
+#[test]
+fn an_address_a_script_sets_warns_as_org_does() {
+    for (value, device, bytes, message) in [
+        (
+            "0x82345",
+            "none",
+            [0x45, 0x23],
+            "value 0x82345 is truncated to 16bit value: 0x2345",
+        ),
+        (
+            "0x10000",
+            "zxspectrum48",
+            [0, 0],
+            "value 0x10000 is truncated to 16bit value: 0x0000",
+        ),
+    ] {
+        let source = format!(
+            " device {device}\n lua allpass\n sj.current_address={value}\n endlua\nx: dw x\n"
+        );
+        let files = MemoryLoader::new();
+        let made =
+            asm198x::assemble_sjasmplus_lang198x_files(&source, "input.asm", false, true, &files)
+                .unwrap_or_else(|error| panic!("{value}: {}", error.error.message));
+        assert_eq!(made.bytes, bytes, "{value}");
+        let given: Vec<_> = made
+            .warnings
+            .iter()
+            .map(|warning| (warning.line, warning.message.as_str()))
+            .collect();
+        assert_eq!(given, [(3, message)], "{value}");
+    }
+}
