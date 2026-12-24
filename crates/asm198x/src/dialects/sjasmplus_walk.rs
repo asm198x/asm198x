@@ -24,6 +24,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use format198x_amstrad_cpc_dsk::plus3::{BasicHeader, FileType};
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
 use lang198x_z80_asm::expand::sjasmplus::{
@@ -1534,7 +1535,77 @@ impl Walk {
                     quiet,
                 }
             }
+            FileCommand::Pages {
+                name,
+                page,
+                offset,
+                length,
+            } => {
+                let page = self.read(page)?;
+                let offset = self.read(offset)?;
+                let length = self.read(length)?;
+                self.pages_saved(name, page, offset, length)?
+            }
+            FileCommand::Plus3Dos {
+                name,
+                start,
+                length,
+                file_type,
+                param1,
+                param2,
+            } => {
+                let start = self.read(start)?;
+                let length = self.read(length)?;
+                let given = |value: &Option<Expr>, or| {
+                    value.as_ref().map_or(Ok(or), |value| self.read(value))
+                };
+                let fields = [given(file_type, 3)?, given(param1, -1)?, given(param2, -1)?];
+                match plus3_saved(name, start, length, fields) {
+                    Ok(op) => op,
+                    // A value may not be known yet.
+                    Err(_) if !self.last() => FileOp::Nothing,
+                    Err(message) => return Err(message),
+                }
+            }
             _ => return Err(format!("this line is not supported here: {NOT_YET}")),
+        })
+    }
+
+    /// `SAVEDEV`, whose rules SjASMPlus checks on the last pass only.
+    fn pages_saved(
+        &mut self,
+        name: &str,
+        page: i64,
+        offset: i64,
+        length: i64,
+    ) -> Result<FileOp, String> {
+        let Some(device) = self.device.as_ref().filter(|_| self.last()) else {
+            return Ok(FileOp::Nothing);
+        };
+        let (pages, size) = (device.spec.pages as i64, device.spec.slot_size as i64);
+        if !(0..pages).contains(&page) {
+            return Err(format!("[SAVEDEV] page number is out of range: {page}"));
+        }
+        let start = (page * size).saturating_add(offset);
+        if !(0..pages * size).contains(&start) {
+            return Err(format!(
+                "[SAVEDEV] calculated start address is out of range: {start}"
+            ));
+        }
+        if length == 0 {
+            self.noted.push(Note::Named(lower::Warning::SavesNothing));
+            return Ok(FileOp::Nothing);
+        }
+        let end = start.saturating_add(length);
+        if length < 0 || end > pages * size {
+            return Err(format!(
+                "[SAVEDEV] invalid end address (bad length?): {end}"
+            ));
+        }
+        Ok(FileOp::Pages {
+            name: name.to_owned(),
+            start: start as usize,
+            length: length as usize,
         })
     }
 
@@ -1948,6 +2019,39 @@ fn statement(at: &Span, label: Option<String>, op: Option<Operation>) -> Stateme
         instruction_set: Some(&isa::z80::SET),
         extension_set: Some(&isa::z80::NEXT),
     }
+}
+
+/// `SAVE3DOS`, with its type and two parameters; -1 is a parameter's
+/// default. The header's fields are 16 bits, so a save of all 64K states a
+/// length of 0, as SjASMPlus's does.
+fn plus3_saved(
+    name: &str,
+    start: i64,
+    length: i64,
+    [file_type, param1, param2]: [i64; 3],
+) -> Result<FileOp, String> {
+    if start < 0 || length < 1 || start.saturating_add(length) > 0x1_0000 {
+        return Err("[SAVE3DOS] [address, size] region outside of 64ki".to_owned());
+    }
+    let (file_type, default) = match file_type {
+        0 => (FileType::Program, 0x8000),
+        1 => (FileType::NumericArray, -1),
+        2 => (FileType::CharacterArray, -1),
+        3 => (FileType::Code, start),
+        _ => return Err("[SAVE3DOS] expected type 0..3".to_owned()),
+    };
+    let or = |given: i64, default: i64| (if given == -1 { default } else { given }) as u16;
+    Ok(FileOp::Plus3Dos {
+        name: name.to_owned(),
+        start,
+        length,
+        header: BasicHeader {
+            file_type,
+            length: length as u16,
+            param1: or(param1, default),
+            param2: or(param2, length),
+        },
+    })
 }
 
 #[cfg(test)]
