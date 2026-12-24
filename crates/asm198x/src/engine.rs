@@ -3042,6 +3042,15 @@ impl DeviceMemory {
                     .map_err(|error| AsmError::new(0, format!("[SAVE3DOS] {error}")))?;
                 (name, bytes, None)
             }
+            FileOp::Amsdos { name, header } => {
+                let length = match header.length {
+                    0 => 0x1_0000,
+                    length => i64::from(length),
+                };
+                let mut bytes = header.encode().to_vec();
+                bytes.extend(self.read(i64::from(header.load), length)?);
+                (name, bytes, None)
+            }
             _ => return Ok(None),
         };
         Ok(Some(Saved {

@@ -42,7 +42,7 @@ device columns are what the binary answered, not what its documentation says.
 | `SAVEBIN` | `"file",start[,length]` | any device | raw span | — | **done** (#316, #318), including unwritten device memory |
 | `SAVETAP` | `"file",CODE\|BASIC,"name",start,length` | Spectrum devices | TAP | the TAP file format (ZX Spectrum FAQ wiki, "TAP format"), via `format198x-sinclair-zx-spectrum-tap` | **done** for the kinded forms; the kindless whole-memory grammar remains |
 | `SAVE3DOS` | `"file",start,length` | any device | span with a 128-byte +3DOS header | Amstrad, *ZX Spectrum +3 Manual*, Part 27, "Guide to +3DOS" (the +3DOS header record) | **done**, with the header written by `format198x-amstrad-cpc-dsk`; it also takes `[,type[,w2[,w3]]]` |
-| `SAVEAMSDOS` | `"file",start,length` | any device | span with a 128-byte AMSDOS header | **partly held** — the CPC464 firmware guide documents the cassette file-header record and does not mention AMSDOS; the disk header's extension and checksum are not held | acquisition of the AMSDOS header layout (the DDI-1 firmware guide) |
+| `SAVEAMSDOS` | `"file",start,length[,entry[,type]]` | any device | span with a 128-byte AMSDOS header | Marco Vieth, *CPCemu documentation* v1.6 beta (2001), section 7.7.3, AMSDOS header, which gives the checksum — community | **done**, with the header written by `format198x-amstrad-cpc-dsk` |
 | `SAVEDEV` | `"file",startPage,startOffset,length` | any device | raw device pages, no container | the device model (`docs/sjasmplus-device-model.md`) | **done** |
 | `SAVESNA` | `"file"[,start]` | `ZXSPECTRUM48` / `ZXSPECTRUM128` only (`[SAVESNA] Device must be ZXSPECTRUM48 or ZXSPECTRUM128.`) | 48K SNA (27-byte header + 49,152) or 128K SNA | *Spectrumpedia* volume 2 (snapshot formats) — community material only, per rule 3 | **done**, laid out by `format198x-sinclair-zx-spectrum-sna`; a page above 7 whose low three bits are 2 or 5 is refused at $C000, because the snapshot would contradict itself |
 | `SAVECPCSNA` | `"file"[,start]`; `[SAVECPCSNA] No start address defined` without one | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CPC SNA (256-byte header + 65,536) | Marco Vieth, *CPCemu documentation* v1.6 beta (2001), section 7.7.2, snapshot files — community | unblocked by #318's measured zero seed; serializer remains |
@@ -65,7 +65,8 @@ Ordered by what is already held, not by demand:
    device memory and #318 supplied its initial contents. Their serializers are
    the remaining work. `SAVECPR` landed with #563.
 3. `SAVECDT`, then `SAVETRD`/`EMPTYTRD` — their layouts are now held.
-4. `SAVEAMSDOS`, `SAVEHOB` — after acquisition.
+4. `SAVEHOB` — after acquisition. `SAVEAMSDOS` no longer waits: a source for its
+   header was already held.
 5. `SAVENEX` — after acquisition, under its own record.
 
 ## The `SAVECDT FULL` loader

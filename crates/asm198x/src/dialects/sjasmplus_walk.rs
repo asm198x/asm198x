@@ -24,6 +24,7 @@ use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
+use format198x_amstrad_cpc_dsk::amsdos::Header;
 use format198x_amstrad_cpc_dsk::plus3::{BasicHeader, FileType};
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
@@ -1567,7 +1568,57 @@ impl Walk {
                     Err(message) => return Err(message),
                 }
             }
+            FileCommand::Amsdos {
+                name,
+                start,
+                length,
+                entry,
+                file_type,
+            } => {
+                let start = self.read(start)?;
+                let length = self.read(length)?;
+                let given = |value: &Option<Expr>, or| {
+                    value.as_ref().map_or(Ok(or), |value| self.read(value))
+                };
+                let (entry, file_type) = (given(entry, 0)?, given(file_type, 2)?);
+                self.amsdos_saved(name, start, length, entry, file_type)?
+            }
             _ => return Err(format!("this line is not supported here: {NOT_YET}")),
+        })
+    }
+
+    /// `SAVEAMSDOS`. Values are settled only on the last pass.
+    fn amsdos_saved(
+        &mut self,
+        name: &str,
+        start: i64,
+        length: i64,
+        entry: i64,
+        file_type: i64,
+    ) -> Result<FileOp, String> {
+        if !self.last() {
+            return Ok(FileOp::Nothing);
+        }
+        if start < 0 || length < 1 || start.saturating_add(length) > 0x1_0000 {
+            return Err("[SAVEAMSDOS] [address, size] region outside of 64ki".to_owned());
+        }
+        // SjASMPlus makes any negative type this one, so as to warn of it.
+        let file_type = if file_type < 0 { -0x1000 } else { file_type };
+        for (value, bits) in [(entry, 16), (file_type, 8)] {
+            if value < 0 || value >> bits != 0 {
+                let cut = lower::Warning::Truncated { value, bits };
+                self.noted.push(Note::Named(cut));
+            }
+        }
+        Ok(FileOp::Amsdos {
+            name: name.to_owned(),
+            header: Header {
+                file_type: file_type as u8,
+                load: start as u16,
+                length: length as u16,
+                entry: entry as u16,
+                ..Header::default()
+            },
         })
     }
 

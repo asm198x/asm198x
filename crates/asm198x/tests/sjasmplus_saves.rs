@@ -1,5 +1,5 @@
-//! `SAVEDEV` and `SAVE3DOS`, against what SjASMPlus 1.24.0 gave each program
-//! with `--raw`: the files it wrote and its warnings, or the start of its
+//! `SAVEDEV`, `SAVE3DOS` and `SAVEAMSDOS`, against what SjASMPlus 1.24.0 gave
+//! each program with `--raw`: the files it wrote and its warnings, or the start of its
 //! first error.
 
 use asm198x::assemble_sjasmplus_files;
@@ -115,6 +115,61 @@ const WRITES: &[Measured] = &[
             "ORG does not pad output file to reach target address, bytes skipped: -1",
         )],
     ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3\n",
+        &[("o", 131, 0x4E9CBD31)],
+        &[],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,$8001\n",
+        &[("o", 131, 0x8E2106D6)],
+        &[],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,$8001,0\n",
+        &[("o", 131, 0x0F2C325F)],
+        &[],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,0,255\n",
+        &[("o", 131, 0xA869CF74)],
+        &[],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,0,256\n",
+        &[("o", 131, 0xCF9189B8)],
+        &[(4, "value 0x100 is truncated to 8bit value: 0x00")],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,0,-1\n",
+        &[("o", 131, 0xCF9189B8)],
+        &[(4, "value 0xFFFFF000 is truncated to 8bit value: 0x00")],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,$12345\n",
+        &[("o", 131, 0xBFEE0320)],
+        &[(4, "value 0x12345 is truncated to 16bit value: 0x2345")],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,-1\n",
+        &[("o", 131, 0x94F25CE1)],
+        &[(4, "value 0xFFFFFFFF is truncated to 16bit value: 0xFFFF")],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n saveamsdos \"o\",0,$10000\n",
+        &[("o", 65664, 0x86FE0218)],
+        &[],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n saveamsdos \"abc.bin\",$8000,1\n",
+        &[("abc.bin", 129, 0x306841AD)],
+        &[],
+    ),
+    (
+        " device zxspectrum48\n org $8000\n db 1\n saveamsdos \"o\",$8000,1\n",
+        &[("o", 129, 0x306841AD)],
+        &[],
+    ),
 ];
 
 const REFUSED: &[(&str, &str)] = &[
@@ -209,6 +264,34 @@ const REFUSED: &[(&str, &str)] = &[
     (
         " savedev \"o\",2,0,1\n",
         "SAVEDEV only allowed in real device emulation mode (See DEVICE)",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,,1\n",
+        "Unexpected: ,,1",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,\n",
+        "[SAVEAMSDOS] expected syntax is <filename>,<address>,<size>[,<start = 0>[,<type = 2>]",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n saveamsdos \"o\",$8000,3,1,2,3\n",
+        "[SAVEAMSDOS] expected syntax is <filename>,<address>,<size>[,<start = 0>[,<type = 2>]",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n saveamsdos \"o\",$FFFF,2\n",
+        "[SAVEAMSDOS] [address, size] region outside of 64ki",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n saveamsdos \"o\",$8000,0\n",
+        "[SAVEAMSDOS] [address, size] region outside of 64ki",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n saveamsdos \"o\",$8000\n",
+        "[SAVEAMSDOS] expected syntax is <filename>,<address>,<size>[,<start = 0>[,<type = 2>]",
+    ),
+    (
+        " saveamsdos \"o\",$8000,1\n",
+        "SAVEAMSDOS works in real device emulation mode (See DEVICE)",
     ),
 ];
 

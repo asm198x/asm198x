@@ -8,7 +8,7 @@ Z80, sjasmplus syntax.
 
 ## Directives
 
-35 directives, 192 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+35 directives, 190 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
@@ -44,7 +44,7 @@ Z80, sjasmplus syntax.
 | `sldopt-comment` | `.sldopt`, `sldopt` |  |
 | `struct` | `.struct`, `struct` |  |
 | `symbol-maps` | `.cspectmap`, `.labelslist`, `cspectmap`, `labelslist` |  |
-| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.emptytap`, `.emptytrd`, `.encoding`, `.export`, `.inchob`, `.inctrd`, `.insert`, `.saveamsdos`, `.savecdt`, `.savecpcsna`, `.savehob`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `binary`, `bplist`, `defdevice`, `emptytap`, `emptytrd`, `encoding`, `export`, `inchob`, `inctrd`, `insert`, `saveamsdos`, `savecdt`, `savecpcsna`, `savehob`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec` | Recognised, and not implemented |
+| `unsupported-sjasmplus` | `.binary`, `.bplist`, `.defdevice`, `.emptytap`, `.emptytrd`, `.encoding`, `.export`, `.inchob`, `.inctrd`, `.insert`, `.savecdt`, `.savecpcsna`, `.savehob`, `.savetrd`, `.setbp`, `.setbreakpoint`, `.shellexec`, `binary`, `bplist`, `defdevice`, `emptytap`, `emptytrd`, `encoding`, `export`, `inchob`, `inctrd`, `insert`, `savecdt`, `savecpcsna`, `savehob`, `savetrd`, `setbp`, `setbreakpoint`, `shellexec` | Recognised, and not implemented |
 | `while` | `.while`, `while` |  |
 | `words` | `.defw`, `.dw`, `defw`, `dw` |  |
 

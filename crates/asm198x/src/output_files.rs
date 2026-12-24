@@ -5,6 +5,7 @@
 //! after another whatever their addresses. The rules are those of `sjio.cpp`
 //! in SjASMPlus 1.24.0, each measured.
 
+use format198x_amstrad_cpc_dsk::amsdos::Header;
 use format198x_amstrad_cpc_dsk::plus3::BasicHeader;
 
 use crate::engine::{Artifact, ArtifactFormat};
@@ -47,6 +48,10 @@ pub(crate) enum FileOp {
         length: i64,
         header: BasicHeader,
     },
+    /// `SAVEAMSDOS`: write `header.length` bytes, or 64K where that is 0,
+    /// from `header.load` on, after an AMSDOS header. The engine does this
+    /// too.
+    Amsdos { name: String, header: Header },
     /// A `SAVEDEV` of no bytes, which writes nothing.
     Nothing,
 }
@@ -155,6 +160,7 @@ impl OutputFiles {
             FileOp::Snapshot { .. }
             | FileOp::Pages { .. }
             | FileOp::Plus3Dos { .. }
+            | FileOp::Amsdos { .. }
             | FileOp::Nothing => {}
         }
         Ok(())
