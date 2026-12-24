@@ -41,6 +41,7 @@ jobs:
             --name artifacts-build-local-aarch64-apple-darwin \
             --name artifacts-build-local-x86_64-pc-windows-msvc \
             --name artifacts-build-local-x86_64-unknown-linux-gnu \
+            --name artifacts-build-local-aarch64-unknown-linux-gnu \
             --dir artifacts
           find artifacts -name '*-dist-manifest.json' -delete
       - name: Create the missing GitHub release
