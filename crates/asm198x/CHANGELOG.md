@@ -11,8 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* read ENCODING
-- *(sjasmplus)* write Hobeta files and read TR-DOS disks
+- **SjASMPlus `BINARY` and `INSERT`.** Both are other names for `INCBIN`. ([#1349](https://github.com/asm198x/asm198x/pull/1349))
+- **SjASMPlus `INCTRD`.** It includes a file, or part of one, from a TR-DOS disk image. ([#1349](https://github.com/asm198x/asm198x/pull/1349))
+- **SjASMPlus `SAVEHOB`.** It writes part of memory as a Hobeta file, a TR-DOS file kept with its header. ([#1349](https://github.com/asm198x/asm198x/pull/1349))
+- **SjASMPlus `ENCODING`.** After `ENCODING "dos"`, text saved as Windows-1251 is changed to DOS-866, until `ENCODING "win"`. ([#1349](https://github.com/asm198x/asm198x/pull/1349))
 
 ## [0.0.116](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.115...asm198x-v0.0.116) - 2026-12-24
 

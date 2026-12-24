@@ -1,1 +1,0 @@
-- **SjASMPlus `INCTRD`.** It includes a file, or part of one, from a TR-DOS disk image. ([#1349](https://github.com/asm198x/asm198x/pull/1349))
