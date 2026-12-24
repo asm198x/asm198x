@@ -83,6 +83,20 @@ assembled*. That is this record, and only that.
 - **lwasm's `section`/`sect` object mode stays out**, as
   `sections-in-the-shared-engine.md` already scoped.
 
+## Banks
+
+ld65's `bank` attribute is a number the program can read with `.bank`. It also
+tells a debug file which bank a section is in, but only when it matters: when
+areas with different banks share addresses. Then Debug198x's `{slot, page}`
+names the bank and the section has no `base`, because its address depends on
+what the machine has switched in. A bank with addresses of its own keeps its
+`base`. The configuration does not say how the board's windows are laid out, so
+`slot` is worked out from the area's address and size; `page` is what a
+debugger matches.
+
+A window is recorded only for ROM the CPU sees. CHR banks are in the PPU's
+address space, and their numbers would be confused with PRG banks.
+
 ## Deliberately deferred
 
 - **A logical-vs-physical location counter** (sjasmplus `phase`/`dephase`/

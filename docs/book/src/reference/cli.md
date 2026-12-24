@@ -466,6 +466,13 @@ data. Without the assertion such a routine has no finite worst case. The
 assembler does not split an instruction's bus cycles between fetches and
 data, so each is priced across the memory of both.
 
+When memory areas with different `bank` numbers share addresses, the sidecar
+gives each section in them a `space` with its bank as the `page`, and no `base`.
+Its offsets count from the start of the window the bank is switched into, and
+`slot` numbers that window by its size: 16K banks at `$8000` are in slot 2. An
+area whose addresses no other bank uses keeps its `base`. The JSON result and
+the listing give every section its CPU address, as before.
+
 The sidecar format is specified in
 [`debug198x.md`](https://github.com/asm198x/docs/blob/main/debug198x.md) and is frozen
 at v1.

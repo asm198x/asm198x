@@ -826,6 +826,7 @@ fn ca65_debug_info(
     let capture = capture.unwrap_or(listing::DebugCaptureMulti {
         cycle_coverage: engine::CycleCoverage::Full,
         file_offsets: std::collections::BTreeMap::new(),
+        windows: std::collections::BTreeMap::new(),
         sections: Vec::new(),
         symbols: Vec::new(),
         lines: Vec::new(),

@@ -33,6 +33,28 @@ pub(crate) struct Area {
     pub(crate) bank: Option<u32>,
 }
 
+/// The part of the CPU's address space a switched bank appears in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Window {
+    /// Which window this is, counting windows of its size from address 0.
+    pub(crate) slot: u8,
+    /// The bank, as its memory area's `bank` gives it.
+    pub(crate) page: u16,
+    /// The address the window starts at.
+    pub(crate) start: u32,
+    /// How many bytes it holds.
+    size: u32,
+}
+
+impl Window {
+    /// Whether the CPU sees this window at `address`.
+    pub(crate) fn contains(&self, address: u64) -> bool {
+        address
+            .checked_sub(u64::from(self.start))
+            .is_some_and(|offset| offset < u64::from(self.size))
+    }
+}
+
 /// One segment definition: which area holds it, and the placement attributes
 /// ld65 recognises on the shapes this reader is bounded to.
 #[derive(Debug)]
@@ -192,6 +214,36 @@ impl Layout {
             ],
             from_config: false,
         }
+    }
+
+    /// The window segment `index` is switched into, or `None` if its address
+    /// belongs to it alone. A bank is switched when another bank's area
+    /// covers some of the same addresses. The window is as large as the
+    /// largest of them, rounded up to a power of two, since a config may
+    /// give an area less than its whole bank.
+    pub(crate) fn window(&self, resolved: &ResolvedLayout, index: usize) -> Option<Window> {
+        let seen = |i: usize| resolved.segs[i].cpu_addressable && self.segments[i].initialized;
+        let own = &self.areas[self.segments[index].area];
+        let bank = own.bank.filter(|_| own.in_file && seen(index))?;
+        let size = self
+            .areas
+            .iter()
+            .filter(|other| {
+                other.in_file
+                    && other.bank.is_some_and(|other_bank| other_bank != bank)
+                    && other.start < own.start.saturating_add(own.size)
+                    && own.start < other.start.saturating_add(other.size)
+            })
+            .map(|other| other.size.max(own.size))
+            .max()?
+            .checked_next_power_of_two()?;
+        let slot = own.start / size;
+        Some(Window {
+            slot: u8::try_from(slot).ok()?,
+            page: u16::try_from(bank).ok()?,
+            start: slot * size,
+            size,
+        })
     }
 
     /// Resolve every segment to its base and file position. `lengths` feeds

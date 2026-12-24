@@ -9,6 +9,7 @@
 //! decimal JSON integers (KTD3).
 
 use crate::contract::AssemblyResult;
+use crate::dialects::ca65_layout::Window;
 use crate::span::FileId;
 
 mod native;
@@ -217,6 +218,8 @@ pub(crate) struct DebugCapture {
 pub(crate) struct DebugCaptureMulti {
     pub(crate) cycle_coverage: crate::engine::CycleCoverage,
     pub(crate) file_offsets: std::collections::BTreeMap<debug198x::SectionId, u64>,
+    /// The window each section in a switched bank appears in.
+    pub(crate) windows: std::collections::BTreeMap<debug198x::SectionId, Window>,
     pub(crate) sections: Vec<debug198x::Section>,
     pub(crate) symbols: Vec<debug198x::Symbol>,
     /// `(file, line, section, offset, length)` — the [`DebugCapture`] span
@@ -228,6 +231,39 @@ pub(crate) struct DebugCaptureMulti {
 }
 
 impl DebugCaptureMulti {
+    /// Describes the sections in switched banks as Debug198x does. Two banks
+    /// share an address, so such a section has no base: it names its bank,
+    /// and its offsets count from the start of the window. A debugger places
+    /// it where the machine has that bank.
+    fn name_banks(&mut self) {
+        let mut shifts = std::collections::BTreeMap::new();
+        for section in &mut self.sections {
+            if let Some(window) = self.windows.get(&section.id)
+                && let Some(base) = section.base.take()
+            {
+                shifts.insert(section.id, base - u64::from(window.start));
+                section.space = Some(debug198x::Space::Paged {
+                    slot: window.slot,
+                    page: window.page,
+                });
+            }
+        }
+        for symbol in &mut self.symbols {
+            if let debug198x::SymbolKind::Label {
+                section, offset, ..
+            }
+            | debug198x::SymbolKind::Entry {
+                section, offset, ..
+            } = &mut symbol.kind
+            {
+                *offset += shifts.get(section).copied().unwrap_or(0);
+            }
+        }
+        for (_, _, section, offset, _) in &mut self.lines {
+            *offset += shifts.get(section).copied().unwrap_or(0);
+        }
+    }
+
     pub(crate) fn section_debug(&self) -> Vec<crate::contract::SectionDebug> {
         let mut records = std::collections::BTreeMap::new();
         for section in &self.sections {
@@ -301,11 +337,12 @@ impl DebugCaptureMulti {
 /// file's path. An unresolvable id (impossible from the walk, guarded anyway)
 /// falls back to the root entry.
 pub(crate) fn capture_debug_info_multi(
-    capture: DebugCaptureMulti,
+    mut capture: DebugCaptureMulti,
     cpu: &str,
     dialect: &str,
     sources: Vec<String>,
 ) -> debug198x::DebugInfo {
+    capture.name_banks();
     let lines = capture
         .lines
         .into_iter()

@@ -146,6 +146,12 @@
       "slug": "guide/linking"
     },
     {
+      "context": "A larger cartridge gives several banks the same address and switches between",
+      "heading": "Bank-switched cartridges",
+      "page": "When assembling is not the last step",
+      "slug": "guide/linking"
+    },
+    {
       "context": "--exe writes an AmigaDOS hunk executable rather than a flat binary:",
       "heading": "Amiga: hunks, and who chooses the addresses",
       "page": "When assembling is not the last step",
