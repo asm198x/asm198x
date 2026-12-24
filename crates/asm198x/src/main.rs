@@ -2250,7 +2250,12 @@ fn fs_loader(
             .collect();
         return asm198x::source::FsLoader::with_fixed_base(".", search);
     }
-    asm198x::source::FsLoader::new(base, include_dirs.to_vec())
+    let mut search = include_dirs.to_vec();
+    if matches!(assembler, Assembler::Sjasmplus { .. }) {
+        // SjASMPlus looks in the working directory after every -I.
+        search.push(PathBuf::from("."));
+    }
+    asm198x::source::FsLoader::new(base, search)
 }
 
 /// Parse an address: `$hhhh`, `0xhhhh`, or decimal.

@@ -50,7 +50,7 @@ use crate::engine::{
     next_pc,
 };
 use crate::output_files::{FileOp, Mode};
-use crate::source::{SourceLoader, SourceMap};
+use crate::source::{LoadError, SourceLoader, SourceMap};
 use crate::span::{ExpansionFrame, FileId, Span};
 use crate::tape;
 use crate::trdos;
@@ -102,6 +102,8 @@ pub(crate) struct Settled {
     /// The page of each name defined in a `DISP address,page` block, whatever
     /// is mapped at its address.
     pub(crate) pages: HashMap<String, u16>,
+    /// How far past its address each `label+1` or `label+*` is.
+    pub(crate) offsets: HashMap<String, i64>,
     /// What `OUTPUT` and its like do, each with the statement it comes before.
     pub(crate) files: Vec<(usize, FileOp)>,
     /// Each file and line with an `ORG` that skips bytes only in the raw
@@ -218,8 +220,16 @@ pub(crate) fn statements_multi(
     paths
         .borrow_mut()
         .extend(map.path(FileId(0)).map(|path| (0, path.to_owned())));
+    walk.search = vec![SEARCHED.to_owned()];
     let mut load = |path: &str| {
-        let id = map.load(loader, path, FileId(0), 0).ok()?;
+        let searched = path
+            .strip_prefix(SEARCHED)
+            .and_then(|path| path.strip_prefix('/'));
+        let id = match searched {
+            Some(path) => map.load(&Searching(loader), path, FileId(0), 0),
+            None => map.load(loader, path, FileId(0), 0),
+        }
+        .ok()?;
         files.borrow_mut().insert(path.to_owned(), id);
         paths
             .borrow_mut()
@@ -243,7 +253,7 @@ pub(crate) fn statements_multi(
         .run(&root, &mut load, &mut binaries)
         .map(shown)
         .map_err(|mut error| {
-            error.message = source::shown(&error.message).into_owned();
+            error.message = source::shown(&error.message).replace(&format!("{SEARCHED}/"), "");
             if let Some(message) = unread.take() {
                 error.message = message;
             }
@@ -259,6 +269,50 @@ pub(crate) fn statements_multi(
         super::record_include(map, loader, FileId(id), from, line);
     }
     walked
+}
+
+/// What stands, in a path the runner tries, for the folders the loader
+/// searches. No file name has the character.
+const SEARCHED: &str = "\u{1}";
+
+/// A loader asked only for what is in the folders it searches, `-I`'s: the
+/// file that asks is said to be where nothing is.
+struct Searching<'a>(&'a dyn SourceLoader);
+
+impl Searching<'_> {
+    const FROM: Option<&'static str> = Some("\u{1}/none");
+}
+
+impl SourceLoader for Searching<'_> {
+    fn load_text(&self, request: &str, _: Option<&str>) -> Result<(String, String), LoadError> {
+        self.0.load_text(request, Self::FROM)
+    }
+
+    fn load_text_at(
+        &self,
+        request: &str,
+        _: Option<&str>,
+        line: u32,
+    ) -> Result<(String, String), LoadError> {
+        self.0.load_text_at(request, Self::FROM, line)
+    }
+
+    fn load_bytes_at(
+        &self,
+        request: &str,
+        _: Option<&str>,
+        line: u32,
+    ) -> Result<(String, Vec<u8>), LoadError> {
+        self.0.load_bytes_at(request, Self::FROM, line)
+    }
+
+    fn load_binary(&self, request: &str, _: Option<&str>) -> Result<Vec<u8>, LoadError> {
+        self.0.load_binary(request, Self::FROM)
+    }
+
+    fn resolve_text(&self, request: &str, _: Option<&str>) -> Option<String> {
+        self.0.resolve_text(request, Self::FROM)
+    }
 }
 
 /// The bytes file `id` holds: as read, in a map that reads bytes.
@@ -508,6 +562,13 @@ struct Walk {
     strict: HashSet<(u32, usize)>,
     /// The names the last pass defined in a `DISP` block with a page.
     pages: HashMap<String, u16>,
+    /// The labels the last pass put past their address, and how far.
+    offsets: HashMap<String, i64>,
+    /// How far past its address, or its value, the line's label is.
+    label_offset: i64,
+    /// Where the runner looks for an `INCLUDE` that is not beside the file
+    /// that asks for it.
+    search: Vec<String>,
     /// What the runner says the names in the expression it asks for next
     /// are read under.
     names: Option<Names>,
@@ -595,6 +656,9 @@ impl Walk {
             once: HashSet::new(),
             strict: HashSet::new(),
             pages: HashMap::new(),
+            offsets: HashMap::new(),
+            label_offset: 0,
+            search: Vec::new(),
             names: None,
             #[cfg(feature = "lua")]
             lua: None,
@@ -643,6 +707,7 @@ impl Walk {
         let settled = Settled {
             strict: std::mem::take(&mut self.strict),
             pages: std::mem::take(&mut self.pages),
+            offsets: std::mem::take(&mut self.offsets),
             files: std::mem::take(&mut self.file_ops),
             raw_gaps: std::mem::take(&mut self.raw_gaps),
             paged_on: std::mem::take(&mut self.paged_on),
@@ -728,7 +793,7 @@ impl Walk {
         let mut runner = Runner::new(
             &self.root,
             source,
-            Vec::new(),
+            self.search.clone(),
             load,
             self.profile,
             Defines::predefined(
@@ -973,6 +1038,7 @@ impl Walk {
                     _ => None,
                 };
                 self.label_page = lowered.label_page;
+                self.label_offset = lowered.label_offset;
                 let value = match item.op.as_ref() {
                     // A negative `BLOCK` moves the address back with none of
                     // `ORG`'s warnings.
@@ -987,6 +1053,7 @@ impl Walk {
                         .apply(item.label.as_deref(), op)
                         .map_err(|message| AsmError::at(at.clone(), message))?,
                 };
+                self.label_offset = 0;
                 if let Some((address, slots, bytes)) = remembered
                     && let Some(Paging {
                         memory: Some(memory),
@@ -1264,7 +1331,7 @@ impl Walk {
         match op {
             Some(Operation::Equ(value)) => {
                 let moves = self.moves(value);
-                let value = self.read(value)?;
+                let value = self.read(value)? + self.label_offset;
                 self.define(label.unwrap_or_default(), value, Kind::Fixed)?;
                 self.moves_as(label, moves);
                 Ok(Some(value))
@@ -1275,7 +1342,7 @@ impl Walk {
                     return Err("Forward reference".to_owned());
                 }
                 let moves = self.moves(value);
-                let value = self.read(value)?;
+                let value = self.read(value)? + self.label_offset;
                 self.define(label.unwrap_or_default(), value, Kind::Defl)?;
                 self.moves_as(label, moves);
                 Ok(Some(value))
@@ -1321,7 +1388,7 @@ impl Walk {
             }
             Some(Operation::Device(spec)) => {
                 if let Some(label) = label {
-                    self.define(label, self.pc, Kind::Fixed)?;
+                    self.define_here(label)?;
                 }
                 // One made before is as it was left.
                 if let Some(left) = self.device.take() {
@@ -1340,7 +1407,7 @@ impl Walk {
             }
             Some(Operation::DeviceSlot(slot)) => {
                 if let Some(label) = label {
-                    self.define(label, self.pc, Kind::Fixed)?;
+                    self.define_here(label)?;
                 }
                 let slot = usize::try_from(self.read(slot)?).ok();
                 if let (Some(device), Some(slot)) = (&mut self.device, slot)
@@ -1352,7 +1419,7 @@ impl Walk {
             }
             Some(Operation::DevicePage(page)) => {
                 if let Some(label) = label {
-                    self.define(label, self.pc, Kind::Fixed)?;
+                    self.define_here(label)?;
                 }
                 let page = usize::try_from(self.read(page)?).ok();
                 if let (Some(device), Some(page)) = (&mut self.device, page)
@@ -1365,7 +1432,7 @@ impl Walk {
             }
             _ => {
                 if let Some(label) = label {
-                    self.define(label, self.pc, Kind::Fixed)?;
+                    self.define_here(label)?;
                 }
                 let Some(op) = op else {
                     return Ok(None);
@@ -2306,6 +2373,16 @@ impl Walk {
             Expr::LogNot(value) => Expr::LogNot(inner(value)),
             other => other.clone(),
         }
+    }
+
+    /// Defines the line's label at the current address, or as far past it as
+    /// the label says.
+    fn define_here(&mut self, name: &str) -> Result<(), String> {
+        self.define(name, self.pc + self.label_offset, Kind::Fixed)?;
+        if self.last() && self.label_offset != 0 {
+            self.offsets.insert(name.to_owned(), self.label_offset);
+        }
+        Ok(())
     }
 
     /// Defines `name`. A label or `EQU` is defined once a pass, and nothing

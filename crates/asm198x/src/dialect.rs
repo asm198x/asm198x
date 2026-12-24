@@ -442,6 +442,13 @@ pub(crate) trait Dialect {
         None
     }
 
+    /// How many bytes past its own address `name` is: SjASMPlus's `label+1`,
+    /// which is inside the instruction after it. 0, by default.
+    fn label_offset(&self, name: &str) -> i64 {
+        let _ = name;
+        0
+    }
+
     /// What the source does with the files bytes go to as they are assembled,
     /// each with the statement it comes before: SjASMPlus's `OUTPUT` and its
     /// like. None, by default.
