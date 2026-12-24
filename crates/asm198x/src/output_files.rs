@@ -5,6 +5,7 @@
 //! after another whatever their addresses. The rules are those of `sjio.cpp`
 //! in SjASMPlus 1.24.0, each measured.
 
+use crate::intel_hex::IntelHex;
 use format198x_amstrad_cpc_dsk::amsdos::Header;
 use format198x_amstrad_cpc_dsk::plus3::BasicHeader;
 
@@ -60,6 +61,13 @@ pub(crate) enum FileOp {
     /// `SAVECDT`: write a CPC tape file, or add to one. The engine does this
     /// too.
     CpcTape { name: String, tape: CpcTape },
+    /// `HEXOUT`: start an Intel HEX file.
+    OpenHex { name: String },
+    /// `HEXEND`, or the end of the program: end the Intel HEX file. `start`
+    /// is where the program starts running.
+    CloseHex { start: Option<u16> },
+    /// The labels `EXPORT` lines list, whose file is written at the end.
+    Exports { name: String, bytes: Vec<u8> },
     /// `EMPTYTAP`: write a ZX Spectrum tape file with nothing on it.
     EmptyTap { name: String },
     /// `SAVETAP`: add a block to a ZX Spectrum tape file, or start one with
@@ -121,6 +129,7 @@ struct Tape {
 pub(crate) struct OutputFiles {
     file: Option<Open>,
     tape: Option<Tape>,
+    hex: Option<(String, IntelHex)>,
     size: Option<i64>,
     /// How many bytes have been written since a file or tape block last
     /// opened or closed, which is what `SIZE` counts.
@@ -187,7 +196,15 @@ impl OutputFiles {
             }
             FileOp::CloseTape => self.close_tape(artifacts),
             FileOp::EmptyTap { name } => replace_tap(name.clone(), Vec::new(), artifacts),
-            FileOp::Breakpoints { name, bytes } => {
+            FileOp::OpenHex { name } => {
+                self.hex = Some((name.clone(), IntelHex::default()));
+            }
+            FileOp::CloseHex { start } => {
+                if let Some((name, hex)) = self.hex.take() {
+                    replace(name, hex.finish(*start), artifacts);
+                }
+            }
+            FileOp::Breakpoints { name, bytes } | FileOp::Exports { name, bytes } => {
                 replace(name.clone(), bytes.clone(), artifacts);
             }
             FileOp::EmptyTrDos { name, label } => {
@@ -207,8 +224,25 @@ impl OutputFiles {
         Ok(())
     }
 
-    /// Writes a statement's `bytes` to whatever is open.
-    pub(crate) fn write(&mut self, bytes: &[u8]) -> Result<(), FileError> {
+    /// Writes a statement's `bytes`, which are for `address`, to whatever is
+    /// open. With `wrap`, a slot's size, the address after a slot's last is
+    /// its first.
+    pub(crate) fn write_at(
+        &mut self,
+        address: i64,
+        bytes: &[u8],
+        wrap: Option<usize>,
+    ) -> Result<(), FileError> {
+        if let Some((_, hex)) = &mut self.hex {
+            match wrap {
+                Some(size) => hex.write_wrapped(address, bytes, size as i64),
+                None => hex.write(address, bytes),
+            }
+        }
+        self.write(bytes)
+    }
+
+    fn write(&mut self, bytes: &[u8]) -> Result<(), FileError> {
         self.written += bytes.len() as i64;
         if let Some(file) = &mut self.file {
             let end = file

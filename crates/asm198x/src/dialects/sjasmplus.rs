@@ -359,8 +359,6 @@ pub const DIRECTIVES: &[Directive] = &[
             names: &[
                 "binary",
                 "encoding",
-                "export",
-                "inchob",
                 "inctrd",
                 "insert",
                 "savehob",

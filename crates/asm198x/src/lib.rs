@@ -54,6 +54,7 @@ mod engine;
 /// Where each dialect resolves a relative include. Public so a documentation
 /// generator reads the same facts the multi-file walks use.
 pub mod includes;
+mod intel_hex;
 // Debug-record renderings: the `.debug198x` sidecar builder + `--sym` /
 // `--listing` text views of the same captured record (Debug198x U3, KTD2).
 mod listing;

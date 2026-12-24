@@ -454,6 +454,10 @@ struct Walk {
     /// The file `BPLIST` named in the pass before the last, which the last
     /// fills.
     breakpoints: Option<Breakpoints>,
+    /// The file `EXPORT` lists labels in, and what is in it.
+    exports: Option<(String, String)>,
+    /// Whether an Intel HEX file is open.
+    hex_open: bool,
     /// What this pass has done with those files, each with how many
     /// statements were made by then.
     file_ops: Vec<(usize, FileOp)>,
@@ -566,6 +570,8 @@ impl Walk {
             tape_open: false,
             file_name: None,
             breakpoints: None,
+            exports: None,
+            hex_open: false,
             file_ops: Vec::new(),
             raw_gaps: HashSet::new(),
             paged_on: HashSet::new(),
@@ -617,6 +623,16 @@ impl Walk {
             let (name, bytes) = breakpoints.finish();
             let op = FileOp::Breakpoints { name, bytes };
             self.file_ops.push((out.0.len(), op));
+        }
+        if let Some((name, text)) = self.exports.take() {
+            let bytes = text.into_bytes();
+            let op = FileOp::Exports { name, bytes };
+            self.file_ops.push((out.0.len(), op));
+        }
+        if self.hex_open {
+            let start = self.end.map(|end| end as u16);
+            self.file_ops
+                .push((out.0.len(), FileOp::CloseHex { start }));
         }
         self.keep_moved(&mut out.0);
         #[cfg(feature = "lua")]
@@ -1108,6 +1124,9 @@ impl Walk {
                 }
             }
             if let Some(command) = &lowered.file {
+                if matches!(command, FileCommand::Export { .. }) {
+                    self.name_exports(&at);
+                }
                 let quiet = line.silences(&match command {
                     FileCommand::TrDos { .. } => lower::Warning::TrDosDuplicate(String::new()),
                     _ => lower::Warning::SnapshotOverwrites,
@@ -1593,6 +1612,23 @@ impl Walk {
             .extend(left_out.map(|text| Note::Text(text.to_owned())));
     }
 
+    /// Names the export file after the source file the program's first
+    /// `EXPORT` is in, and warns that it did.
+    fn name_exports(&mut self, at: &Span) {
+        if self.exports.is_some() {
+            return;
+        }
+        let path = self.paths.borrow().get(&at.file.0).cloned();
+        let path = std::path::PathBuf::from(path.as_deref().unwrap_or("source"));
+        let name = path.with_extension("exp");
+        let name = name.file_name().unwrap_or_default().to_string_lossy();
+        let message = lower::Warning::ExportFile(name.to_string()).message();
+        let mut warning = Warning::new(at.line as usize, message);
+        warning.file = at.file;
+        self.early.push(warning);
+        self.exports = Some((name.into_owned(), String::new()));
+    }
+
     /// `command` with its values worked out, noting what is open after it.
     /// `quiet` is whether the line silences the warning only the engine can
     /// give: a snapshot's, or a TR-DOS disk's.
@@ -1799,6 +1835,38 @@ impl Walk {
                 if self.last() {
                     let address = self.read(address)?;
                     self.set_breakpoint(address, condition.as_deref());
+                }
+                FileOp::Nothing
+            }
+            FileCommand::OpenHex { name } => {
+                if self.last() && std::mem::replace(&mut self.hex_open, true) {
+                    return Err(format!(
+                        "HEX output is already active, can't open for file: {name}"
+                    ));
+                }
+                FileOp::OpenHex { name: name.clone() }
+            }
+            FileCommand::CloseHex { start } => {
+                if !self.last() {
+                    return Ok(FileOp::Nothing);
+                }
+                let start = start.as_ref().map_or(Ok(0), |start| self.read(start))?;
+                if !(-1..=0xFFFF).contains(&start) {
+                    return Err(format!("[HEXEND] Invalid address: {start}"));
+                }
+                if !std::mem::take(&mut self.hex_open) {
+                    return Err("[HEXEND] HEX output was not active".to_owned());
+                }
+                FileOp::CloseHex {
+                    start: u16::try_from(start).ok(),
+                }
+            }
+            FileCommand::Export { name, value } => {
+                if self.last() {
+                    let value = self.read(value)? as u32;
+                    if let Some((_, text)) = &mut self.exports {
+                        text.push_str(&format!("{name}: EQU 0x{value:08X}\n"));
+                    }
                 }
                 FileOp::Nothing
             }
