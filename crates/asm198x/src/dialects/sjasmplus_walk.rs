@@ -28,6 +28,7 @@ use format198x_amstrad_cpc_dsk::amsdos::Header;
 use format198x_amstrad_cpc_dsk::plus3::{BasicHeader, FileType};
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
+use lang198x_z80_asm::expand::WarningSwitches;
 use lang198x_z80_asm::expand::sjasmplus::{
     DefinedDevices, Defines, Evaluated, GlobalDevice, Host, Names, OpenDevice, Runner, SizeMark,
     source,
@@ -113,6 +114,8 @@ pub(crate) struct Settled {
     pub(crate) raw_gaps: HashSet<(u32, usize)>,
     /// The statements whose bytes go on from page to page in one slot.
     pub(crate) paged_on: HashSet<usize>,
+    /// The `SAVENEX OPEN` statements whose stack warning is silenced.
+    pub(crate) quiet_stacks: HashSet<usize>,
     /// The number and RAMTOP of the device each `DEVICE` statement opens.
     pub(crate) devices: HashMap<usize, OpenedDevice>,
 }
@@ -521,6 +524,11 @@ struct Walk {
     raw_gaps: HashSet<(u32, usize)>,
     /// The last pass's statements that fill a slot `MMU` gave `n`.
     paged_on: HashSet<usize>,
+    /// The last pass's `SAVENEX OPEN` statements whose stack warning is
+    /// silenced.
+    quiet_stacks: HashSet<usize>,
+    /// The warning switches the pass before left.
+    switches: WarningSwitches,
     /// The slot the operation being applied filled, with the page now there.
     filled: Option<(usize, usize)>,
     /// Whether the line being applied is one.
@@ -638,6 +646,8 @@ impl Walk {
             file_ops: Vec::new(),
             raw_gaps: HashSet::new(),
             paged_on: HashSet::new(),
+            quiet_stacks: HashSet::new(),
+            switches: WarningSwitches::default(),
             filled: None,
             raw_gap: false,
             uncounted: 0,
@@ -713,6 +723,7 @@ impl Walk {
             files: std::mem::take(&mut self.file_ops),
             raw_gaps: std::mem::take(&mut self.raw_gaps),
             paged_on: std::mem::take(&mut self.paged_on),
+            quiet_stacks: std::mem::take(&mut self.quiet_stacks),
             devices: std::mem::take(&mut self.opened),
         };
         Ok((out.0, warnings, settled))
@@ -753,11 +764,12 @@ impl Walk {
         for (at, _) in &mut self.file_ops {
             *at += statements.len() - before;
         }
-        let paged_on = std::mem::take(&mut self.paged_on);
-        self.paged_on = paged_on
-            .into_iter()
-            .map(|at| at + statements.len() - before)
-            .collect();
+        for places in [&mut self.paged_on, &mut self.quiet_stacks] {
+            *places = std::mem::take(places)
+                .into_iter()
+                .map(|at| at + statements.len() - before)
+                .collect();
+        }
         let opened = std::mem::take(&mut self.opened);
         self.opened = opened
             .into_iter()
@@ -811,6 +823,7 @@ impl Walk {
         if let Some(devices) = self.defined.clone() {
             runner.set_defined_devices(devices);
         }
+        runner.set_warning_switches(self.switches);
         // A lone `DEVICE` in the pass before sets the device before this
         // one begins, so every line is assembled for it.
         if let Some((device, op)) = self.global.take() {
@@ -835,6 +848,7 @@ impl Walk {
             return Err(AsmError::at(at, missing.to_owned()));
         }
         self.defined = Some(runner.defined_devices());
+        self.switches = runner.warning_switches();
         self.global = runner
             .global_device()
             .zip(self.first_device.take().map(Box::new));
@@ -970,6 +984,33 @@ impl Walk {
             after.iter().for_each(|label| self.count_label(label));
             for item in &mut lowered.items {
                 self.name_map(item.op.as_mut(), reading);
+            }
+            // `checkLowMemory` gives nothing in a relocated block.
+            if self.relocated.block.is_some() {
+                lowered
+                    .warned
+                    .retain(|warning| !matches!(warning, lower::Warning::LowMemory(_)));
+            }
+            // SjASMPlus warns of a label named as an operator when it first
+            // defines it, so under the switches the first pass had by then.
+            let (keywords, warned) = std::mem::take(&mut lowered.warned)
+                .into_iter()
+                .partition(|warning| matches!(warning, lower::Warning::OpKeyword(_)));
+            lowered.warned = warned;
+            let keywords: Vec<lower::Warning> = keywords;
+            if self.pass == 1 {
+                for keyword in keywords {
+                    let message = keyword.message();
+                    if self.early.iter().any(|given| given.message == message) {
+                        continue;
+                    }
+                    let mut warning = Warning::new(at.line as usize, message);
+                    warning.file = at.file;
+                    if line.warnings_are_errors() {
+                        self.strict.insert((at.file.0, at.line as usize));
+                    }
+                    self.early.push(warning);
+                }
             }
             let rewinds = lowered.warned.contains(&lower::Warning::NegativeBlock);
             // A warning SjASMPlus gives once an assembly is kept the first
@@ -1119,6 +1160,11 @@ impl Walk {
                     let filled = self.filled.take();
                     if filled.is_some() {
                         self.paged_on.insert(statements.len());
+                    }
+                    if matches!(op, Some(Operation::SaveNex(_)))
+                        && line.silences(&lower::Warning::NexStack)
+                    {
+                        self.quiet_stacks.insert(statements.len());
                     }
                     if let (Some(Operation::Device(Some(_))), Some(open)) = (&op, self.open) {
                         let device = self.opening(open.number, open.ramtop);

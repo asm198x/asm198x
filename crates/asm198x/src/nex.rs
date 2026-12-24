@@ -8,6 +8,7 @@ use format198x_specnext_zx_spectrum_next_nex::{
     BANK_LEN, BANKS, COPPER_LEN, Checksum, DOUBLE_LEN, HEADER_LEN, LARGE_LEN, LAYER2_LEN,
     LargeScreen, Nex, PALETTE_LEN, ULA_LEN, Version, bank_order, checksum,
 };
+use lang198x_z80_asm::lower::Warning;
 
 /// How many bytes a page holds.
 const PAGE: usize = 0x2000;
@@ -253,7 +254,7 @@ impl Session {
             ));
         }
         let sp = stack as u16;
-        warnings.extend(stack_warning(sp, entry_bank, pages).map(str::to_owned));
+        warnings.extend(stack_warning(sp, entry_bank, pages));
         let mut nex = Nex {
             version: Version::V1_2,
             sp,
@@ -693,10 +694,10 @@ fn encoded(nex: &Nex) -> Result<Vec<u8>, String> {
 
 /// What SjASMPlus says of a stack at `sp`, which loading is to leave with
 /// `entry` at `$C000`.
-fn stack_warning(sp: u16, entry: u8, pages: &[Vec<u8>]) -> Option<&'static str> {
+fn stack_warning(sp: u16, entry: u8, pages: &[Vec<u8>]) -> Option<String> {
     const LOOKED_AT: u16 = 10;
     if (1..0x4000 + LOOKED_AT).contains(&sp) {
-        return Some("[SAVENEX] stackAddress is too close to ROM area");
+        return Some("[SAVENEX] stackAddress is too close to ROM area".to_owned());
     }
     let entry = usize::from(entry) * 2;
     let shown = [0, 0, 10, 11, 4, 5, entry, entry + 1];
@@ -705,7 +706,5 @@ fn stack_warning(sp: u16, entry: u8, pages: &[Vec<u8>]) -> Option<&'static str> 
         let page = pages.get(shown[at / PAGE]);
         page.is_some_and(|page| page[at % PAGE] != 0)
     });
-    overwrites.then_some(
-        "[SAVENEX] non-zero data are in stackAddress area, may get overwritten by NEXLOAD",
-    )
+    overwrites.then(|| Warning::NexStack.message())
 }
