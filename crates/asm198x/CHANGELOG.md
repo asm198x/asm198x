@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.112](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.111...asm198x-v0.0.112) - 2026-12-24
+
+### Fixed
+
+- *(sjasmplus)* put lines before the first ORG at address 0
+- *(sjasmplus)* keep a moved label's earlier value above it
+- *(sjasmplus)* give Lua scripts real line numbers and counts
+- *(sjasmplus)* give __FILE__ and __BASE_FILE__ the file's name
+
 ## [0.0.111](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.110...asm198x-v0.0.111) - 2026-12-24
 
 ### Fixed
