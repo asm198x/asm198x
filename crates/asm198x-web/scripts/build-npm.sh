@@ -62,7 +62,7 @@ cd "$crate_dir"
 wasm-pack build --target web --release --out-dir pkg --scope asm198x ${features[@]+"${features[@]}"}
 
 python3 - "$package_name" "$package_version" "${arch:-all}" <<'PY'
-import json, sys
+import json, shutil, sys
 name, version, arch = sys.argv[1], sys.argv[2], sys.argv[3]
 path = "pkg/package.json"
 with open(path) as f:
@@ -74,6 +74,12 @@ if arch != "all":
 files = pkg.get("files", [])
 if "README.md" not in files:
     files.append("README.md")
+# The CPC tape loaders `SAVECDT FULL` writes are SjASMPlus's, under its notice.
+if arch in ("all", "z80"):
+    notice = "LICENSE-SJASMPLUS"
+    shutil.copy(f"../../{notice}", f"pkg/{notice}")
+    if notice not in files:
+        files.append(notice)
 pkg["files"] = files
 with open(path, "w") as f:
     json.dump(pkg, f, indent=2)

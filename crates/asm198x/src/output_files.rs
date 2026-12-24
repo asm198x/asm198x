@@ -8,6 +8,7 @@
 use format198x_amstrad_cpc_dsk::amsdos::Header;
 use format198x_amstrad_cpc_dsk::plus3::BasicHeader;
 
+use crate::cdt::Tape as CpcTape;
 use crate::engine::{Artifact, ArtifactFormat};
 
 /// What a line does with the files, with its values worked out.
@@ -55,6 +56,9 @@ pub(crate) enum FileOp {
     /// from `header.load` on, after an AMSDOS header. The engine does this
     /// too.
     Amsdos { name: String, header: Header },
+    /// `SAVECDT`: write a CPC tape file, or add to one. The engine does this
+    /// too.
+    CpcTape { name: String, tape: CpcTape },
     /// A `SAVEDEV` of no bytes, which writes nothing.
     Nothing,
 }
@@ -165,6 +169,7 @@ impl OutputFiles {
             | FileOp::Pages { .. }
             | FileOp::Plus3Dos { .. }
             | FileOp::Amsdos { .. }
+            | FileOp::CpcTape { .. }
             | FileOp::Nothing => {}
         }
         Ok(())
@@ -262,7 +267,7 @@ impl OutputFiles {
 const MOST: usize = 64 * 1024 * 1024;
 
 /// The file `name` as the program last left it.
-fn written_before<'a>(name: &str, artifacts: &'a [Artifact]) -> Option<&'a Artifact> {
+pub(crate) fn written_before<'a>(name: &str, artifacts: &'a [Artifact]) -> Option<&'a Artifact> {
     artifacts
         .iter()
         .rev()

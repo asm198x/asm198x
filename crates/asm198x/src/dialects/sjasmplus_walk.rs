@@ -33,12 +33,14 @@ use lang198x_z80_asm::expand::sjasmplus::{
 };
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{
-    self, Cpu, FileCommand, Known, LabelSize, Mapping, OpenMode, PastSlot, Place, Relocation, Size,
+    self, CpcTape, Cpu, FileCommand, Known, LabelSize, Mapping, OpenMode, PastSlot, Place,
+    Relocation, Size,
 };
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
 use relocate::{Moves, Relocated};
 
+use crate::cdt;
 use crate::engine::{
     AsmError, BinOp, DeviceMemory, DeviceSpec, Expr, Operation, Statement, Warning, next_pc,
 };
@@ -1601,8 +1603,134 @@ impl Walk {
                 let (entry, file_type) = (given(entry, 0)?, given(file_type, 2)?);
                 self.amsdos_saved(name, start, length, entry, file_type)?
             }
+            FileCommand::CpcTape { name, tape } => match self.cpc_tape(tape)? {
+                Some(tape) => FileOp::CpcTape {
+                    name: name.clone(),
+                    tape,
+                },
+                None => FileOp::Nothing,
+            },
             _ => return Err(format!("this line is not supported here: {NOT_YET}")),
         })
+    }
+
+    /// `SAVECDT`. Values are settled only on the last pass.
+    fn cpc_tape(&mut self, tape: &CpcTape) -> Result<Option<cdt::Tape>, String> {
+        let end = self.end;
+        let last = self.last();
+        let mut read = |value: &Expr| self.read(value);
+        let span = |start: i64, length: i64, syntax: &str| {
+            if start < 0 || !(1..0x1_0000).contains(&length) || start + length > 0x1_0000 {
+                return Err(format!("[SAVECDT] Invalid args. SAVECDT {syntax}"));
+            }
+            Ok((start as u16, length as u16))
+        };
+        let tape = match tape {
+            CpcTape::Empty => cdt::Tape::Empty,
+            CpcTape::Full {
+                start,
+                mode,
+                colours,
+            } => {
+                let start = match start {
+                    Some(start) => Some(read(start)?),
+                    None => end,
+                };
+                let mode = mode.as_ref().map_or(Ok(0xFF), &mut read)?;
+                let mut given = [0; 17];
+                for (given, colour) in given.iter_mut().zip(colours) {
+                    *given = read(colour)? as u8;
+                }
+                let [border, inks @ ..] = given;
+                let (mode, border, inks) = match (mode, mode as u8) {
+                    (0xFF, _) => cdt::Tape::ROM_SCREEN,
+                    (_, mode @ 0..=2) => (mode, border, inks),
+                    _ if !last => return Ok(None),
+                    // SjASMPlus reads past the end of a table here, and
+                    // writes a program BASIC can't run.
+                    _ => return Err("[SAVECDT] FULL needs a screen mode of 0, 1 or 2".to_owned()),
+                };
+                cdt::Tape::Full {
+                    start: start.filter(|start| *start >= 0).map(|start| start as u16),
+                    mode,
+                    border,
+                    inks,
+                }
+            }
+            CpcTape::Basic {
+                name,
+                start,
+                length,
+            } => {
+                let (start, length) = (read(start)?, read(length)?);
+                if !last {
+                    return Ok(None);
+                }
+                let (start, length) =
+                    span(start, length, "BASIC <cdtname>,<name>,<start>,<length>")?;
+                cdt::Tape::Basic {
+                    name: name.clone(),
+                    start,
+                    length,
+                }
+            }
+            CpcTape::Code {
+                name,
+                start,
+                length,
+                entry,
+            } => {
+                let (start, length) = (read(start)?, read(length)?);
+                let entry = entry.as_ref().map(&mut read).transpose()?;
+                if !last {
+                    return Ok(None);
+                }
+                let (start, length) = span(
+                    start,
+                    length,
+                    "CODE <cdtname>,<name>,<start>,<length>[,<customstartaddress>]",
+                )?;
+                cdt::Tape::Code {
+                    name: name.clone(),
+                    start,
+                    length,
+                    entry: entry
+                        .filter(|entry| *entry >= 0)
+                        .map_or(start, |entry| entry as u16),
+                }
+            }
+            CpcTape::Headless {
+                start,
+                length,
+                sync,
+                format,
+            } => {
+                let (start, length) = (read(start)?, read(length)?);
+                let sync = sync.as_ref().map_or(Ok(0x16), &mut read)?;
+                let format = format.as_ref().map_or(Ok(0), &mut read)?;
+                if !last {
+                    return Ok(None);
+                }
+                let (start, length) = span(
+                    start,
+                    length,
+                    "HEADLESS <cdtname>,<start>,<length>[,<sync>[,<format>]]",
+                )?;
+                if !matches!(format, 0 | 1) {
+                    return Err("[SAVECDT HEADLESS] invalid format flag. \
+                                Expected 0 (AMSTRAD) or 1 (SPECTRUM)."
+                        .to_owned());
+                }
+                cdt::Tape::Headless {
+                    start,
+                    length,
+                    sync: sync as u8,
+                    spectrum: format == 1,
+                }
+            }
+            _ => return Err(format!("this line is not supported here: {NOT_YET}")),
+        };
+        Ok(Some(tape))
     }
 
     /// `SAVEAMSDOS`. Values are settled only on the last pass.

@@ -38,6 +38,8 @@
 pub(crate) use asm198x_ir::ast;
 #[cfg(test)]
 mod ast_seam_tests;
+mod cdt;
+mod cdt_loader;
 mod contract;
 mod convert;
 mod cycles;
