@@ -1,5 +1,5 @@
-//! `SAVEDEV`, `SAVE3DOS` and `SAVEAMSDOS`, against what SjASMPlus 1.24.0 gave
-//! each program with `--raw`: the files it wrote and its warnings, or the start of its
+//! `SAVEDEV`, `SAVE3DOS`, `SAVEAMSDOS` and `SAVECPCSNA`, against what SjASMPlus
+//! 1.24.0 gave each program with `--raw`: the files it wrote and its warnings, or the start of its
 //! first error.
 
 use asm198x::assemble_sjasmplus_files;
@@ -170,6 +170,47 @@ const WRITES: &[Measured] = &[
         &[("o", 129, 0x306841AD)],
         &[],
     ),
+    (
+        " device amstradcpc464\n org $8000\n db 1,2,3\n savecpcsna \"o\",$8000\n",
+        &[("o", 65792, 0xF83F01F6)],
+        &[],
+    ),
+    (
+        " device amstradcpc6128\n org $8000\n db 1,2,3\n savecpcsna \"o\",$8000\n",
+        &[("o", 131328, 0x33134612)],
+        &[],
+    ),
+    (
+        " device amstradcpc6128\n org $8000\n db 1\n mmu 3,5\n savecpcsna \"o\",$8000\n",
+        &[("o", 131328, 0x6E9E5340)],
+        &[],
+    ),
+    (
+        " device amstradcpc464\n org $8000\ns: db 1\n savecpcsna \"o\"\n end s\n",
+        &[("o", 65792, 0x0F34989C)],
+        &[],
+    ),
+    (
+        " device amstradcpc464\n org $8000\ns: db 1\n savecpcsna \"o\",$9000\n end s\n",
+        &[("o", 65792, 0x585786C8)],
+        &[(
+            4,
+            "[SAVECPCSNA] Start address was also defined by END, SAVECPCSNA argument used instead",
+        )],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n savecpcsna \"o\",$12345\n",
+        &[("o", 65792, 0x29DD818A)],
+        &[],
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n savecpcsna \"o\",$8000\n org $8000\n db 2\n",
+        &[("o", 65792, 0x0F34989C)],
+        &[(
+            5,
+            "ORG does not pad output file to reach target address, bytes skipped: -1",
+        )],
+    ),
 ];
 
 const REFUSED: &[(&str, &str)] = &[
@@ -292,6 +333,30 @@ const REFUSED: &[(&str, &str)] = &[
     (
         " saveamsdos \"o\",$8000,1\n",
         "SAVEAMSDOS works in real device emulation mode (See DEVICE)",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n savecpcsna \"o\"\n",
+        "[SAVECPCSNA] No start address defined",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n savecpcsna \"o\",-1\n",
+        "[SAVECPCSNA] Negative values are not allowed",
+    ),
+    (
+        " device amstradcpc464\n org $8000\n db 1\n savecpcsna \"o\",$8000,1\n",
+        "Unexpected: ,1",
+    ),
+    (
+        " device amstradcpcplus\n org $8000\n db 1\n savecpcsna \"o\",$8000\n",
+        "[SAVECPCSNA] Device must be AMSTRADCPC464 or AMSTRADCPC6128.",
+    ),
+    (
+        " device zxspectrum48\n org $8000\n db 1\n savecpcsna \"o\",$8000\n",
+        "[SAVECPCSNA] Device must be AMSTRADCPC464 or AMSTRADCPC6128.",
+    ),
+    (
+        " savecpcsna \"o\",$8000\n",
+        "SAVECPCSNA only allowed in real device emulation mode (See DEVICE)",
     ),
 ];
 

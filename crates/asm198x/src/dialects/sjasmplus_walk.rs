@@ -1536,6 +1536,24 @@ impl Walk {
                     quiet,
                 }
             }
+            FileCommand::CpcSnapshot { name, start } => {
+                let given = start.as_ref().map(|start| self.read(start)).transpose()?;
+                if given.is_some_and(|start| start < 0) {
+                    return Err("[SAVECPCSNA] Negative values are not allowed".to_owned());
+                }
+                if given.is_some() && self.end.is_some() {
+                    self.noted
+                        .push(Note::Named(lower::Warning::CpcSnapshotStart));
+                }
+                let start = given.or(self.end);
+                if start.is_none() && self.last() {
+                    return Err("[SAVECPCSNA] No start address defined".to_owned());
+                }
+                FileOp::CpcSnapshot {
+                    name: name.clone(),
+                    start: start.unwrap_or(0) as u16,
+                }
+            }
             FileCommand::Pages {
                 name,
                 page,

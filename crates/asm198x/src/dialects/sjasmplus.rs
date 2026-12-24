@@ -368,7 +368,6 @@ pub const DIRECTIVES: &[Directive] = &[
                 "inctrd",
                 "insert",
                 "savecdt",
-                "savecpcsna",
                 "savehob",
                 "savetrd",
                 "setbp",

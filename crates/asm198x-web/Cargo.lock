@@ -9,6 +9,7 @@ dependencies = [
  "asm198x-ir",
  "debug198x",
  "format198x-amstrad-cpc-dsk",
+ "format198x-amstrad-cpc-sna",
  "format198x-commodore-c64-prg",
  "format198x-sinclair-zx-spectrum-sna",
  "format198x-sinclair-zx-spectrum-tap",
@@ -112,6 +113,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac4eac232bf42c2c115e0129021f847c7c75d8313b08d54b7bffddf073187ed5"
 
 [[package]]
+name = "format198x-amstrad-cpc-sna"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d1b5bea53258ada8a7e9394c5503e722ff51310fe81e845f60ddb65c566b9ae5"
+
+[[package]]
 name = "format198x-commodore-c64-prg"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -210,9 +217,9 @@ checksum = "f6dfc509f8f68d839e7bd6f095b2d02751926b922c409729033d0c7f4820af33"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.3.56"
+version = "0.3.57"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca13c419a843f17f1f24af1cc1b89aaf86ffd1285b4ff0f50c04f5d516d52249"
+checksum = "7d2b68801163668c657f63663cb15b778206d5b60e7044cb0906b6768f15ddf1"
 dependencies = [
  "asm198x-ir",
  "isa198x",

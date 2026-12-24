@@ -11,6 +11,7 @@
 //! [`crate::dialect`] and [`crate::dialects`].
 
 use format198x_amstrad_cpc_dsk::plus3;
+use format198x_amstrad_cpc_sna as cpc;
 use format198x_sinclair_zx_spectrum_sna::{Extension128, Registers, Sna};
 use std::collections::BTreeMap;
 
@@ -3024,6 +3025,13 @@ impl DeviceMemory {
                     .then_some(lang198x_z80_asm::lower::Warning::SnapshotOverwrites);
                 (name, bytes, warning)
             }
+            FileOp::CpcSnapshot { name, start } => {
+                let bytes = self
+                    .cpc_snapshot(*start)
+                    .encode()
+                    .map_err(|error| AsmError::new(0, format!("[SAVECPCSNA] {error}")))?;
+                (name, bytes, None)
+            }
             FileOp::Pages {
                 name,
                 start,
@@ -3058,6 +3066,50 @@ impl DeviceMemory {
             bytes,
             warning,
         }))
+    }
+
+    /// The memory as a CPC snapshot that starts at `start`, on a machine set
+    /// up as SjASMPlus sets one up.
+    fn cpc_snapshot(&self, start: u16) -> cpc::Snapshot {
+        let mut crtc = [0; 18];
+        crtc[..13].copy_from_slice(&[
+            0x3F, 0x28, 0x2E, 0x8E, 0x26, 0x00, 0x19, 0x1E, 0x00, 0x07, 0x00, 0x00, 0x30,
+        ]);
+        // SjASMPlus puts these one place late: $0E looks meant for the
+        // selected register, and $3F, which silences the chip, for register 7.
+        let mut psg = [0; 16];
+        psg[0] = 0x0E;
+        psg[8] = 0x3F;
+        cpc::Snapshot {
+            registers: cpc::Registers {
+                sp: 0xBFF0,
+                pc: start,
+                im: 1,
+                ..cpc::Registers::default()
+            },
+            gate_array: cpc::GateArray {
+                inks: [
+                    0x04, 0x0A, 0x13, 0x0C, 0x0B, 0x14, 0x15, 0x0D, 0x06, 0x1E, 0x1F, 0x07, 0x12,
+                    0x19, 0x04, 0x17, 0x04,
+                ],
+                configuration: 0x85,
+                ..cpc::GateArray::default()
+            },
+            crtc: cpc::Crtc {
+                selected: 0x0D,
+                registers: crtc,
+            },
+            pio: cpc::Pio {
+                control: 0x82,
+                ..cpc::Pio::default()
+            },
+            psg: cpc::Psg {
+                selected: 0,
+                registers: psg,
+            },
+            model: if self.pages.len() > 4 { 2 } else { 0 },
+            ..cpc::Snapshot::new(self.pages.concat())
+        }
     }
 
     /// The `len` bytes from `address` on, with `slots` mapped.
