@@ -40,7 +40,7 @@ device columns are what the binary answered, not what its documentation says.
 | Word | Syntax as probed | Device gate | Container | Upstream | Waits on |
 |---|---|---|---|---|---|
 | `SAVEBIN` | `"file",start[,length]` | any device | raw span | — | **done** (#316, #318), including unwritten device memory |
-| `SAVETAP` | `"file",CODE\|BASIC,"name",start,length` | Spectrum devices | TAP | the TAP file format (ZX Spectrum FAQ wiki, "TAP format"), via `format198x-sinclair-zx-spectrum-tap` | **done** for the kinded forms; the kindless whole-memory grammar remains |
+| `SAVETAP` | `"file",kind,…`, a block of `BASIC`, `CODE`, `NUMBERS`, `CHARS` or `HEADLESS` added to the file | Spectrum devices | TAP | the TAP file format (ZX Spectrum FAQ wiki, "TAP format"), via `format198x-sinclair-zx-spectrum-tap` | **done** for the kinded forms, with `EMPTYTAP`; the kindless whole-memory grammar remains |
 | `SAVE3DOS` | `"file",start,length` | any device | span with a 128-byte +3DOS header | Amstrad, *ZX Spectrum +3 Manual*, Part 27, "Guide to +3DOS" (the +3DOS header record) | **done**, with the header written by `format198x-amstrad-cpc-dsk`; it also takes `[,type[,w2[,w3]]]` |
 | `SAVEAMSDOS` | `"file",start,length[,entry[,type]]` | any device | span with a 128-byte AMSDOS header | Marco Vieth, *CPCemu documentation* v1.6 beta (2001), section 7.7.3, AMSDOS header, which gives the checksum — community | **done**, with the header written by `format198x-amstrad-cpc-dsk` |
 | `SAVEDEV` | `"file",startPage,startOffset,length` | any device | raw device pages, no container | the device model (`docs/sjasmplus-device-model.md`) | **done** |

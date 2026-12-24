@@ -24,7 +24,7 @@ use format198x_tzx as tzx;
 use lang198x_z80_asm::expand::sjasmplus::source;
 
 use crate::contract::AssemblyResult;
-use crate::engine::AsmError;
+use crate::engine::{AsmError, TapeKind};
 
 /// Which container to frame the blocks in.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -139,6 +139,64 @@ pub(crate) fn header_name(name: &str) -> String {
         .copied()
         .map(char::from)
         .collect()
+}
+
+/// The most bytes a tape block holds. Its length, in 16 bits, counts its flag
+/// and checksum too.
+pub(crate) const MAX_SPAN: i64 = 0xFFFF - 2;
+
+/// A block SjASMPlus's `SAVETAP` adds to a tape: `length` bytes from `start`
+/// on, behind `flag` and perhaps a header.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Saved {
+    pub header: Option<tap::Header>,
+    pub flag: u8,
+    pub start: u16,
+    pub length: u32,
+}
+
+impl Saved {
+    /// How many bytes `SAVETAP` saves from `start` on when asked for
+    /// `length`: all there are for 0 or too many.
+    pub(crate) fn span(start: u16, length: u16) -> u32 {
+        let most = 0x1_0000 - u32::from(start);
+        match u32::from(length) {
+            length if (1..=most).contains(&length) => length,
+            _ => most,
+        }
+    }
+
+    /// A block of `kind` called `name`, with the header SjASMPlus gives one
+    /// when nothing more is asked for.
+    pub(crate) fn named(kind: TapeKind, name: &str, start: u16, length: u16) -> Self {
+        let length = Self::span(start, length);
+        let short = length as u16;
+        let (kind, param1, param2) = match kind {
+            TapeKind::Code => (tap::HeaderKind::Code, start, 0x8000),
+            TapeKind::Program => (tap::HeaderKind::Program, 0x8000, short),
+        };
+        let name = header_name(name);
+        Self {
+            header: Some(tap::Header::new(kind, &name, short, param1, param2)),
+            flag: tap::DATA_FLAG,
+            start,
+            length,
+        }
+    }
+}
+
+/// `block`'s header and `data` as they stand on a tape. SjASMPlus v1.24.0 cuts the
+/// length of a block over [`MAX_SPAN`] to 16 bits. The TAP crate refuses such
+/// a block, so the length is written here.
+pub(crate) fn blocks(block: &Saved, data: Vec<u8>) -> Result<Vec<u8>, String> {
+    let mut out = match &block.header {
+        Some(header) => tap::encode(&[header.block()]).map_err(|error| error.to_string())?,
+        None => Vec::new(),
+    };
+    let data = tap::TapBlock::new(block.flag, data).tape_bytes();
+    out.extend_from_slice(&(data.len() as u16).to_le_bytes());
+    out.extend_from_slice(&data);
+    Ok(out)
 }
 
 /// pasmo's auto-run loader, tokenised as the Spectrum stores a BASIC program.

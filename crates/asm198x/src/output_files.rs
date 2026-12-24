@@ -10,6 +10,7 @@ use format198x_amstrad_cpc_dsk::plus3::BasicHeader;
 
 use crate::cdt::Tape as CpcTape;
 use crate::engine::{Artifact, ArtifactFormat};
+use crate::tape;
 
 /// What a line does with the files, with its values worked out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -59,6 +60,11 @@ pub(crate) enum FileOp {
     /// `SAVECDT`: write a CPC tape file, or add to one. The engine does this
     /// too.
     CpcTape { name: String, tape: CpcTape },
+    /// `EMPTYTAP`: write a ZX Spectrum tape file with nothing on it.
+    EmptyTap { name: String },
+    /// `SAVETAP`: add a block to a ZX Spectrum tape file, or start one with
+    /// it. The engine does this.
+    Tap { name: String, block: tape::Saved },
     /// `EMPTYTRD`: write a TR-DOS disk with nothing on it but its label.
     EmptyTrDos { name: String, label: [u8; 8] },
     /// `SAVETRD`: put `file` on a TR-DOS disk the program has written. The
@@ -174,6 +180,7 @@ impl OutputFiles {
                 self.written = 0;
             }
             FileOp::CloseTape => self.close_tape(artifacts),
+            FileOp::EmptyTap { name } => replace_tap(name.clone(), Vec::new(), artifacts),
             FileOp::EmptyTrDos { name, label } => {
                 replace(name.clone(), crate::trdos::empty(*label), artifacts);
             }
@@ -183,6 +190,7 @@ impl OutputFiles {
             | FileOp::Plus3Dos { .. }
             | FileOp::Amsdos { .. }
             | FileOp::CpcTape { .. }
+            | FileOp::Tap { .. }
             | FileOp::TrDos { .. }
             | FileOp::Nothing => {}
         }
@@ -281,6 +289,16 @@ pub(crate) fn replace(name: String, bytes: Vec<u8>, artifacts: &mut Vec<Artifact
     artifacts.push(Artifact {
         name,
         format: ArtifactFormat::Raw,
+        bytes,
+    });
+}
+
+/// Writes the ZX Spectrum tape `name` afresh.
+pub(crate) fn replace_tap(name: String, bytes: Vec<u8>, artifacts: &mut Vec<Artifact>) {
+    artifacts.retain(|artifact| artifact.name != name);
+    artifacts.push(Artifact {
+        name,
+        format: ArtifactFormat::Tap,
         bytes,
     });
 }
