@@ -110,6 +110,24 @@ pub(crate) struct Settled {
 /// The last pass's statements and warnings.
 type Output = (Vec<Statement>, Vec<Warning>);
 
+/// Whether `op` fills space from the current address on.
+const fn fills(op: &Operation) -> bool {
+    matches!(
+        op,
+        Operation::Bytes(_)
+            | Operation::Words(_)
+            | Operation::Sized { .. }
+            | Operation::Fill { .. }
+            | Operation::Align { .. }
+            | Operation::AlignTo { .. }
+            | Operation::Reserve(_)
+            | Operation::Binary(_)
+            | Operation::Instruction { .. }
+            | Operation::Encoded(_)
+            | Operation::ComputedInstruction(_)
+    )
+}
+
 /// Statements for a single source, with no includes. `raw` is whether the
 /// caller writes the file SjASMPlus's `--raw` names.
 pub(crate) fn statements(source: &str, z80n: bool, raw: bool) -> Result<Walked, AsmError> {
@@ -381,6 +399,8 @@ struct Walk {
     moved: HashMap<String, (i64, usize)>,
     /// How many statements came before the line being applied.
     given: usize,
+    /// Whether the statements so far say where the program's bytes start.
+    started: bool,
     /// What the program calls its main file, as `__FILE__` gives it.
     root: String,
     /// Every label whose value a line has read, defined or not, for
@@ -514,6 +534,7 @@ impl Walk {
             used: RefCell::default(),
             moved: HashMap::new(),
             given: 0,
+            started: false,
             pc: 0,
             files: Rc::default(),
             paths: Rc::default(),
@@ -678,6 +699,7 @@ impl Walk {
         .map_err(|error| AsmError::new(0, error.to_string()))?;
         self.first_device = None;
         self.once.clear();
+        self.started = false;
         // A lone `DEVICE` in the pass before sets the device before this
         // one begins, so every line is assembled for it.
         if let Some((device, op)) = self.global.take() {
@@ -966,6 +988,18 @@ impl Walk {
                     let wrapped = !self.displaced.is_empty()
                         && matches!(&op, Some(op) if !matches!(op, Operation::PseudoPc(_)))
                         && self.pc < before;
+                    // SjASMPlus starts at address 0. The engine would take the
+                    // first `ORG` for the bytes above it too.
+                    if !self.started
+                        && let Some(op) = &op
+                    {
+                        self.started = matches!(op, Operation::Org(_));
+                        if fills(op) || matches!(op, Operation::PseudoPc(Some(_))) {
+                            self.started = true;
+                            let start = Operation::Org(Expr::Num(before));
+                            statements.push(statement(&at, None, Some(start)));
+                        }
+                    }
                     let filled = self.filled.take();
                     if filled.is_some() {
                         self.paged_on.insert(statements.len());
@@ -1036,6 +1070,8 @@ impl Walk {
                         let ops = self.mapped(slot as usize, page as usize);
                         statements.extend(ops.into_iter().map(|op| statement(&at, None, Some(op))));
                     }
+                    // This gives the address, which `MMU` may have moved.
+                    self.started = true;
                     let ops = self.placed_at();
                     statements.extend(ops.into_iter().map(|op| statement(&at, None, Some(op))));
                 }
@@ -1454,18 +1490,9 @@ impl Walk {
     /// The bytes `op` puts in memory from the current address, if it does.
     /// An error is the engine's to report.
     fn bytes_of(&self, op: &Operation) -> Option<Vec<u8>> {
-        let writes = matches!(
-            op,
-            Operation::Bytes(_)
-                | Operation::Words(_)
-                | Operation::Sized { .. }
-                | Operation::Fill { .. }
-                | Operation::Align { .. }
-                | Operation::Binary(_)
-                | Operation::Instruction { .. }
-                | Operation::Encoded(_)
-                | Operation::ComputedInstruction(_)
-        ) || matches!(op, Operation::AlignTo { fill, .. } if !fill.is_empty());
+        let writes = fills(op)
+            && !matches!(op, Operation::Reserve(_))
+            && !matches!(op, Operation::AlignTo { fill, .. } if fill.is_empty());
         if !writes {
             return None;
         }
@@ -2046,7 +2073,12 @@ impl Walk {
         }
         let place = self.placed(value);
         if self.last() {
-            let page = self.displaced_page.filter(|_| self.device.is_some());
+            // The engine places a label above the first `ORG` where that goes.
+            let early = (!self.started && (0..0x1_0000).contains(&value)).then_some(place.page);
+            let page = self
+                .displaced_page
+                .or(early)
+                .filter(|_| self.device.is_some());
             match page.and_then(|page| u16::try_from(page).ok()) {
                 Some(page) => self.pages.insert(name.to_owned(), page),
                 None => self.pages.remove(name),
