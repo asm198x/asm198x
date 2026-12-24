@@ -101,7 +101,7 @@ fn raising_sites_classify_without_reinterpreting_human_messages() {
     for error in [
         asm198x::assemble_lwasm(" dtb\n").expect_err("clockless"),
         asm198x::assemble_lwasm(" pragma autobranchlength\n").expect_err("pragma gap"),
-        asm198x::assemble_sjasmplus(" BPLIST\n").expect_err("known gap"),
+        asm198x::assemble_sjasmplus(" SAVEHOB\n").expect_err("known gap"),
     ] {
         assert_eq!(Diagnostic::from(error).code, Code::UnsupportedFeature);
     }

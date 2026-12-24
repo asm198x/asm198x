@@ -42,6 +42,7 @@ use relocate::{Moves, Relocated};
 
 use format198x_sinclair_zx_spectrum_tap as tap;
 
+use crate::breakpoints::Breakpoints;
 use crate::cdt;
 use crate::engine::{
     AsmError, BinOp, DeviceMemory, DeviceSpec, Expr, Operation, Statement, Warning, next_pc,
@@ -444,6 +445,9 @@ struct Walk {
     tape_open: bool,
     /// The file `OUTPUT` last named.
     file_name: Option<String>,
+    /// The file `BPLIST` named in the pass before the last, which the last
+    /// fills.
+    breakpoints: Option<Breakpoints>,
     /// What this pass has done with those files, each with how many
     /// statements were made by then.
     file_ops: Vec<(usize, FileOp)>,
@@ -553,6 +557,7 @@ impl Walk {
             file_open: false,
             tape_open: false,
             file_name: None,
+            breakpoints: None,
             file_ops: Vec::new(),
             raw_gaps: HashSet::new(),
             paged_on: HashSet::new(),
@@ -596,6 +601,11 @@ impl Walk {
             self.pass = pass;
             let last = pass == PASSES;
             self.pass_over(source, &mut *load, &mut *binaries, last.then_some(&mut out))?;
+        }
+        if let Some(breakpoints) = self.breakpoints.take() {
+            let (name, bytes) = breakpoints.finish();
+            let op = FileOp::Breakpoints { name, bytes };
+            self.file_ops.push((out.0.len(), op));
         }
         self.keep_moved(&mut out.0);
         #[cfg(feature = "lua")]
@@ -1535,6 +1545,24 @@ impl Walk {
         }
     }
 
+    /// `SETBREAKPOINT` on the last pass.
+    fn set_breakpoint(&mut self, address: i64, condition: Option<&str>) {
+        let Some(breakpoints) = &mut self.breakpoints else {
+            self.noted
+                .push(Note::Named(lower::Warning::NoBreakpointFile));
+            return;
+        };
+        let left_out = breakpoints.add((address & 0xFFFF) as u16, condition);
+        if !(0..=0xFFFF).contains(&address) {
+            self.noted.push(Note::Named(lower::Warning::Truncated {
+                value: address,
+                bits: 16,
+            }));
+        }
+        self.noted
+            .extend(left_out.map(|text| Note::Text(text.to_owned())));
+    }
+
     /// `command` with its values worked out, noting what is open after it.
     /// `quiet` is whether the line silences the warning only the engine can
     /// give: a snapshot's, or a TR-DOS disk's.
@@ -1710,6 +1738,22 @@ impl Walk {
                     },
                     None => FileOp::Nothing,
                 }
+            }
+            FileCommand::Breakpoints { name, format } => {
+                if self.pass + 1 == PASSES {
+                    if self.breakpoints.is_some() {
+                        return Err("breakpoints file was already opened".to_owned());
+                    }
+                    self.breakpoints = Some(Breakpoints::new(name.clone(), *format));
+                }
+                FileOp::Nothing
+            }
+            FileCommand::Breakpoint { address, condition } => {
+                if self.last() {
+                    let address = self.read(address)?;
+                    self.set_breakpoint(address, condition.as_deref());
+                }
+                FileOp::Nothing
             }
             FileCommand::EmptyTap { name } => FileOp::EmptyTap { name: name.clone() },
             FileCommand::Tap { name, block } => match self.tap_block(block)? {

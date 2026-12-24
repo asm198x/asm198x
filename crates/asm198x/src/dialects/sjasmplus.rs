@@ -358,7 +358,6 @@ pub const DIRECTIVES: &[Directive] = &[
             sigil: '.',
             names: &[
                 "binary",
-                "bplist",
                 "defdevice",
                 "encoding",
                 "export",
@@ -366,8 +365,6 @@ pub const DIRECTIVES: &[Directive] = &[
                 "inctrd",
                 "insert",
                 "savehob",
-                "setbp",
-                "setbreakpoint",
                 "shellexec",
             ],
             required: false,
