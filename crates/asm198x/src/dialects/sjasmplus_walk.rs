@@ -485,6 +485,8 @@ struct Walk {
     displaced: Vec<i64>,
     /// The page the open `DISP` block says it is in.
     displaced_page: Option<i64>,
+    /// The page `EQU value,page` gives the label of the line being applied.
+    label_page: Option<i64>,
     /// Whether the address has gone past $FFFF since it was last below,
     /// which SjASMPlus warns of once each time.
     past_limit: bool,
@@ -577,6 +579,7 @@ impl Walk {
             device: None,
             displaced: Vec::new(),
             displaced_page: None,
+            label_page: None,
             past_limit: false,
             past_physical: false,
             global: None,
@@ -953,6 +956,7 @@ impl Walk {
                         .map(|bytes| (self.physical(), slots.clone(), bytes)),
                     _ => None,
                 };
+                self.label_page = lowered.label_page;
                 let value = match item.op.as_ref() {
                     // A negative `BLOCK` moves the address back with none of
                     // `ORG`'s warnings.
@@ -2250,12 +2254,14 @@ impl Walk {
             // defines a label no pass before did.
             return Err(format!("Label not found: {name}"));
         }
-        let place = self.placed(value);
+        let mut place = self.placed(value);
+        place.page = self.label_page.unwrap_or(place.page);
         if self.last() {
             // The engine places a label above the first `ORG` where that goes.
             let early = (!self.started && (0..0x1_0000).contains(&value)).then_some(place.page);
             let page = self
-                .displaced_page
+                .label_page
+                .or(self.displaced_page)
                 .or(early)
                 .filter(|_| self.device.is_some());
             match page.and_then(|page| u16::try_from(page).ok()) {
