@@ -11,11 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* write Intel HEX and export files, and read Hobeta files
-
-### Dependencies
-
-- *(deps)* use lang198x-z80-asm 0.3.67
+- **SjASMPlus `EXPORT`.** It lists labels and their values in a file named after the source file, with `.exp` for its extension. SjASMPlus's warning about that name is given too. ([#1346](https://github.com/asm198x/asm198x/pull/1346))
+- **SjASMPlus `HEXOUT` and `HEXEND`.** They write what is assembled as an Intel HEX file. As in SjASMPlus, when a line runs into the next page under `MMU` with `n`, the first byte there has the address just past the slot. ([#1346](https://github.com/asm198x/asm198x/pull/1346))
+- **SjASMPlus `INCHOB`.** It includes the data of a Hobeta file, without the header. ([#1346](https://github.com/asm198x/asm198x/pull/1346))
 
 ## [0.0.115](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.114...asm198x-v0.0.115) - 2026-12-24
 

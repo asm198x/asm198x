@@ -1,1 +1,0 @@
-- **SjASMPlus `HEXOUT` and `HEXEND`.** They write what is assembled as an Intel HEX file. As in SjASMPlus, when a line runs into the next page under `MMU` with `n`, the first byte there has the address just past the slot. ([#1346](https://github.com/asm198x/asm198x/pull/1346))
