@@ -57,6 +57,7 @@ pub mod includes;
 // Debug-record renderings: the `.debug198x` sidecar builder + `--sym` /
 // `--listing` text views of the same captured record (Debug198x U3, KTD2).
 mod listing;
+mod machine_tape;
 mod nex;
 mod output_files;
 mod prg;
@@ -68,6 +69,7 @@ mod sjasm_symbols;
 mod sna;
 mod symbol_export;
 mod tape;
+mod tape_loaders;
 mod trdos;
 // The multi-file source model (language-surface U1): the loader seam
 // (filesystem + in-memory), the FileId-allocating source map, and the include

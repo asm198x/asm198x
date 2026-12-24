@@ -1647,6 +1647,23 @@ impl Walk {
                     quiet,
                 }
             }
+            FileCommand::TapeMachine { name, start } => {
+                let given = start.as_ref().map(|start| self.read(start)).transpose()?;
+                let start = given.or(self.end);
+                if self.last() {
+                    match start {
+                        None => return Err("[SAVETAP] Syntax error. No parameters".to_owned()),
+                        Some(..0) => {
+                            return Err("[SAVETAP] Negative values are not allowed".to_owned());
+                        }
+                        Some(_) => {}
+                    }
+                }
+                FileOp::TapeMachine {
+                    name: name.clone(),
+                    start: start.unwrap_or(0) as u16,
+                }
+            }
             FileCommand::CpcSnapshot { name, start } => {
                 let given = start.as_ref().map(|start| self.read(start)).transpose()?;
                 if given.is_some_and(|start| start < 0) {
