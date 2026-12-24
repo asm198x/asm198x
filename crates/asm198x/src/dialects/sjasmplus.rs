@@ -458,6 +458,10 @@ impl Dialect for Sjasmplus {
     /// seeks within (or pads) that stream; a backward `ORG` is therefore
     /// ordinary. Device memory still receives those bytes at their logical
     /// addresses.
+    fn outputs_reserved_space(&self) -> bool {
+        true
+    }
+
     fn org_moves_output(&self) -> bool {
         false
     }

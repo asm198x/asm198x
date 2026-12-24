@@ -1183,6 +1183,7 @@ fn assemble_once(
     // One answer per dialect, used at every width — see `quiet_floor`.
     let floor = |bytes: u32| -> i64 { dialect.quiet_floor(bytes) };
     let gap_fill = dialect.gap_fill();
+    let outputs_reserved = dialect.outputs_reserved_space();
     // The image length as of the last operation that actually *wrote* data.
     // Reservations and `org` gaps advance the counter without contributing, so
     // on a dialect whose toolchain reserves rather than materialises, anything
@@ -2247,6 +2248,8 @@ fn assemble_once(
         }
         if bytes.len() > len_before
             && !matches!(s.op, Some(Operation::Org(_)) | Some(Operation::Reserve(_)))
+            // An `ALIGN` with no fill byte leaves memory as it was.
+            && !matches!(&s.op, Some(Operation::AlignTo { fill, .. }) if fill.is_empty())
             && let Some(memory) = &mut device_memory
         {
             // Bytes a `DISP` block displaces go where they were going before
@@ -2272,7 +2275,8 @@ fn assemble_once(
         if !matches!(
             s.op,
             Some(Operation::Org(_)) | Some(Operation::Reserve(_)) | Some(Operation::InitMem(_))
-        ) {
+        ) || (outputs_reserved && matches!(s.op, Some(Operation::Reserve(_))))
+        {
             written_len = bytes.len();
             if bytes.len() > len_before {
                 written_start.get_or_insert(len_before);
