@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.117](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.116...asm198x-v0.0.117) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* read ENCODING
+- *(sjasmplus)* write Hobeta files and read TR-DOS disks
+
 ## [0.0.116](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.115...asm198x-v0.0.116) - 2026-12-24
 
 ### Added
