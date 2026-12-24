@@ -33,6 +33,9 @@ pub(crate) enum FileOp {
         start: u16,
         quiet: bool,
     },
+    /// `SAVECPCSNA`: write the device's memory as a CPC snapshot that starts
+    /// at `start`. The engine does this too.
+    CpcSnapshot { name: String, start: u16 },
     /// `SAVEDEV`: write `length` bytes of the device's pages, laid end to
     /// end, from `start` on. The engine does this too.
     Pages {
@@ -158,6 +161,7 @@ impl OutputFiles {
             }
             FileOp::CloseTape => self.close_tape(artifacts),
             FileOp::Snapshot { .. }
+            | FileOp::CpcSnapshot { .. }
             | FileOp::Pages { .. }
             | FileOp::Plus3Dos { .. }
             | FileOp::Amsdos { .. }
