@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.107](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.106...asm198x-v0.0.107) - 2026-12-24
+
+### Added
+
+- [**breaking**] sign the macOS binary, and stop building for Intel Macs
+
+### Fixed
+
+- *(sjasmplus)* lay out SAVESNA snapshots with Format198x
+
 ## [0.0.106](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.105...asm198x-v0.0.106) - 2026-12-24
 
 ### Fixed
