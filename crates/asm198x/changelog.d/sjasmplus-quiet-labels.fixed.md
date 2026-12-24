@@ -1,0 +1,1 @@
+- **SjASMPlus labels after `!`.** `!name:` defined the label but also made it the one that later `.local` names go under, so `name.local` could be refused. The `!` now does what it does in SjASMPlus, and leaves that label alone. ([#1342](https://github.com/asm198x/asm198x/pull/1342))

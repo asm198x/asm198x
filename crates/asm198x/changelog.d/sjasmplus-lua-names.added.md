@@ -1,0 +1,1 @@
+- **More of SjASMPlus's Lua calls.** A script can set `sj.current_address`, read `sj.pass`, and call `sj.get_page_at()` without an address. `sj.get_define` and `sj.insert_define` take a missing name, and `sj.insert_define` takes every name SjASMPlus does. ([#1342](https://github.com/asm198x/asm198x/pull/1342))

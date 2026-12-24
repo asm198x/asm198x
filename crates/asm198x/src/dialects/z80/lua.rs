@@ -243,6 +243,7 @@ impl<S: Z80Syntax> SjasmEval<'_, S> {
                 .into_lua_multi(lua),
             "error_count" => 0.into_lua_multi(lua),
             "warning_count" => self.lua_warnings.len().into_lua_multi(lua),
+            "set_address" => Err(mlua::Error::runtime("sj.current_address is read-only")),
             "shellexec" => Err(mlua::Error::runtime(
                 "sj.shellexec is disabled in the Lua sandbox",
             )),
