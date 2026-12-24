@@ -20,9 +20,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::cdt;
 use crate::dialect::{Dialect, Oversize};
-use crate::output_files::{FileError, FileOp, OutputFiles, replace, written_before};
+use crate::output_files::{FileError, FileOp, OutputFiles, replace, replace_tap, written_before};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{FileId, Span};
+use crate::tape;
 use crate::trdos;
 
 // The front-end/back-end boundary, re-exported so `crate::engine::*` paths keep
@@ -1342,6 +1343,9 @@ fn assemble_once(
                     bytes.extend(saved.bytes);
                     replace(saved.name, bytes, &mut artifacts);
                 }
+                if let FileOp::Tap { name, block } = &op {
+                    add_to_tape(name, block, memory, &mut artifacts, &mut warnings, s)?;
+                }
                 if let FileOp::TrDos { disk, file, quiet } = &op {
                     let before = written_before(disk, &artifacts)
                         .ok_or_else(|| file_error(s, FileError::Outside("SAVETRD")))?;
@@ -1653,34 +1657,20 @@ fn assemble_once(
                         s.err("SAVETAP only allowed in real device emulation mode (See DEVICE)")
                     );
                 }
-                let at = start
-                    .eval(&symbols, pc, s.line)
-                    .map_err(|err| s.stamp(err))?;
-                let len = length
-                    .eval(&symbols, pc, s.line)
-                    .map_err(|err| s.stamp(err))?;
-                if len > 0xFFFF {
-                    return Err(s.err("[SAVETAP] Values higher than FFFFh are not allowed"));
-                }
+                let word = |value: &Expr| {
+                    let value = value
+                        .eval(&symbols, pc, s.line)
+                        .map_err(|err| s.stamp(err))?;
+                    if value < 0 {
+                        return Err(s.err("[SAVETAP] Negative values are not allowed"));
+                    }
+                    u16::try_from(value)
+                        .map_err(|_| s.err("[SAVETAP] Values higher than FFFFh are not allowed"))
+                };
+                let (start, length) = (word(start)?, word(length)?);
+                let block = tape::Saved::named(*kind, name, start, length);
                 let memory = device_memory.as_ref().expect("device checked above");
-                let span = memory.read(at, len).map_err(|err| s.stamp(err))?;
-                if len > MAX_TAPE_SPAN {
-                    warnings.push(
-                        Warning::new(
-                            s.line,
-                            format!(
-                                "a tape block holds at most {MAX_TAPE_SPAN} bytes; SjASMPlus \
-                                 writes this one with a wrapped length, so the tape does not load"
-                            ),
-                        )
-                        .in_file(s.file),
-                    );
-                }
-                artifacts.push(Artifact {
-                    name: file.clone(),
-                    format: ArtifactFormat::Tap,
-                    bytes: tape_image(*kind, name, at, span).map_err(|err| s.stamp(err))?,
-                });
+                add_to_tape(file, &block, memory, &mut artifacts, &mut warnings, s)?;
             }
             // Rebinds where it stands, so a use below reads this value and a
             // use above kept the one pass one left. Emits nothing either way.
@@ -3373,36 +3363,38 @@ fn cpr_image(pages: &[Vec<u8>]) -> Vec<u8> {
     out
 }
 
-/// The most bytes a tape block can hold: its 16-bit length also counts the
-/// flag and the parity.
-const MAX_TAPE_SPAN: i64 = 0xFFFF - 2;
-
-/// Wrap a span as a Spectrum tape: a ROM header block naming it, then the span.
-///
-/// The two parameter words are the tape's, not ours, and SjASMPlus 1.21.0 was
-/// measured setting them: for `Code` the first is the start address and the
-/// second is `$8000`; for a `Program` the first is `$8000` — the value that
-/// means "no auto-start line", whatever start the directive was given — and
-/// the second is the length again.
-///
-/// A span over [`MAX_TAPE_SPAN`] is written as SjASMPlus v1.24.0 writes it,
-/// with its block length cut to 16 bits. The TAP crate refuses such a block,
-/// so the length is written here.
-fn tape_image(kind: TapeKind, name: &str, at: i64, span: Vec<u8>) -> Result<Vec<u8>, AsmError> {
-    use format198x_sinclair_zx_spectrum_tap as tap;
-    let len = span.len() as u16;
-    let start = at as u16;
-    let name = &crate::tape::header_name(name);
-    let header = match kind {
-        TapeKind::Code => tap::Header::new(tap::HeaderKind::Code, name, len, start, 0x8000),
-        TapeKind::Program => tap::Header::new(tap::HeaderKind::Program, name, len, 0x8000, len),
-    };
-    let mut out =
-        tap::encode(&[header.block()]).map_err(|err| AsmError::new(0, err.to_string()))?;
-    let data = tap::TapBlock::data(span).tape_bytes();
-    out.extend_from_slice(&(data.len() as u16).to_le_bytes());
-    out.extend_from_slice(&data);
-    Ok(out)
+/// Adds `block` to the tape `name`, started here if the program has not
+/// written it.
+fn add_to_tape(
+    name: &str,
+    block: &tape::Saved,
+    memory: &DeviceMemory,
+    artifacts: &mut Vec<Artifact>,
+    warnings: &mut Vec<Warning>,
+    s: &Statement,
+) -> Result<(), AsmError> {
+    let length = i64::from(block.length);
+    if length > tape::MAX_SPAN {
+        warnings.push(
+            Warning::new(
+                s.line,
+                format!(
+                    "a tape block holds at most {} bytes; SjASMPlus writes this one with a \
+                     wrapped length, so the tape does not load",
+                    tape::MAX_SPAN
+                ),
+            )
+            .in_file(s.file),
+        );
+    }
+    let data = memory
+        .read(i64::from(block.start), length)
+        .map_err(|error| s.stamp(error))?;
+    let mut bytes =
+        written_before(name, artifacts).map_or_else(Vec::new, |file| file.bytes.clone());
+    bytes.extend(tape::blocks(block, data).map_err(|why| s.err(why))?);
+    replace_tap(name.to_owned(), bytes, artifacts);
+    Ok(())
 }
 
 /// Emit a [`Piece::Val`]: `width` bytes of `v` in the CPU's endianness. `signed`

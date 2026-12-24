@@ -34,11 +34,13 @@ use lang198x_z80_asm::expand::sjasmplus::{
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{
     self, CpcTape, Cpu, FileCommand, Known, LabelSize, Mapping, OpenMode, PastSlot, Place,
-    Relocation, Size, TrDosMode, TrDosName,
+    Relocation, Size, TapBlock, TapHeader, TrDosMode, TrDosName,
 };
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
 use relocate::{Moves, Relocated};
+
+use format198x_sinclair_zx_spectrum_tap as tap;
 
 use crate::cdt;
 use crate::engine::{
@@ -47,6 +49,7 @@ use crate::engine::{
 use crate::output_files::{FileOp, Mode};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{ExpansionFrame, FileId, Span};
+use crate::tape;
 use crate::trdos;
 
 /// The name the root file has in the front end's own table.
@@ -1708,6 +1711,14 @@ impl Walk {
                     None => FileOp::Nothing,
                 }
             }
+            FileCommand::EmptyTap { name } => FileOp::EmptyTap { name: name.clone() },
+            FileCommand::Tap { name, block } => match self.tap_block(block)? {
+                Some(block) => FileOp::Tap {
+                    name: name.clone(),
+                    block,
+                },
+                None => FileOp::Nothing,
+            },
             FileCommand::CpcTape { name, tape } => match self.cpc_tape(tape)? {
                 Some(tape) => FileOp::CpcTape {
                     name: name.clone(),
@@ -1717,6 +1728,87 @@ impl Walk {
             },
             _ => return Err(format!("this line is not supported here: {NOT_YET}")),
         })
+    }
+
+    /// What `SAVETAP` adds to a tape. Values are settled only on the last
+    /// pass.
+    fn tap_block(&mut self, block: &TapBlock) -> Result<Option<tape::Saved>, String> {
+        let last = self.last();
+        let mut word = |value: &Expr| {
+            let value = self.read(value)?;
+            match u16::try_from(value) {
+                Ok(value) => Ok(value),
+                Err(_) if !last => Ok(0),
+                Err(_) if value < 0 => Err("[SAVETAP] Negative values are not allowed".to_owned()),
+                Err(_) => Err("[SAVETAP] Values higher than FFFFh are not allowed".to_owned()),
+            }
+        };
+        let mut given = |value: &Option<Expr>| -> Result<Option<u16>, String> {
+            value.as_ref().map(&mut word).transpose()
+        };
+        let start = given(&Some(block.start.clone()))?.unwrap_or_default();
+        let length = tape::Saved::span(start, given(&block.length)?.unwrap_or_default());
+        // A header has 16 bits for the length, which 64K does not fit.
+        let short = length as u16;
+        let header = |kind, name: &str, param1, param2| {
+            tap::Header::new(kind, &tape::header_name(name), short, param1, param2)
+        };
+        let mut flag = tap::DATA_FLAG;
+        let header = match &block.header {
+            TapHeader::Basic {
+                name,
+                autostart,
+                program_length,
+            } => {
+                let line = given(autostart)?.unwrap_or(0x8000);
+                if last && line >= 0x4000 && line != 0x8000 {
+                    return Err(format!("[SAVETAP] Autostart LINE out of range: {line}"));
+                }
+                let own = given(program_length)?.unwrap_or(short);
+                Some(header(tap::HeaderKind::Program, name, line, own))
+            }
+            TapHeader::Array {
+                name,
+                characters,
+                variable,
+            } => {
+                let letter = match given(variable)?.unwrap_or_default() {
+                    0 => 1,
+                    letter => letter & 0x1F,
+                };
+                if last && !(1..=26).contains(&letter) {
+                    return Err("[SAVETAP] Variable name out of range".to_owned());
+                }
+                let (kind, base) = if *characters {
+                    (tap::HeaderKind::CharacterArray, 0xC0)
+                } else {
+                    (tap::HeaderKind::NumberArray, 0x80)
+                };
+                Some(header(kind, name, (letter | base) << 8, 0x8000))
+            }
+            TapHeader::Code { name, load, last } => {
+                let load = given(load)?.unwrap_or(start);
+                let last = given(last)?.unwrap_or(0x8000);
+                Some(header(tap::HeaderKind::Code, name, load, last))
+            }
+            TapHeader::None { flag: byte } => {
+                if let Some(byte) = given(byte)? {
+                    flag = match u8::try_from(byte) {
+                        Ok(byte) => byte,
+                        Err(_) if !last => 0,
+                        Err(_) => return Err("[SAVETAP] Invalid flag byte".to_owned()),
+                    };
+                }
+                None
+            }
+            _ => return Err(format!("this line is not supported here: {NOT_YET}")),
+        };
+        Ok(last.then_some(tape::Saved {
+            header,
+            flag,
+            start,
+            length,
+        }))
     }
 
     /// `SAVETRD`'s file, from where it is and how long, and a BASIC

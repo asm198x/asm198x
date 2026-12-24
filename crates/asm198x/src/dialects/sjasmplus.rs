@@ -360,7 +360,6 @@ pub const DIRECTIVES: &[Directive] = &[
                 "binary",
                 "bplist",
                 "defdevice",
-                "emptytap",
                 "encoding",
                 "export",
                 "inchob",
@@ -3281,12 +3280,6 @@ mod tests {
         .expect_err("whole memory")
         .to_string();
         assert!(err.contains("does not implement"), "{err}");
-        // A kind this dialect does not write says which it does.
-        let err = asm(" DEVICE ZXSPECTRUM48\n ORG $8000\n DB 1,2,3,4\n \
-                       SAVETAP \"x.tap\",SCREEN$,\"n\",$8000,4\n")
-        .expect_err("kind")
-        .to_string();
-        assert!(err.contains("`SCREEN$` is not supported here"), "{err}");
     }
 
     /// It needs a device to read memory out of — SjASMPlus answers "SAVEBIN
