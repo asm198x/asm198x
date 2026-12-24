@@ -6,7 +6,7 @@ const path = require('node:path');
 const os = require('node:os');
 const { spawnSync } = require('node:child_process');
 const { sourceIdentity, guardedCommand, verifyReceipt } = require('./build-locked-package.cjs');
-const { lockBuild, buildCommand, guardedBuild, hostManifest, cleanup, releaseCreate } = require('./generate-release-workflow.cjs');
+const { lockBuild, buildCommand, guardedBuild, hostManifest, cleanup, releaseCreate, signMacos, jobSecrets, configureSigning, notarise, noticeIntelMacs, intelNotice } = require('./generate-release-workflow.cjs');
 const { sha, packageIdentity, targets, archiveName } = require('./package-identity.cjs');
 function fixture(t) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'asm198x-lock-control-'));
@@ -116,6 +116,25 @@ test('generation copies the host manifest in and checks the release holds every 
   assert.throws(() => hostManifest(generated.replace(cleanup, 'changed upstream cleanup\n')), /host template changed/);
   assert.throws(() => hostManifest(generated.replace(releaseCreate, 'changed upstream release\n')), /host template changed/);
   assert.throws(() => hostManifest(generated + releaseCreate), /host template changed/);
+});
+test('generation gives the signing secrets to the macOS steps alone', () => {
+  const text = fs.readFileSync(path.join(__dirname, '../.github/workflows/asm198x-release.yml'), 'utf8').replaceAll('\r\n', '\n');
+  for (const step of [configureSigning, notarise]) {
+    assert.equal(text.split(step).length, 2);
+    for (const block of step.split(/^      - /m).slice(1)) assert.match(block, /^        if: .*runner\.os == 'macOS'$/m);
+  }
+  const rest = text.replace(configureSigning, '').replace(notarise, '');
+  assert.doesNotMatch(rest, /CODESIGN|NOTARYTOOL/);
+  assert.ok(text.indexOf(configureSigning) < text.indexOf(guardedBuild) && text.indexOf(guardedBuild) < text.indexOf(notarise));
+  const manifestName = "      BUILD_MANIFEST_NAME: target/distrib/${{ join(matrix.targets, '-') }}-dist-manifest.json\n";
+  const generated = rest.replace(manifestName, () => manifestName + jobSecrets);
+  assert.equal(signMacos(generated), text);
+  assert.throws(() => signMacos(text), /signing template changed/);
+});
+test('generation tells an Intel Mac which version Homebrew can still install', () => {
+  const text = fs.readFileSync(path.join(__dirname, '../.github/workflows/asm198x-release.yml'), 'utf8').replaceAll('\r\n', '\n');
+  assert.equal(noticeIntelMacs(text.replace(intelNotice, '')), text);
+  assert.throws(() => noticeIntelMacs(text.replace('brew update', 'brew upgrade')), /Homebrew template changed/);
 });
 test('native PR and reusable candidates cannot silently use artifact-only evidence', () => {
   const text = fs.readFileSync(path.join(__dirname, '../.github/workflows/test-linux-packages.yml'), 'utf8').replaceAll('\r\n', '\n');

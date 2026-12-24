@@ -87,7 +87,7 @@ tap = "asm198x/homebrew-tap"
 # Publishing the formula is a separate job from building the installer; without
 # it the tap is named and never written to.
 publish-jobs = ["homebrew"]
-targets = ["aarch64-apple-darwin", "x86_64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
+targets = ["aarch64-apple-darwin", "x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu", "x86_64-pc-windows-msvc"]
 pr-run-mode = "plan"
 # The checked wrapper preserves cargo-dist output and tightens its skipped-job
 # publication guard. Candidate CI regenerates and compares the entire workflow.
@@ -101,6 +101,11 @@ tag-namespace = "asm198x"
 # another workflow to catch. See .github/workflows/notify-discord.yml.
 post-announce-jobs = ["./notify-discord"]
 features = ["lua"]
+# Sign the macOS binary with a Developer ID before it is archived. dist signs
+# only when the CODESIGN_* variables are set. scripts/macos-signing.sh sets
+# them for a release, then has Apple notarise the result, which dist 0.34
+# does not do.
+macos-sign = true
 
 # Build ARM Linux natively, with the same glibc baseline as x86-64 Linux.
 [workspace.metadata.dist.github-custom-runners.aarch64-unknown-linux-gnu]
@@ -109,8 +114,7 @@ host = "aarch64-unknown-linux-gnu"
 
 # dist 0.32 builds Apple Silicon on macos-14 by default, which GitHub no
 # longer accepts ("The configuration 'macos-14-arm64-us-default' is not
-# supported"), so the 0.0.75 build was cancelled. The Intel target already
-# builds on macos-15-intel.
+# supported"), so the 0.0.75 build was cancelled.
 [workspace.metadata.dist.github-custom-runners.aarch64-apple-darwin]
 runner = "macos-15"
 host = "aarch64-apple-darwin"

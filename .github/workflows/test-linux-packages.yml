@@ -38,6 +38,10 @@ on:
         description: 'Exact public version to qualify without rebuilding (empty builds current checkout)'
         required: false
         type: string
+      sign-macos:
+        description: 'Sign and notarise the macOS binary, as a release does'
+        required: false
+        type: boolean
   workflow_call:
     inputs:
       plan:
@@ -64,7 +68,7 @@ jobs:
       matrix:
         include: >-
           ${{ fromJSON((inputs.plan || github.event_name == 'workflow_dispatch')
-          && '[{"runner":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu"},{"runner":"ubuntu-22.04-arm","target":"aarch64-unknown-linux-gnu"},{"runner":"macos-15","target":"aarch64-apple-darwin"},{"runner":"macos-15-intel","target":"x86_64-apple-darwin"},{"runner":"windows-latest","target":"x86_64-pc-windows-msvc"}]'
+          && '[{"runner":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu"},{"runner":"ubuntu-22.04-arm","target":"aarch64-unknown-linux-gnu"},{"runner":"macos-15","target":"aarch64-apple-darwin"},{"runner":"windows-latest","target":"x86_64-pc-windows-msvc"}]'
           || '[{"runner":"ubuntu-22.04","target":"x86_64-unknown-linux-gnu"},{"runner":"ubuntu-22.04-arm","target":"aarch64-unknown-linux-gnu"}]') }}
     runs-on: ${{ matrix.runner }}
     env:
@@ -105,6 +109,16 @@ jobs:
       - name: Cache Rust artifacts
         if: inputs.plan == '' && inputs.published-version == ''
         uses: Swatinem/rust-cache@v2
+      - name: Configure macOS signing
+        if: runner.os == 'macOS' && inputs.sign-macos && inputs.published-version == ''
+        env:
+          CODESIGN_CERTIFICATE: ${{ secrets.CODESIGN_CERTIFICATE }}
+          CODESIGN_CERTIFICATE_PASSWORD: ${{ secrets.CODESIGN_CERTIFICATE_PASSWORD }}
+          CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          NOTARYTOOL_KEY: ${{ secrets.NOTARYTOOL_KEY }}
+          NOTARYTOOL_KEY_ID: ${{ secrets.NOTARYTOOL_KEY_ID }}
+          NOTARYTOOL_ISSUER: ${{ secrets.NOTARYTOOL_ISSUER }}
+        run: scripts/macos-signing.sh configure
       - name: Build packages for this native runner
         if: inputs.plan == '' && inputs.published-version == ''
         shell: bash
@@ -113,6 +127,24 @@ jobs:
           mkdir -p target
           dist plan --output-format=json > target/candidate-plan.json
           node scripts/build-locked-package.cjs "$PACKAGE_TARGET" target/package-test-manifest.json target/distrib -- dist build --artifacts=all --target "$PACKAGE_TARGET" --output-format=json
+      - name: Notarise the macOS binary
+        if: runner.os == 'macOS' && inputs.sign-macos && inputs.published-version == ''
+        env:
+          NOTARYTOOL_KEY: ${{ secrets.NOTARYTOOL_KEY }}
+          NOTARYTOOL_KEY_ID: ${{ secrets.NOTARYTOOL_KEY_ID }}
+          NOTARYTOOL_ISSUER: ${{ secrets.NOTARYTOOL_ISSUER }}
+        run: scripts/macos-signing.sh notarise
+      - name: Keep the signed archive for inspection
+        if: runner.os == 'macOS' && inputs.sign-macos && inputs.published-version == ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: signed-macos-archive
+          retention-days: 7
+          path: target/distrib/asm198x-aarch64-apple-darwin.tar.xz
+          if-no-files-found: error
+      - name: Remove signing keychains
+        if: always() && runner.os == 'macOS' && inputs.sign-macos
+        run: scripts/macos-signing.sh cleanup
       - name: Download published archives for post-release reconciliation
         if: inputs.published-version != ''
         shell: bash

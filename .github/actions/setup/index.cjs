@@ -47,6 +47,9 @@ function verifyChecksum(bytes, checksum, filename) {
   }
 }
 
+// The last release with an Intel Mac archive.
+const LAST_INTEL_MAC = '0.0.106';
+
 async function download(url, limit, fetchImpl) {
   const response = await fetchImpl(url, { signal: AbortSignal.timeout(120_000) });
   if (!response.ok) throw new Error(`download failed (${response.status}): ${url}`);
@@ -79,7 +82,10 @@ async function install({ env = process.env, platform = process.platform, arch = 
   const [archive, checksum] = await Promise.all([
     download(`${base}/${asset.archive}`, 128 * 1024 * 1024, fetchImpl),
     download(`${base}/${asset.archive}.sha256`, 4096, fetchImpl),
-  ]);
+  ]).catch(error => {
+    if (asset.target !== 'x86_64-apple-darwin') throw error;
+    throw new Error(`${error.message}. The last release for Intel Macs is ${LAST_INTEL_MAC}: set version to that or an older one, or use an Apple silicon runner`);
+  });
   verifyChecksum(archive, checksum.toString('utf8'), asset.archive);
   const directory = await fs.mkdtemp(path.join(env.RUNNER_TEMP, `asm198x-${version}-`));
   try {

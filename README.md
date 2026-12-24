@@ -63,7 +63,7 @@ asm198x --disasm --dialect 6502 --org 0x0200      countdown.bin      # back to s
 
 ## Homebrew
 
-On macOS (Apple Silicon or Intel) and Linux (ARM64 or x86-64):
+On macOS (Apple silicon) and Linux (ARM64 or x86-64):
 
 ```sh
 brew install asm198x/tap/asm198x

@@ -4,7 +4,7 @@ const path = require('node:path');
 const assert = require('node:assert/strict');
 const { createHash } = require('node:crypto');
 const { versionOf, verifyChecksum, runChecked } = require('../.github/actions/setup/index.cjs');
-const targets = ['aarch64-apple-darwin', 'x86_64-apple-darwin', 'x86_64-pc-windows-msvc', 'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu'];
+const targets = ['aarch64-apple-darwin', 'x86_64-pc-windows-msvc', 'x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu'];
 const sha = data => createHash('sha256').update(data).digest('hex');
 const archiveName = target => `asm198x-${target}.${target.includes('windows') ? 'zip' : 'tar.xz'}`;
 function packageIdentity(plan, target, allTargets = true) {
@@ -22,20 +22,20 @@ function packageIdentity(plan, target, allTargets = true) {
   return { version, archive: archiveName(target), target };
 }
 function nativeTarget(platform = process.platform, arch = process.arch) {
-  const target = { 'darwin-arm64': targets[0], 'darwin-x64': targets[1], 'win32-x64': targets[2], 'linux-x64': targets[3], 'linux-arm64': targets[4] }[`${platform}-${arch}`];
+  const target = { 'darwin-arm64': 'aarch64-apple-darwin', 'win32-x64': 'x86_64-pc-windows-msvc', 'linux-x64': 'x86_64-unknown-linux-gnu', 'linux-arm64': 'aarch64-unknown-linux-gnu' }[`${platform}-${arch}`];
   assert(target, `unsupported native runner ${platform}/${arch}`);
   return target;
 }
 function binaryTarget(data) {
   if (data.subarray(0, 4).equals(Buffer.from([0x7f, 0x45, 0x4c, 0x46]))) {
     assert.equal(data[4], 2); assert.equal(data[5], 1);
-    return { 62: targets[3], 183: targets[4] }[data.readUInt16LE(18)];
+    return { 62: 'x86_64-unknown-linux-gnu', 183: 'aarch64-unknown-linux-gnu' }[data.readUInt16LE(18)];
   }
-  if (data.readUInt32LE(0) === 0xfeedfacf) return { 0x100000c: targets[0], 0x1000007: targets[1] }[data.readUInt32LE(4)];
+  if (data.readUInt32LE(0) === 0xfeedfacf) return { 0x100000c: 'aarch64-apple-darwin' }[data.readUInt32LE(4)];
   if (data.subarray(0, 2).toString() === 'MZ') {
     const offset = data.readUInt32LE(0x3c);
     assert.equal(data.subarray(offset, offset + 4).toString(), 'PE\0\0');
-    if (data.readUInt16LE(offset + 4) === 0x8664) return targets[2];
+    if (data.readUInt16LE(offset + 4) === 0x8664) return 'x86_64-pc-windows-msvc';
   }
   throw new Error('unknown or unsupported executable architecture');
 }
