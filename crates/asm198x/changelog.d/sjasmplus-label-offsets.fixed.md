@@ -1,4 +1,0 @@
-- **SjASMPlus `label+1:` and `label+*:`.** A label written this way points inside the instruction after it, for code that changes itself. `asm198x` ignored the offset and gave the instruction's own address, with no warning, so the program changed the wrong byte. ([#1351](https://github.com/asm198x/asm198x/pull/1351))
-- **SjASMPlus includes from inside an included file.** They are now looked for in the `-I` folders too, and then, as SjASMPlus does, in the folder you run `asm198x` from. ([#1351](https://github.com/asm198x/asm198x/pull/1351))
-- **SjASMPlus labels named after a condition,** such as `m`, `p` or `z`, work as values: `ld hl,m`. ([#1351](https://github.com/asm198x/asm198x/pull/1351))
-- **SjASMPlus `HEX`** takes bytes with spaces between them, `hex 20 50 49`. A **`DEFARRAY`** index may use a macro's argument with a name after it. ([#1351](https://github.com/asm198x/asm198x/pull/1351))
