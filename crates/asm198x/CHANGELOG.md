@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.110](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.109...asm198x-v0.0.110) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* write TR-DOS disks with EMPTYTRD and SAVETRD
+
 ## [0.0.109](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.108...asm198x-v0.0.109) - 2026-12-24
 
 ### Added
