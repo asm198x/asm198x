@@ -187,3 +187,51 @@ fn the_command_line_reads_and_lists_files_as_bytes() {
     assert!(listing.contains("db \"\u{e9}\" ; \u{a9}"), "{listing}");
     assert!(listing.contains("db \"\u{e8}\""), "{listing}");
 }
+
+/// What SjASMPlus 1.24.0 made of each program. A line is changed after its
+/// names are replaced, so text in a `DEFINE` is changed twice.
+#[test]
+fn encoding_changes_each_line_it_reads() {
+    for (program, expected) in [
+        (
+            &b" db \"\xC0\"\n encoding \"dos\"\n db \"\xC0\"\n encoding win\n db \"\xC0\"\n"[..],
+            &[0xC0, 0x80, 0xC0][..],
+        ),
+        (b" encoding \"DOS\" : db \"\xB8\xBF\"\n", &[0xF1, b' ']),
+        (b" encoding \"dos\"\n define q \"\xC0\"\n db q\n", &[0xB0]),
+        (b" define q \"\xC0\"\n encoding \"dos\"\n db q\n", &[0x80]),
+        (
+            b" encoding \"dos\"\n macro m a\n db a\n db \"\xC0\"\n endm\n m \"\xC0\"\n",
+            &[0xB0, 0x80],
+        ),
+        (
+            b" dup 2\n db \"\xC0\"\n encoding \"dos\"\n edup\n",
+            &[0xC0, 0x80],
+        ),
+        // A structure's own lines are left as they are.
+        (
+            b" encoding \"dos\"\n struct s\na db \"\xC0\"\n ends\nx s\ny s \"\xC0\"\n",
+            &[0xC0, 0x80],
+        ),
+        (" encoding \"dos\"\n db \"é\"\n".as_bytes(), &[0x83, 0xD8]),
+    ] {
+        let given = bytes(program, &MemoryLoader::new());
+        assert_eq!(given, expected, "{}", program.escape_ascii());
+    }
+}
+
+#[test]
+fn encoding_takes_only_dos_and_win() {
+    let wrong = "[ENCODING] Invalid argument (valid values: \"dos\" and \"win\"): ";
+    for (given, message) in [
+        ("\"Win\"", format!("{wrong}Win")),
+        ("", wrong.to_owned()),
+        ("\"dos", "No closing delimiter: \"".to_owned()),
+        ("dos , 5", "Unexpected: , 5".to_owned()),
+    ] {
+        let source = format!(" encoding {given}\n");
+        let refused = assemble(source.as_bytes(), &MemoryLoader::new()).err();
+        let refused = refused.map(|failed| failed.error.message);
+        assert_eq!(refused, Some(message), "{given}");
+    }
+}
