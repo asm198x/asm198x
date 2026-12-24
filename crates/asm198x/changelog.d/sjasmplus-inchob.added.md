@@ -1,1 +1,1 @@
-- **SjASMPlus `INCHOB`.** It includes the data of a Hobeta file, without the header. (PRLINK)
+- **SjASMPlus `INCHOB`.** It includes the data of a Hobeta file, without the header. ([#1346](https://github.com/asm198x/asm198x/pull/1346))
