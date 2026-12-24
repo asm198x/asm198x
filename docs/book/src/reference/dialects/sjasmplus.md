@@ -8,7 +8,7 @@ Z80, sjasmplus syntax.
 
 ## Directives
 
-35 directives, 168 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+35 directives, 158 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
@@ -44,7 +44,7 @@ Z80, sjasmplus syntax.
 | `sldopt-comment` | `.sldopt`, `sldopt` |  |
 | `struct` | `.struct`, `struct` |  |
 | `symbol-maps` | `.cspectmap`, `.labelslist`, `cspectmap`, `labelslist` |  |
-| `unsupported-sjasmplus` | `.binary`, `.encoding`, `.inctrd`, `.insert`, `.savehob`, `.shellexec`, `binary`, `encoding`, `inctrd`, `insert`, `savehob`, `shellexec` | Recognised, and not implemented |
+| `unsupported-sjasmplus` | `.shellexec`, `shellexec` | Recognised, and not implemented |
 | `while` | `.while`, `while` |  |
 | `words` | `.defw`, `.dw`, `defw`, `dw` |  |
 
