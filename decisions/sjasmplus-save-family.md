@@ -6,7 +6,8 @@
 under the mechanism and the canon rule
 [`multi-artifact-output.md`](multi-artifact-output.md) already settles.
 
-**Date:** 2026-09-01.
+**Date:** 2026-09-01. Amended 2026-12-24: `SAVESNA` is done, the formats now held
+are recorded, and `SAVECDT FULL` carries SjASMPlus's loader.
 
 ## The decision
 
@@ -43,11 +44,11 @@ device columns are what the binary answered, not what its documentation says.
 | `SAVE3DOS` | `"file",start,length` | any device | span with a 128-byte +3DOS header | Amstrad, *ZX Spectrum +3 Manual*, Part 27, "Guide to +3DOS" (the +3DOS header record) | nothing — next |
 | `SAVEAMSDOS` | `"file",start,length` | any device | span with a 128-byte AMSDOS header | **partly held** — the CPC464 firmware guide documents the cassette file-header record and does not mention AMSDOS; the disk header's extension and checksum are not held | acquisition of the AMSDOS header layout (the DDI-1 firmware guide) |
 | `SAVEDEV` | `"file",startPage,startOffset,length` | any device | raw device pages, no container | the device model (`docs/sjasmplus-device-model.md`) | unblocked: #318 supplies initial pages and #563 retains routed writes |
-| `SAVESNA` | `"file"[,start]` | `ZXSPECTRUM48` / `ZXSPECTRUM128` only (`[SAVESNA] Device must be ZXSPECTRUM48 or ZXSPECTRUM128.`) | 48K SNA (27-byte header + 49,152) or 128K SNA | *Spectrumpedia* volume 2 (snapshot formats) — community material only, per rule 3 | unblocked by #318; serializer remains |
+| `SAVESNA` | `"file"[,start]` | `ZXSPECTRUM48` / `ZXSPECTRUM128` only (`[SAVESNA] Device must be ZXSPECTRUM48 or ZXSPECTRUM128.`) | 48K SNA (27-byte header + 49,152) or 128K SNA | *Spectrumpedia* volume 2 (snapshot formats) — community material only, per rule 3 | **done**, laid out by `format198x-sinclair-zx-spectrum-sna`; a page above 7 whose low three bits are 2 or 5 is refused at $C000, because the snapshot would contradict itself |
 | `SAVECPCSNA` | `"file"[,start]`; `[SAVECPCSNA] No start address defined` without one | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CPC SNA (256-byte header + 65,536) | Marco Vieth, *CPCemu documentation* v1.6 beta (2001), section 7.7.2, snapshot files — community | unblocked by #318's measured zero seed; serializer remains |
 | `SAVEHOB` | `"file","hobname",start,length` | any device | Hobeta (17-byte header, data padded to sectors: 273 bytes for a 1-byte span) | **none held** — Spectrumpedia mentions the format, no layout | acquisition |
-| `SAVETRD` | `"image","name.C",start,length[,autostart]`; the image must already exist (`Error opening file`), which `EMPTYTRD` creates | any device | file appended to a TR-DOS disk image | **none held** — `formats.md` names TRD in its overview and has no section | acquisition; lands together with `EMPTYTRD` |
-| `SAVECDT` | `FULL\|EMPTY\|BASIC\|CODE\|HEADLESS "file","name",start,length` | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CDT (TZX with CPC block usage) | the project's reference notes on CPC formats (unpublished) §CDT, which flag that no specification is held | acquisition of the CDT block usage; the TZX container is held |
+| `SAVETRD` | `"image","name.C",start,length[,autostart]`; the image must already exist (`Error opening file`), which `EMPTYTRD` creates | any device | file appended to a TR-DOS disk image | the Sinclair Wiki's TR-DOS filesystem page, via `format198x-sinclair-zx-spectrum-trd` — community | unblocked; lands together with `EMPTYTRD` |
+| `SAVECDT` | `FULL\|EMPTY\|BASIC\|CODE\|HEADLESS "file","name",start,length` | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CDT (TZX with CPC block usage) | Amstrad, *CPC464 Firmware* (1984), sections 8.1 to 8.4, via `format198x-amstrad-cpc-cassette`; the TZX 1.20 specification, via `format198x-tzx` | unblocked; see "The `SAVECDT FULL` loader" |
 | `SAVECPR` | `"file",size` with size 1–32 in 16 KiB units (`only a size from 1 (16KiB) to 32 (512KiB) is allowed`) | `AMSTRADCPCPLUS` only | CPR (RIFF `AMS!` cartridge: 16,404 bytes for one bank) | the project's reference notes on CPC formats (unpublished) §CPR — community | **done** (#563); the device itself landed with #538, and an empty Plus cartridge is all zeros, so #318 does not apply |
 | `SAVENEX` | `OPEN\|CORE\|CFG\|BAR\|SCREEN\|BANK\|AUTO\|CLOSE …` — a stateful builder across several lines | `ZXSPECTRUMNEXT` only | NEX | **none held** — the held NeXT-computer material is for the NeXT, not the Spectrum Next | acquisition of the NEX specification, then its own record: it is a grammar, not one directive |
 
@@ -63,9 +64,22 @@ Ordered by what is already held, not by demand:
 2. `SAVEDEV`, `SAVESNA`, `SAVECPCSNA` — now unblocked: #563 supplied routed
    device memory and #318 supplied its initial contents. Their serializers are
    the remaining work. `SAVECPR` landed with #563.
-3. `SAVEAMSDOS`, `SAVEHOB`, `SAVETRD`/`EMPTYTRD`, `SAVECDT` — after
-   acquisition.
-4. `SAVENEX` — after acquisition, under its own record.
+3. `SAVECDT`, then `SAVETRD`/`EMPTYTRD` — their layouts are now held.
+4. `SAVEAMSDOS`, `SAVEHOB` — after acquisition.
+5. `SAVENEX` — after acquisition, under its own record.
+
+## The `SAVECDT FULL` loader
+
+`SAVECDT FULL` puts a machine-code loader on the tape, one for the CPC 464 and
+one for the 6128. The loader is a program, not a file layout, so rule 2 does
+not cover it, and matching SjASMPlus means writing the same bytes. Asm198x
+carries SjASMPlus's two loaders, with the copyright and permission notice from
+the file they come from. They stay in a file of their own under that notice,
+whatever licence the crate around them has, and the notice ships with the
+published crate and the binaries.
+
+The alternative was to refuse `FULL` and add only the other four forms, which
+would have kept third-party code out but left the word unfinished.
 
 ## Why not transcribe the layouts from the reference's output
 

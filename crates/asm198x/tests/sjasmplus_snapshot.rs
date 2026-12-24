@@ -420,3 +420,21 @@ fn snapshots_sjasmplus_refuses_are_refused() {
         );
     }
 }
+
+/// SjASMPlus writes these, but the file's paging byte then names bank 2 or 5
+/// while its paged bank holds page 10 or 13.
+#[test]
+fn a_snapshot_that_would_contradict_itself_is_refused() {
+    for page in [10, 13] {
+        let program = format!(
+            " device zxspectrum256\n org $c000,{page}\n db 1\n org $8000\n nop\n savesna \"a.sna\",$8000\n"
+        );
+        let failed = asm198x::assemble_sjasmplus_files(
+            &program,
+            "p.asm",
+            &asm198x::source::MemoryLoader::new(),
+        )
+        .expect_err("two different copies of a bank");
+        assert!(failed.to_string().contains("[SAVESNA]"), "{failed}");
+    }
+}
