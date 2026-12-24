@@ -1524,7 +1524,9 @@ impl Walk {
                 }
                 // Saving may put the start address on the program's stack.
                 if let Some(memory) = self.device.as_mut().and_then(|d| d.memory.as_mut()) {
-                    memory.snapshot(start.unwrap_or(0) as u16);
+                    memory
+                        .snapshot(start.unwrap_or(0) as u16)
+                        .map_err(|error| error.message)?;
                 }
                 FileOp::Snapshot {
                     name: name.clone(),

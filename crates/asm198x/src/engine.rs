@@ -10,6 +10,7 @@
 //! only the shared spec. CPU/dialect knowledge stays in the front-end — see
 //! [`crate::dialect`] and [`crate::dialects`].
 
+use format198x_sinclair_zx_spectrum_sna::{Extension128, Registers, Sna};
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
@@ -1313,7 +1314,9 @@ fn assemble_once(
             if let FileOp::Snapshot { name, start, quiet } = &op
                 && let Some(memory) = &mut device_memory
             {
-                let (bytes, overwrites) = memory.snapshot(*start);
+                let (bytes, overwrites) = memory.snapshot(*start).map_err(|error| {
+                    AsmError::at(Span::in_file(s.file, s.line as u32, 0), error.message)
+                })?;
                 if overwrites && !quiet {
                     let message = lang198x_z80_asm::lower::Warning::SnapshotOverwrites.message();
                     warnings.push(Warning::new(s.line, message).in_file(s.file));
@@ -2909,9 +2912,8 @@ impl DeviceMemory {
     /// A 48K snapshot has no field for the start address: it is taken off
     /// the stack. SjASMPlus puts it below the stack `DEVICE` sets up, and
     /// only if the program has used that memory, at $4000. The memory stays
-    /// changed, so a later `SAVEBIN` sees it. The layout is `SaveSNA_ZX`'s in
-    /// SjASMPlus, which for a page above 7 is not one the format allows.
-    pub(crate) fn snapshot(&mut self, start: u16) -> (Vec<u8>, bool) {
+    /// changed, so a later `SAVEBIN` sees it. Format198x lays the file out.
+    pub(crate) fn snapshot(&mut self, start: u16) -> Result<(Vec<u8>, bool), AsmError> {
         let small = self.spec.name == "ZXSPECTRUM48";
         let [low, high] = start.to_le_bytes();
         let first = first_pages(&self.spec);
@@ -2940,23 +2942,53 @@ impl DeviceMemory {
         } else if !unused {
             pointer = 0x6000;
         }
-        let [sp_low, sp_high] = (pointer as u16).to_le_bytes();
-        let mut bytes = vec![
-            0x3F, 0x58, 0x27, 0x9B, 0x36, 0x00, 0x00, 0x44, 0x00, 0x2B, 0x2D, 0xDC, 0x5C, low,
-            high, 0x3A, 0x5C, 0x3C, 0xFF, 0x00, 0x00, 0x54, 0x00, sp_low, sp_high, 0x01, 0x07,
-        ];
+        // What SjASMPlus puts in the registers. BC holds the start address.
+        let registers = Registers {
+            i: 0x3F,
+            r: 0,
+            im: 1,
+            iff2: false,
+            af: 0x0054,
+            bc: start,
+            de: 0x5CDC,
+            hl: 0x2D2B,
+            af_alt: 0x0044,
+            bc_alt: 0x0000,
+            de_alt: 0x369B,
+            hl_alt: 0x2758,
+            ix: 0xFF3C,
+            iy: 0x5C3A,
+            sp: pointer as u16,
+        };
         let paged = self.slots[3];
         let shown = if small { [1, 2, 3] } else { [5, 2, paged] };
-        for page in shown {
-            bytes.extend_from_slice(&self.pages[page]);
-        }
+        let mut others = Vec::new();
         if !small {
-            bytes.extend([low, high, 0x10_u8.wrapping_add(paged as u8), 0]);
-            for page in (0..8).filter(|page| ![2, 5, paged].contains(page)) {
-                bytes.extend_from_slice(&self.pages[page]);
-            }
+            let left = (0..8).filter(|page| ![2, 5, paged].contains(page));
+            others.extend(left.map(|page| self.pages[page].clone()));
         }
-        (bytes, small && !unused)
+        // With a page above 7 at $C000, SjASMPlus still writes every other
+        // bank, one more than the format has room for, so the last goes on
+        // after the snapshot.
+        let extra = (paged > 7 && ![2, 5].contains(&(paged & 7)))
+            .then(|| others.pop())
+            .flatten();
+        let snapshot = Sna {
+            registers,
+            border: 7,
+            ram: shown.map(|page| &self.pages[page][..]).concat(),
+            extension: (!small).then(|| Extension128 {
+                pc: start,
+                port_7ffd: 0x10_u8.wrapping_add(paged as u8),
+                trdos: 0,
+                other_banks: others,
+            }),
+        };
+        let mut bytes = snapshot
+            .encode()
+            .map_err(|error| AsmError::new(0, format!("[SAVESNA] {error}")))?;
+        bytes.extend(extra.into_iter().flatten());
+        Ok((bytes, small && !unused))
     }
 
     /// As [`write`](Self::write), with `slots` mapped.
