@@ -142,9 +142,9 @@ checksum = "3e0f1c7c3a72c66fd80abe965175f7523475c0489a87d3ff9d6e8c87d87a9d2d"
 
 [[package]]
 name = "format198x-amstrad-cpc-dsk"
-version = "0.1.4"
+version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd04fec3d6929ce7b46cd7abe3c6c12e5894e0599f7db48187b4cc5d15040473"
+checksum = "ac4eac232bf42c2c115e0129021f847c7c75d8313b08d54b7bffddf073187ed5"
 
 [[package]]
 name = "format198x-commodore-c64-prg"
@@ -219,9 +219,9 @@ checksum = "f6dfc509f8f68d839e7bd6f095b2d02751926b922c409729033d0c7f4820af33"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.3.55"
+version = "0.3.56"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "731ada6bd5553e96f032c04da09118fd7d68765bcbd303ba84c6127617f114fa"
+checksum = "ca13c419a843f17f1f24af1cc1b89aaf86ffd1285b4ff0f50c04f5d516d52249"
 dependencies = [
  "asm198x-ir",
  "isa198x",
