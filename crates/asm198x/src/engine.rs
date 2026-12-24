@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use crate::cdt;
 use crate::dialect::{Dialect, Oversize};
 use crate::machine_tape;
+use crate::nex;
 use crate::output_files::{FileError, FileOp, OutputFiles, replace, replace_tap, written_before};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{FileId, Span};
@@ -1367,6 +1368,17 @@ fn assemble_once(
                     replace(disk.clone(), bytes, &mut artifacts);
                 }
             }
+            if let FileOp::Nex(step) = &op {
+                apply_nex(
+                    step,
+                    s,
+                    device_memory.as_ref(),
+                    nex_start,
+                    &mut nex_session,
+                    &mut artifacts,
+                    &mut warnings,
+                )?;
+            }
             files
                 .apply(&op, &mut artifacts)
                 .map_err(|why| file_error(s, why))?;
@@ -1570,12 +1582,13 @@ fn assemble_once(
                 section_at = Place::Next;
             }
             Some(Operation::SaveNex(command)) => {
+                let step = nex_step(command, |value| {
+                    value.eval(&symbols, pc, s.line).map_err(|e| s.stamp(e))
+                })?;
                 apply_nex(
-                    command,
+                    &step,
                     s,
                     device_memory.as_ref(),
-                    &symbols,
-                    pc,
                     nex_start,
                     &mut nex_session,
                     &mut artifacts,
@@ -2456,16 +2469,15 @@ fn assemble_once(
         });
     }
 
-    if let Some(session) = nex_session {
-        let bytes = session
-            .image
-            .finish()
-            .map_err(|e| AsmError::at(session.span, e.to_string()))?;
-        artifacts.push(Artifact {
-            name: session.name,
-            format: ArtifactFormat::Nex,
-            bytes,
-        });
+    if let Some(NexSession { session, span }) = nex_session {
+        let mut messages = Vec::new();
+        let artifact = finished_nex(session, &mut messages);
+        artifacts.push(artifact.map_err(|message| AsmError::at(span.clone(), message))?);
+        warnings.extend(
+            messages
+                .into_iter()
+                .map(|message| Warning::new(span.line as usize, message).in_file(span.file)),
+        );
     }
 
     for (name, format, virtual_labels, page_size) in symbol_maps {
@@ -2696,137 +2708,80 @@ pub(crate) struct OpenedDevice {
 }
 
 /// SjASMPlus's live device memory, distinct from its raw emission log.
+/// A `SAVENEX` program that is open, and the line that opened it.
 struct NexSession {
-    name: String,
-    image: crate::nex::Image,
+    session: nex::Session,
     span: Span,
 }
 
+/// Does one `SAVENEX` command. `start` is the address `END` gives.
 #[allow(clippy::too_many_arguments)]
 fn apply_nex(
-    command: &NexCommand,
+    step: &nex::Step,
     s: &Statement,
     memory: Option<&DeviceMemory>,
-    symbols: &BTreeMap<String, i64>,
-    pc: i64,
     start: Option<u16>,
-    session: &mut Option<NexSession>,
+    open: &mut Option<NexSession>,
     artifacts: &mut Vec<Artifact>,
     warnings: &mut Vec<Warning>,
 ) -> Result<(), AsmError> {
     let memory = memory
         .filter(|m| m.spec.name == "ZXSPECTRUMNEXT")
         .ok_or_else(|| s.err("[SAVENEX] is allowed only in ZXSPECTRUMNEXT device mode"))?;
-    let eval = |e: &Expr| e.eval(symbols, pc, s.line).map_err(|e| s.stamp(e));
-    let warn = |warnings: &mut Vec<Warning>, message: String| {
-        warnings.push(Warning::new(s.line, message).in_file(s.file))
-    };
-    match command {
-        NexCommand::Open { name, values } => {
-            if session.is_some() {
-                return Err(s.err("[SAVENEX] NEX file is already open"));
-            }
-            let v = values.iter().map(eval).collect::<Result<Vec<_>, _>>()?;
-            let entry_pc = v.first().copied().unwrap_or(i64::from(start.unwrap_or(0)));
-            let stack = v.get(1).copied().unwrap_or(0xfffe);
-            let entry = v.get(2).copied().unwrap_or(0);
-            let version = v.get(3).copied().unwrap_or(0);
-            if !matches!(version, 0 | 2 | 3) {
-                return Err(s.err("[SAVENEX] only file version 2 or 3 can be enforced"));
-            }
-            let entry = usize::try_from(entry)
-                .ok()
-                .filter(|v| *v < 112)
-                .ok_or_else(|| s.err("[SAVENEX] entry bank must be in 0..111"))?;
-            for value in [entry_pc, stack] {
-                if !(-32768..=65535).contains(&value) {
-                    warn(
-                        warnings,
-                        format!(
-                            "value {value} is truncated to 16bit value: 0x{:04X}",
-                            value as u16
-                        ),
-                    );
-                }
-            }
-            if start.is_some_and(|start| i64::from(start) != entry_pc) {
-                warn(
-                    warnings,
-                    "[SAVENEX] Start address was also defined by END, OPEN argument used instead"
-                        .into(),
-                );
-            }
-            let sp = stack as u16;
-            if 0 < sp && sp < 0x400a {
-                warn(
-                    warnings,
-                    "[SAVENEX] stackAddress is too close to ROM area".into(),
-                );
-            } else {
-                let pages = [0, 0, 10, 11, 4, 5, entry * 2, entry * 2 + 1];
-                if (1..=10u16).any(|n| {
-                    let at = sp.wrapping_sub(n) as usize;
-                    memory.pages[pages[at / 8192]][at % 8192] != 0
-                }) {
-                    warn(
-                        warnings,
-                        "[SAVENEX] stack will overwrite nonzero memory".into(),
-                    );
-                }
-            }
-            let mut image = crate::nex::Image::new(entry_pc as u16, sp, entry)
-                .map_err(|e| s.err(e.to_string()))?;
-            if version == 3 {
-                image.v1_3();
-            }
-            *session = Some(NexSession {
-                name: name.clone(),
-                image,
-                span: Span::in_file(s.file, s.line as u32, 0),
-            });
+    let mut messages = Vec::new();
+    let done = match (step, &mut *open) {
+        (nex::Step::Open { name, values }, None) => {
+            nex::Session::open(name, values, start, &memory.pages, &mut messages).map(|session| {
+                *open = Some(NexSession {
+                    session,
+                    span: Span::in_file(s.file, s.line as u32, 0),
+                });
+            })
         }
-        NexCommand::Core(values) => {
-            let active = session
-                .as_mut()
-                .ok_or_else(|| s.err("[SAVENEX] NEX file is not open"))?;
-            let v = [eval(&values[0])?, eval(&values[1])?, eval(&values[2])?];
-            if !(0..=15).contains(&v[0]) || !(0..=15).contains(&v[1]) || !(0..=255).contains(&v[2])
-            {
-                warn(
-                    warnings,
-                    "[SAVENEX] values are not within 0..15,0..15,0..255 ranges".into(),
-                );
-            }
-            active.image.core(v.map(|v| v as u8));
+        (_, None) => Err("[SAVENEX] NEX file is not open".to_owned()),
+        (_, Some(active)) => active.session.apply(step, &memory.pages, &mut messages),
+    };
+    done.map_err(|message| s.err(message))?;
+    if matches!(step, nex::Step::Close(_))
+        && let Some(active) = open.take()
+    {
+        let artifact = finished_nex(active.session, &mut messages);
+        artifacts.push(artifact.map_err(|message| s.err(message))?);
+    }
+    warnings.extend(
+        messages
+            .into_iter()
+            .map(|message| Warning::new(s.line, message).in_file(s.file)),
+    );
+    Ok(())
+}
+
+fn finished_nex(session: nex::Session, messages: &mut Vec<String>) -> Result<Artifact, String> {
+    Ok(Artifact {
+        name: session.name.clone(),
+        format: ArtifactFormat::Nex,
+        bytes: session.finish(messages)?,
+    })
+}
+
+/// `command` with its values worked out.
+fn nex_step(
+    command: &NexCommand,
+    mut value: impl FnMut(&Expr) -> Result<i64, AsmError>,
+) -> Result<nex::Step, AsmError> {
+    Ok(match command {
+        NexCommand::Open { name, values } => nex::Step::Open {
+            name: name.clone(),
+            values: values.iter().map(value).collect::<Result<_, _>>()?,
+        },
+        NexCommand::Core([major, minor, sub]) => {
+            nex::Step::Core([value(major)?, value(minor)?, value(sub)?])
         }
         NexCommand::Auto(values) => {
-            let active = session
-                .as_mut()
-                .ok_or_else(|| s.err("[SAVENEX] NEX file is not open"))?;
-            let v = values
-                .iter()
-                .map(|e| {
-                    usize::try_from(eval(e)?).map_err(|_| s.err("[SAVENEX] bank must be in 0..111"))
-                })
-                .collect::<Result<Vec<_>, _>>()?;
-            active
-                .image
-                .auto(v.first().copied(), v.get(1).copied(), &memory.pages)
-                .map_err(|e| s.err(e.to_string()))?;
+            nex::Step::Auto(values.iter().map(value).collect::<Result<_, _>>()?)
         }
-        NexCommand::Close => {
-            let active = session
-                .take()
-                .ok_or_else(|| s.err("[SAVENEX] NEX file is not open"))?;
-            let bytes = active.image.finish().map_err(|e| s.err(e.to_string()))?;
-            artifacts.push(Artifact {
-                name: active.name,
-                format: ArtifactFormat::Nex,
-                bytes,
-            });
-        }
-    }
-    Ok(())
+        NexCommand::Close => nex::Step::Close(Vec::new()),
+    })
 }
 
 pub(crate) struct DeviceMemory {

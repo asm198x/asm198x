@@ -34,8 +34,9 @@ use lang198x_z80_asm::expand::sjasmplus::{
 };
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{
-    self, CpcTape, Cpu, FileCommand, Known, LabelSize, Mapping, OpenMode, PastSlot, Place,
-    Relocation, Size, TapBlock, TapHeader, TrDosMode, TrDosName,
+    self, CpcTape, Cpu, FileCommand, Known, LabelSize, Mapping, NexPalette, NexPixels, NexScreen,
+    NexStep, OpenMode, PastSlot, Place, Relocation, Size, TapBlock, TapHeader, TrDosMode,
+    TrDosName,
 };
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
@@ -49,6 +50,7 @@ use crate::engine::{
     AsmError, BinOp, DeviceMemory, DeviceSpec, Expr, OpenedDevice, Operation, Statement, Warning,
     next_pc,
 };
+use crate::nex;
 use crate::output_files::{FileOp, Mode};
 use crate::source::{LoadError, SourceLoader, SourceMap};
 use crate::span::{ExpansionFrame, FileId, Span};
@@ -1971,7 +1973,76 @@ impl Walk {
                 },
                 None => FileOp::Nothing,
             },
+            // SjASMPlus does nothing for a `SAVENEX` line before its last pass.
+            FileCommand::Nex(_) if !self.last() => FileOp::Nothing,
+            FileCommand::Nex(step) => FileOp::Nex(self.nex_step(step)?),
             _ => return Err(format!("this line is not supported here: {NOT_YET}")),
+        })
+    }
+
+    /// What `SAVENEX` adds to a ZX Spectrum Next program.
+    fn nex_step(&self, step: &NexStep) -> Result<nex::Step, String> {
+        let value = |value: &Expr| self.read(value);
+        let or = |given: &Option<Expr>, other| given.as_ref().map_or(Ok(other), value);
+        let values = |given: &[Expr]| given.iter().map(value).collect::<Result<Vec<_>, _>>();
+        let place = |[page, offset]: &[Expr; 2]| Ok::<_, String>([value(page)?, value(offset)?]);
+        // A page of -1 is SjASMPlus's own for a place that is not given.
+        let or_none = |given: &Option<[Expr; 2]>| given.as_ref().map_or(Ok([-1, 0]), place);
+        Ok(match step {
+            NexStep::Config(given) => nex::Step::Config(values(given)?),
+            NexStep::Config3(given) => nex::Step::Config3(values(given)?),
+            NexStep::Bar(given) => nex::Step::Bar(values(given)?),
+            NexStep::Banks(given) => nex::Step::Banks(values(given)?),
+            NexStep::Copper(at) => nex::Step::Copper(place(at)?),
+            NexStep::Close(files) => {
+                nex::Step::Close(files.iter().map(|file| file.data.clone()).collect())
+            }
+            NexStep::Palette(palette) => nex::Step::Palette(match palette {
+                NexPalette::None => nex::Palette::None,
+                NexPalette::Default => nex::Palette::Default,
+                NexPalette::Memory(at) => nex::Palette::Memory(place(at)?),
+                NexPalette::Bmp(file) => nex::Palette::Bmp(file.name.clone(), file.data.clone()),
+                _ => return Err(format!("this palette is not supported here: {NOT_YET}")),
+            }),
+            NexStep::Screen(screen) => nex::Step::Screen(match screen {
+                NexScreen::Memory {
+                    pixels,
+                    data,
+                    palette,
+                } => nex::Screen::Memory {
+                    pixels: match pixels {
+                        NexPixels::Layer2 => nex::Pixels::Layer2,
+                        NexPixels::Layer2x320 => nex::Pixels::Layer2x320,
+                        NexPixels::Layer2x640 => nex::Pixels::Layer2x640,
+                        NexPixels::LoRes => nex::Pixels::LoRes,
+                        _ => return Err(format!("this screen is not supported here: {NOT_YET}")),
+                    },
+                    data: or_none(data)?,
+                    palette: or_none(palette)?,
+                },
+                NexScreen::Ula => nex::Screen::Ula,
+                NexScreen::HiColour => nex::Screen::HiColour,
+                NexScreen::HiRes(colour) => nex::Screen::HiRes(or(colour, 0)?),
+                NexScreen::Tilemap {
+                    registers: [map, attribute, base, tiles],
+                    store,
+                } => nex::Screen::Tilemap {
+                    registers: [value(map)?, value(attribute)?, value(base)?, value(tiles)?],
+                    store: or(store, 1)?,
+                },
+                NexScreen::Bmp {
+                    picture,
+                    save_palette,
+                    palette_offset,
+                } => nex::Screen::Bmp {
+                    name: picture.name.clone(),
+                    data: picture.data.clone(),
+                    save_palette: or(save_palette, 1)?,
+                    palette_offset: or(palette_offset, -1)?,
+                },
+                _ => return Err(format!("this screen is not supported here: {NOT_YET}")),
+            }),
+            _ => return Err(format!("this command is not supported here: {NOT_YET}")),
         })
     }
 

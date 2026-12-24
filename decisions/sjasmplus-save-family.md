@@ -50,7 +50,7 @@ device columns are what the binary answered, not what its documentation says.
 | `SAVETRD` | `"image",[\|&]"name.C",start,length[,autostart[,length without variables]]`; the image must already exist (`Error opening file`), which `EMPTYTRD` creates | any device | file appended to a TR-DOS disk image | the Sinclair Wiki's TR-DOS filesystem page, via `format198x-sinclair-zx-spectrum-trd` — community | **done**, with `EMPTYTRD`. The crate keeps the directory and the free space; Asm198x has SjASMPlus's rules for a name already there. A disk the program did not write is refused |
 | `SAVECDT` | `FULL\|EMPTY\|BASIC\|CODE\|HEADLESS "file","name",start,length` | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CDT (TZX with CPC block usage) | Amstrad, *CPC464 Firmware* (1984), sections 8.1 to 8.4, via `format198x-amstrad-cpc-cassette`; the TZX 1.20 specification, via `format198x-tzx` | **done**, all five forms; a screen mode past 2, and adding to a tape the program did not start, are refused. See "The `SAVECDT FULL` and `SAVETAP` loaders" |
 | `SAVECPR` | `"file",size` with size 1–32 in 16 KiB units (`only a size from 1 (16KiB) to 32 (512KiB) is allowed`) | `AMSTRADCPCPLUS` only | CPR (RIFF `AMS!` cartridge: 16,404 bytes for one bank) | the project's reference notes on CPC formats (unpublished) §CPR — community | **done** (#563); the device itself landed with #538, and an empty Plus cartridge is all zeros, so #318 does not apply |
-| `SAVENEX` | `OPEN\|CORE\|CFG\|BAR\|SCREEN\|BANK\|AUTO\|CLOSE …` — a stateful builder across several lines | `ZXSPECTRUMNEXT` only | NEX | **none held** — the held NeXT-computer material is for the NeXT, not the Spectrum Next | acquisition of the NEX specification, then its own record: it is a grammar, not one directive |
+| `SAVENEX` | `OPEN\|CORE\|CFG\|CFG3\|BAR\|PALETTE\|SCREEN\|COPPER\|BANK\|AUTO\|CLOSE …` — a stateful builder across several lines | `ZXSPECTRUMNEXT` only | NEX | Jim Bagley's `.nexload` v18 (2024), and the SpecNext Wiki's NEX pages — community, via `format198x-specnext-zx-spectrum-next-nex` | **done**, under [`sjasmplus-savenex.md`](sjasmplus-savenex.md) |
 
 Words beside the family that share its basis and land with it: `EMPTYTRD`
 (with `SAVETRD`), `EMPTYTAP`/`TAPOUT`/`TAPEND` (with the TAP serialiser
@@ -66,7 +66,8 @@ Ordered by what is already held, not by demand:
    #563 and its initial contents from #318. `SAVECPR` landed with #563.
 3. `SAVECDT`, `SAVETRD` and `EMPTYTRD` — done.
 4. `SAVEHOB` and `SAVEAMSDOS` — done, once a source for each header was held.
-5. `SAVENEX` — after acquisition, under its own record.
+5. `SAVENEX` — done, once a source was held, under
+   [`sjasmplus-savenex.md`](sjasmplus-savenex.md).
 
 ## The `SAVECDT FULL` and `SAVETAP` loaders
 
@@ -103,8 +104,8 @@ one looks small enough to do at the keyboard.
 - "sjasmplus writes N bytes, so the header is N bytes" — that is transcription.
 - "we can zero-fill the snapshot and fix it later" — #318 says the right answer
   is not zeros; a snapshot with the wrong system variables loads and misbehaves.
-- "SAVENEX is just another save word" — it is eight sub-commands with state
-  between them.
+- "SAVENEX is just another save word" — it is eleven sub-commands with
+  state between them.
 - "page N is the section `PAGE N` opened" — it is not. The section orders the
   raw output; the page holds whatever was written at an address routed to it,
   under whichever `SLOT`/`PAGE` mapping was in force at the time (#563).
