@@ -236,6 +236,13 @@ pub(crate) trait Dialect {
         false
     }
 
+    /// Whether reserved space is output like any other bytes, at either end
+    /// of the program too. SjASMPlus writes zeros for it, and only a device's
+    /// memory keeps what was there.
+    fn outputs_reserved_space(&self) -> bool {
+        false
+    }
+
     /// Whether a value may be written as a **negative** number, at any width.
     ///
     /// The accepted range for `n` bytes is either `-(2^(8n-1))..=2^(8n)-1` —

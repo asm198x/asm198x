@@ -368,7 +368,11 @@ struct Walk {
     /// Every name defined so far, kept from pass to pass as SjASMPlus keeps
     /// its label table.
     symbols: HashMap<String, Symbol>,
-    /// The address, which SjASMPlus keeps in 16 bits.
+    /// Every label whose value a line has read, defined or not, for
+    /// `IFUSED`. A pass adds to what the ones before it found.
+    used: RefCell<HashSet<String>>,
+    /// The address, which SjASMPlus keeps in 16 bits. With a device it can
+    /// also be $10000, just past the last byte, until the next is written.
     pc: i64,
     /// The file each path the runner opened is in the source map, which
     /// the root, `ROOT`, is not: it is file 0.
@@ -491,6 +495,7 @@ impl Walk {
             ext: Some(&isa::z80::NEXT),
             pass: 1,
             symbols: HashMap::new(),
+            used: RefCell::default(),
             pc: 0,
             files: Rc::default(),
             paths: Rc::default(),
@@ -1260,7 +1265,11 @@ impl Walk {
                 // warning once as it writes the first byte there. In a
                 // `DISP` block the address goes back to 0, device or not.
                 if self.device.is_some() && self.displaced.is_empty() {
-                    self.pc = next & 0xFFFF;
+                    self.pc = if next == 0x1_0000 {
+                        next
+                    } else {
+                        next & 0xFFFF
+                    };
                 } else {
                     if next > 0x1_0000 && !self.past_limit {
                         self.past_limit = self.displaced.is_empty();
@@ -1414,12 +1423,11 @@ impl Walk {
                 | Operation::Sized { .. }
                 | Operation::Fill { .. }
                 | Operation::Align { .. }
-                | Operation::AlignTo { .. }
                 | Operation::Binary(_)
                 | Operation::Instruction { .. }
                 | Operation::Encoded(_)
                 | Operation::ComputedInstruction(_)
-        );
+        ) || matches!(op, Operation::AlignTo { fill, .. } if !fill.is_empty());
         if !writes {
             return None;
         }
@@ -2156,6 +2164,14 @@ impl Known for Walk {
         }
     }
 
+    /// SjASMPlus notes no more labels in its last pass, so each `IFUSED`
+    /// answers there as the program settled.
+    fn uses(&self, name: &str) {
+        if !self.last() && !self.used.borrow().contains(name) {
+            self.used.borrow_mut().insert(name.to_owned());
+        }
+    }
+
     fn pc(&self) -> Option<i64> {
         Some(self.pc)
     }
@@ -2221,9 +2237,8 @@ impl Host for Walk {
         cfg!(feature = "lua")
     }
 
-    /// Which labels the program uses is not tracked yet.
-    fn is_used(&mut self, _: Option<&str>) -> bool {
-        false
+    fn is_used(&mut self, name: Option<&str>) -> bool {
+        name.is_some_and(|name| self.used.borrow().contains(name))
     }
 
     /// A label with no value yet in this pass is a forward reference,
