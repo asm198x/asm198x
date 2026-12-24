@@ -376,6 +376,11 @@ struct Walk {
     /// Every name defined so far, kept from pass to pass as SjASMPlus keeps
     /// its label table.
     symbols: HashMap<String, Symbol>,
+    /// Each label the last pass gave another value: the one it had, and how
+    /// many statements came before the line that moved it.
+    moved: HashMap<String, (i64, usize)>,
+    /// How many statements came before the line being applied.
+    given: usize,
     /// What the program calls its main file, as `__FILE__` gives it.
     root: String,
     /// Every label whose value a line has read, defined or not, for
@@ -507,6 +512,8 @@ impl Walk {
             root: ROOT.to_owned(),
             symbols: HashMap::new(),
             used: RefCell::default(),
+            moved: HashMap::new(),
+            given: 0,
             pc: 0,
             files: Rc::default(),
             paths: Rc::default(),
@@ -566,6 +573,7 @@ impl Walk {
             let last = pass == PASSES;
             self.pass_over(source, &mut *load, &mut *binaries, last.then_some(&mut out))?;
         }
+        self.keep_moved(&mut out.0);
         #[cfg(feature = "lua")]
         self.keep_inserted(&mut out.0);
         // The early warnings were shown first, in the passes before.
@@ -580,6 +588,24 @@ impl Walk {
             devices: std::mem::take(&mut self.opened),
         };
         Ok((out.0, warnings, settled))
+    }
+
+    /// Gives each line above a label that moved in the last pass the value the
+    /// label had before, which is what SjASMPlus had read there.
+    fn keep_moved(&mut self, statements: &mut [Statement]) {
+        let moved = std::mem::take(&mut self.moved);
+        if moved.is_empty() {
+            return;
+        }
+        for (index, statement) in statements.iter_mut().enumerate() {
+            if let Some(op) = statement.op.take() {
+                let op = crate::ast::map_syms(op, &mut |name| match moved.get(&name) {
+                    Some(&(value, before)) if index < before => Expr::Num(value),
+                    _ => Expr::Sym(name),
+                });
+                statement.op = Some(op);
+            }
+        }
     }
 
     /// Puts a label a script defined only in an earlier pass before the last
@@ -751,6 +777,7 @@ impl Walk {
                 return Ok(());
             };
             self.lines += 1;
+            self.given = out.as_deref().map_or(0, |(statements, _)| statements.len());
             let mut at = place(runner, &self.files.borrow(), &line);
             // No file holds a line a script gave: it is where the script is.
             if at.line == 0
@@ -1996,6 +2023,10 @@ impl Walk {
                 // SjASMPlus keeps the values it has and warns where the last
                 // pass gives another.
                 (_, Kind::Fixed) if self.last() && old.value != value => {
+                    // A `DEFL` or a repeat's index has its value line by line.
+                    if old.kind == Kind::Fixed {
+                        self.moved.insert(name.to_owned(), (old.value, self.given));
+                    }
                     // A temporary label is named `number:n`.
                     self.noted.push(if name.contains(':') {
                         Note::Text("Temporary label has different address".to_owned())
