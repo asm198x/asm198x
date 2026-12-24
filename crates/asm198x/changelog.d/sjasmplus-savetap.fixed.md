@@ -1,1 +1,0 @@
-- **SjASMPlus tapes of more than one block.** A second `SAVETAP` to the same file now adds to it. It replaced the first block with no warning. ([#1336](https://github.com/asm198x/asm198x/pull/1336))
