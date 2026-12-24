@@ -1058,7 +1058,7 @@ fn assemble_once(
             } else if symbols.contains_key(label) {
                 return Err(s.err(format!("duplicate label `{label}`")));
             }
-            symbols.insert(label.clone(), pc + pseudo);
+            symbols.insert(label.clone(), pc + pseudo + dialect.label_offset(label));
         }
         if let Some(Operation::DirectPage {
             direct,
@@ -2181,7 +2181,9 @@ fn assemble_once(
                 if let Some(bank) = section_bank {
                     debug.symbol_banks.insert(label.clone(), bank);
                 }
-                // A label lives at this statement's address (`pc`).
+                // A label lives at this statement's address (`pc`), or as far
+                // past it as the dialect says.
+                let pc = pc + dialect.label_offset(label);
                 debug198x::SymbolKind::Label {
                     section: 0,
                     offset: if org_starts_address_run {

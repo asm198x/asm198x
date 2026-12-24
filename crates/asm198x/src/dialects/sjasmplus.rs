@@ -421,6 +421,11 @@ impl Dialect for Sjasmplus {
         self.settled.borrow().pages.get(name).copied()
     }
 
+    fn label_offset(&self, name: &str) -> i64 {
+        let settled = self.settled.borrow();
+        settled.offsets.get(name).copied().unwrap_or(0)
+    }
+
     fn opened_devices(&self) -> std::collections::HashMap<usize, crate::engine::OpenedDevice> {
         self.settled.borrow().devices.clone()
     }
