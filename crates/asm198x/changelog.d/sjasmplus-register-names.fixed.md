@@ -1,2 +1,0 @@
-- **SjASMPlus labels that look like registers.** `Hl`, `Bc` or `Nz` is a label: SjASMPlus reads a register or condition only in capitals or in small letters. `ld hl,Hl` was assembled, without a warning, as if it named the register. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
-- **SjASMPlus `RET S` and `RET NS`.** They were assembled as a plain `RET`, without a warning. They are now `RET M` and `RET P`, as SjASMPlus has them. ([#1342](https://github.com/asm198x/asm198x/pull/1342))

@@ -1,1 +1,0 @@
-- **SjASMPlus `SAVETAP` of the whole machine.** `SAVETAP "file"[,start]` puts a whole ZX Spectrum on a tape behind a loader, for every Spectrum device from 48K up. It was refused. The loaders are SjASMPlus's, under the notice in `LICENSE-SJASMPLUS`. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
