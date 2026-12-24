@@ -358,7 +358,6 @@ pub const DIRECTIVES: &[Directive] = &[
             sigil: '.',
             names: &[
                 "binary",
-                "defdevice",
                 "encoding",
                 "export",
                 "inchob",
