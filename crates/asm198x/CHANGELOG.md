@@ -11,14 +11,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(ca65)* say which bank each routine is in when banks share addresses
-- *(sjasmplus)* write SAVECDT tapes
-- *(sjasmplus)* write SAVECPCSNA snapshots
+- **SjASMPlus `SAVECPCSNA`.** It writes a CPC 464 or 6128 device's memory as a
+  snapshot an emulator can load, and matches SjASMPlus 1.24.0's files byte for
+  byte. A comma with no start address after it is an error, where SjASMPlus
+  writes no file and reports success
+  ([#1321](https://github.com/asm198x/asm198x/pull/1321)).
+- **SjASMPlus `SAVECDT`.** It writes Amstrad CPC tape files, in all five forms:
+  `FULL`, `EMPTY`, `BASIC`, `CODE` and `HEADLESS`. `FULL` makes a tape that
+  sets the screen up, loads the whole program and runs it. The tapes match
+  SjASMPlus 1.24.0's byte for byte, and `FULL` carries its loader, whose notice
+  is in `LICENSE-SJASMPLUS`. Two things it accepts are errors here: a `FULL`
+  screen mode other than 0, 1 or 2, which makes a tape that can't run, and
+  adding to a tape file the program did not start itself
+  ([#1323](https://github.com/asm198x/asm198x/pull/1323)).
+- **Debug files for bank-switched ca65 programs.** When a `-C` configuration
+  gives several banks the same address, `--debug` now says which bank each
+  routine and source line is in, so a debugger can tell them apart. Those
+  sections have no fixed address in the file any more: a debugger places them
+  where the bank is switched in
+  ([#1325](https://github.com/asm198x/asm198x/pull/1325)).
 
 ### Fixed
 
-- *(ca65)* write memory areas that name no file, each with its own fill
-- *(sjasmplus)* keep a tape name's bytes when it isn't UTF-8
+- **Names on SjASMPlus tapes.** `SAVETAP` now writes a name that isn't UTF-8
+  with the bytes it has in the source, as SjASMPlus does. It used to put four
+  wrong bytes on the tape for each such character
+  ([#1323](https://github.com/asm198x/asm198x/pull/1323)).
+- **ca65 configurations: `file` and `fillval`.** A memory area with no `file`
+  was left out of the output without a word, so such a program linked to an
+  empty file. It is now written, as ld65 does. Areas can also have different
+  `fillval`s, which was refused
+  ([#1325](https://github.com/asm198x/asm198x/pull/1325)).
 
 ## [0.0.108](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.107...asm198x-v0.0.108) - 2026-12-24
 
