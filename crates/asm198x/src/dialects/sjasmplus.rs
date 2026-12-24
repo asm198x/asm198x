@@ -3093,7 +3093,7 @@ mod tests {
         );
 
         assert!(asm("\topt push\n").is_ok());
-        let err = asm("\topt --dirbol\n").expect_err("unsupported option state");
+        let err = asm("\topt --syntax=i\n").expect_err("unsupported option state");
         assert!(err.to_string().contains("does not implement"), "{err}");
     }
 
@@ -3268,15 +3268,18 @@ mod tests {
         assert!(save(65_536).is_err());
     }
 
-    /// The forms that name no kind save a whole device's memory rather than a
-    /// span, so they wait on the same fact a wide `SAVEBIN` does.
+    /// The form that names no kind saves the whole machine, so it takes a
+    /// start and no length.
     #[test]
-    fn a_tape_of_the_whole_device_is_refused_as_our_gap() {
-        let err = asm(" DEVICE ZXSPECTRUM48\n ORG $8000\n DB 1,2,3,4\n \
-                       SAVETAP \"x.tap\",$8000,4\n")
-        .expect_err("whole memory")
-        .to_string();
-        assert!(err.contains("does not implement"), "{err}");
+    fn savetap_of_the_whole_machine_takes_no_length() {
+        let save = |rest: &str| {
+            asm(&format!(
+                " DEVICE ZXSPECTRUM48\n ORG $8000\n DB 1\n SAVETAP \"x.tap\"{rest}\n"
+            ))
+        };
+        assert_eq!(save(",$8000").expect("saves").artifacts.len(), 1);
+        let err = save(",$8000,4").expect_err("a length").to_string();
+        assert!(err.contains("Unexpected: ,4"), "{err}");
     }
 
     /// It needs a device to read memory out of — SjASMPlus answers "SAVEBIN
