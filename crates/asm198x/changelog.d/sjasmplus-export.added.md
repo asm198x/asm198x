@@ -1,1 +1,0 @@
-- **SjASMPlus `EXPORT`.** It lists labels and their values in a file named after the source file, with `.exp` for its extension. SjASMPlus's warning about that name is given too. ([#1346](https://github.com/asm198x/asm198x/pull/1346))
