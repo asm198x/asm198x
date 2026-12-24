@@ -65,6 +65,9 @@ pub(crate) enum FileOp {
     /// `SAVETAP`: add a block to a ZX Spectrum tape file, or start one with
     /// it. The engine does this.
     Tap { name: String, block: tape::Saved },
+    /// `SAVETAP` with no kind of block: start a ZX Spectrum tape file with the
+    /// whole machine on it, to start at `start`. The engine does this.
+    TapeMachine { name: String, start: u16 },
     /// `EMPTYTRD`: write a TR-DOS disk with nothing on it but its label.
     EmptyTrDos { name: String, label: [u8; 8] },
     /// `SAVETRD`: put `file` on a TR-DOS disk the program has written. The
@@ -197,6 +200,7 @@ impl OutputFiles {
             | FileOp::Amsdos { .. }
             | FileOp::CpcTape { .. }
             | FileOp::Tap { .. }
+            | FileOp::TapeMachine { .. }
             | FileOp::TrDos { .. }
             | FileOp::Nothing => {}
         }

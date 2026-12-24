@@ -40,7 +40,7 @@ device columns are what the binary answered, not what its documentation says.
 | Word | Syntax as probed | Device gate | Container | Upstream | Waits on |
 |---|---|---|---|---|---|
 | `SAVEBIN` | `"file",start[,length]` | any device | raw span | — | **done** (#316, #318), including unwritten device memory |
-| `SAVETAP` | `"file",kind,…`, a block of `BASIC`, `CODE`, `NUMBERS`, `CHARS` or `HEADLESS` added to the file | Spectrum devices | TAP | the TAP file format (ZX Spectrum FAQ wiki, "TAP format"), via `format198x-sinclair-zx-spectrum-tap` | **done** for the kinded forms, with `EMPTYTAP`; the kindless whole-memory grammar remains |
+| `SAVETAP` | `"file",kind,…`, a block of `BASIC`, `CODE`, `NUMBERS`, `CHARS` or `HEADLESS` added to the file | Spectrum devices | TAP | the TAP file format (ZX Spectrum FAQ wiki, "TAP format"), via `format198x-sinclair-zx-spectrum-tap` | **done** for the kinded forms, with `EMPTYTAP`, and for `"file"[,start]`, the whole machine behind a loader (below) |
 | `SAVE3DOS` | `"file",start,length` | any device | span with a 128-byte +3DOS header | Amstrad, *ZX Spectrum +3 Manual*, Part 27, "Guide to +3DOS" (the +3DOS header record) | **done**, with the header written by `format198x-amstrad-cpc-dsk`; it also takes `[,type[,w2[,w3]]]` |
 | `SAVEAMSDOS` | `"file",start,length[,entry[,type]]` | any device | span with a 128-byte AMSDOS header | Marco Vieth, *CPCemu documentation* v1.6 beta (2001), section 7.7.3, AMSDOS header, which gives the checksum — community | **done**, with the header written by `format198x-amstrad-cpc-dsk` |
 | `SAVEDEV` | `"file",startPage,startOffset,length` | any device | raw device pages, no container | the device model (`docs/sjasmplus-device-model.md`) | **done** |
@@ -48,7 +48,7 @@ device columns are what the binary answered, not what its documentation says.
 | `SAVECPCSNA` | `"file"[,start]`; `[SAVECPCSNA] No start address defined` without one | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CPC SNA (256-byte header + 65,536) | Marco Vieth, *CPCemu documentation* v1.6 beta (2001), section 7.7.2, snapshot files — community | **done**, laid out by `format198x-amstrad-cpc-sna`; a comma with no start after it is refused, where SjASMPlus writes nothing and says nothing |
 | `SAVEHOB` | `"file","hobname",start,length` | any device | Hobeta (17-byte header, data padded to sectors: 273 bytes for a 1-byte span) | **none held** — Spectrumpedia mentions the format, no layout | acquisition |
 | `SAVETRD` | `"image",[\|&]"name.C",start,length[,autostart[,length without variables]]`; the image must already exist (`Error opening file`), which `EMPTYTRD` creates | any device | file appended to a TR-DOS disk image | the Sinclair Wiki's TR-DOS filesystem page, via `format198x-sinclair-zx-spectrum-trd` — community | **done**, with `EMPTYTRD`. The crate keeps the directory and the free space; Asm198x has SjASMPlus's rules for a name already there. A disk the program did not write is refused |
-| `SAVECDT` | `FULL\|EMPTY\|BASIC\|CODE\|HEADLESS "file","name",start,length` | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CDT (TZX with CPC block usage) | Amstrad, *CPC464 Firmware* (1984), sections 8.1 to 8.4, via `format198x-amstrad-cpc-cassette`; the TZX 1.20 specification, via `format198x-tzx` | **done**, all five forms; a screen mode past 2, and adding to a tape the program did not start, are refused. See "The `SAVECDT FULL` loader" |
+| `SAVECDT` | `FULL\|EMPTY\|BASIC\|CODE\|HEADLESS "file","name",start,length` | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CDT (TZX with CPC block usage) | Amstrad, *CPC464 Firmware* (1984), sections 8.1 to 8.4, via `format198x-amstrad-cpc-cassette`; the TZX 1.20 specification, via `format198x-tzx` | **done**, all five forms; a screen mode past 2, and adding to a tape the program did not start, are refused. See "The `SAVECDT FULL` and `SAVETAP` loaders" |
 | `SAVECPR` | `"file",size` with size 1–32 in 16 KiB units (`only a size from 1 (16KiB) to 32 (512KiB) is allowed`) | `AMSTRADCPCPLUS` only | CPR (RIFF `AMS!` cartridge: 16,404 bytes for one bank) | the project's reference notes on CPC formats (unpublished) §CPR — community | **done** (#563); the device itself landed with #538, and an empty Plus cartridge is all zeros, so #318 does not apply |
 | `SAVENEX` | `OPEN\|CORE\|CFG\|BAR\|SCREEN\|BANK\|AUTO\|CLOSE …` — a stateful builder across several lines | `ZXSPECTRUMNEXT` only | NEX | **none held** — the held NeXT-computer material is for the NeXT, not the Spectrum Next | acquisition of the NEX specification, then its own record: it is a grammar, not one directive |
 
@@ -68,7 +68,7 @@ Ordered by what is already held, not by demand:
    header was already held.
 5. `SAVENEX` — after acquisition, under its own record.
 
-## The `SAVECDT FULL` loader
+## The `SAVECDT FULL` and `SAVETAP` loaders
 
 `SAVECDT FULL` puts a machine-code loader on the tape, one for the CPC 464 and
 one for the 6128. The loader is a program, not a file layout, so rule 2 does
@@ -80,6 +80,11 @@ published crate and the binaries. The file is
 `crates/asm198x/src/cdt_loader.rs`, which also holds the BASIC program that
 starts them, and `LICENSE-SJASMPLUS` is the copy that goes in the archives and
 the npm packages.
+
+`SAVETAP "file"[,start]` does the same for a ZX Spectrum, with one loader for
+the 48K, one for the 128K and one for the larger machines. They follow the same
+rule, in `crates/asm198x/src/tape_loaders.rs`. The largest holds a memory
+driver SjASMPlus credits to Pawel/RS and Creator, and the credit stays with it.
 
 The alternative was to refuse `FULL` and add only the other four forms, which
 would have kept third-party code out but left the word unfinished.
