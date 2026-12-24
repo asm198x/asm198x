@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.116](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.115...asm198x-v0.0.116) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* write Intel HEX and export files, and read Hobeta files
+
+### Dependencies
+
+- *(deps)* use lang198x-z80-asm 0.3.67
+
 ## [0.0.115](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.114...asm198x-v0.0.115) - 2026-12-24
 
 ### Added
