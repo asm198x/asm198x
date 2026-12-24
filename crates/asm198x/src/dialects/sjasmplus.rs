@@ -356,14 +356,7 @@ pub const DIRECTIVES: &[Directive] = &[
         id: "unsupported-sjasmplus",
         pattern: Pattern::Sigilled {
             sigil: '.',
-            names: &[
-                "binary",
-                "encoding",
-                "inctrd",
-                "insert",
-                "savehob",
-                "shellexec",
-            ],
+            names: &["encoding", "shellexec"],
             required: false,
         },
         category: Category::KnownUnsupported,

@@ -1,11 +1,14 @@
-//! The TR-DOS disks SjASMPlus's `EMPTYTRD` and `SAVETRD` write.
+//! The TR-DOS disks SjASMPlus's `EMPTYTRD` and `SAVETRD` write and `INCTRD`
+//! reads, and the Hobeta files `SAVEHOB` writes.
 //!
 //! `format198x-sinclair-zx-spectrum-trd` has the disk and its directory, with
 //! their sources. What is here is what SjASMPlus 1.24.0 does with a file of a
 //! name the disk already has, and its messages.
 
-use format198x_sinclair_zx_spectrum_trd::{Disk, EditError, Geometry, decode};
-use lang198x_z80_asm::lower::TrDosMode;
+use format198x_sinclair_zx_spectrum_trd::{
+    Disk, EditError, Geometry, SECTOR_SIZE, decode, directory, hobeta_header,
+};
+use lang198x_z80_asm::lower::{TrDosLookup, TrDosMode, TrDosName};
 
 /// A file for a disk, with its values worked out.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +74,54 @@ pub(crate) fn saved(
     }
     let duplicate = file.mode == TrDosMode::Add && last.is_some();
     Ok((disk.image().as_bytes().to_vec(), duplicate))
+}
+
+/// Where the file `name` is on `disk`, whose unused end may be left out.
+pub(crate) fn found(disk: &[u8], name: &TrDosName) -> TrDosLookup {
+    let Ok(mut entries) = directory(disk) else {
+        return TrDosLookup::NotADisk;
+    };
+    let name = &name.bytes[..if name.long { 11 } else { 9 }];
+    match entries.find(|entry| entry.bytes.starts_with(name)) {
+        Some(entry) => TrDosLookup::Found {
+            offset: entry.offset(),
+            length: usize::from(entry.length()),
+        },
+        None => TrDosLookup::NotFound,
+    }
+}
+
+/// The header of a Hobeta file of `length` bytes from `start`, or up to $FFFF
+/// if there are not that many, and how many bytes follow it: whole sectors,
+/// as far as memory goes.
+pub(crate) fn hobeta(name: &[u8; 9], start: i64, length: i64) -> Result<([u8; 17], i64), String> {
+    if start < 0x4000 {
+        return Err("[SAVEHOB] Values less than 4000h are not allowed".to_owned());
+    }
+    if start > 0xFFFF {
+        return Err("[SAVEHOB] Values more than FFFFh are not allowed".to_owned());
+    }
+    if length < 0 {
+        return Err("[SAVEHOB] Negative values are not allowed".to_owned());
+    }
+    let most = 0x1_0000 - start;
+    let length = if length == 0 || length > most {
+        most
+    } else {
+        length
+    };
+    let sectors = (length + SECTOR_SIZE as i64 - 1) / SECTOR_SIZE as i64;
+    let mut entry = [0; 14];
+    entry[..9].copy_from_slice(name);
+    // A BASIC program has its length here.
+    let first = if name[8] == b'B' { length } else { start };
+    entry[9..11].copy_from_slice(&(first as u16).to_le_bytes());
+    entry[11..13].copy_from_slice(&(length as u16).to_le_bytes());
+    entry[13] = sectors as u8;
+    Ok((
+        hobeta_header(&entry),
+        most.min(sectors * SECTOR_SIZE as i64),
+    ))
 }
 
 /// What SjASMPlus says of an error.

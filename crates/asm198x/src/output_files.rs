@@ -76,6 +76,14 @@ pub(crate) enum FileOp {
     /// `SAVETAP` with no kind of block: start a ZX Spectrum tape file with the
     /// whole machine on it, to start at `start`. The engine does this.
     TapeMachine { name: String, start: u16 },
+    /// `SAVEHOB`: write `length` bytes of the 64K the CPU sees, from `start`
+    /// on, after `header`. The engine does this.
+    Hobeta {
+        name: String,
+        header: [u8; 17],
+        start: i64,
+        length: i64,
+    },
     /// `EMPTYTRD`: write a TR-DOS disk with nothing on it but its label.
     EmptyTrDos { name: String, label: [u8; 8] },
     /// `SAVETRD`: put `file` on a TR-DOS disk the program has written. The
@@ -215,6 +223,7 @@ impl OutputFiles {
             | FileOp::Pages { .. }
             | FileOp::Plus3Dos { .. }
             | FileOp::Amsdos { .. }
+            | FileOp::Hobeta { .. }
             | FileOp::CpcTape { .. }
             | FileOp::Tap { .. }
             | FileOp::TapeMachine { .. }

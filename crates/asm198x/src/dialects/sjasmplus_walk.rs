@@ -1795,6 +1795,25 @@ impl Walk {
                 let (entry, file_type) = (given(entry, 0)?, given(file_type, 2)?);
                 self.amsdos_saved(name, start, length, entry, file_type)?
             }
+            FileCommand::Hobeta {
+                name,
+                header,
+                start,
+                length,
+            } => {
+                let start = self.read(start)?;
+                let length = length.as_ref().map_or(Ok(0), |length| self.read(length))?;
+                if !self.last() {
+                    return Ok(FileOp::Nothing);
+                }
+                let (header, length) = trdos::hobeta(header, start, length)?;
+                FileOp::Hobeta {
+                    name: name.clone(),
+                    header,
+                    start,
+                    length,
+                }
+            }
             FileCommand::EmptyTrDos { name, label } => FileOp::EmptyTrDos {
                 name: name.clone(),
                 label: *label,
@@ -2478,6 +2497,10 @@ impl Walk {
 }
 
 impl Known for Walk {
+    fn trdos_file(&self, disk: &[u8], name: &TrDosName) -> lower::TrDosLookup {
+        trdos::found(disk, name)
+    }
+
     fn defined(&self, name: &str) -> bool {
         self.symbols.contains_key(name)
     }
