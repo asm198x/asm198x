@@ -67,6 +67,7 @@ mod sjasm_symbols;
 mod sna;
 mod symbol_export;
 mod tape;
+mod trdos;
 // The multi-file source model (language-surface U1): the loader seam
 // (filesystem + in-memory), the FileId-allocating source map, and the include
 // graph. Public as a module (not flattened into the crate root): consumers

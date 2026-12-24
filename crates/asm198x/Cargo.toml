@@ -38,6 +38,7 @@ format198x-amstrad-cpc-sna = { workspace = true }
 format198x-commodore-c64-prg = { workspace = true }
 format198x-sinclair-zx-spectrum-sna = { workspace = true }
 format198x-sinclair-zx-spectrum-tap = { workspace = true }
+format198x-sinclair-zx-spectrum-trd = { workspace = true }
 format198x-tzx = { workspace = true }
 # version (lockstep with the workspace) is required so `cargo package` can
 # verify the manifest — release-plz runs it to compute the release diff, and
@@ -47,7 +48,7 @@ isa = { package = "isa198x", version = "0.1.23" }
 # PasmoNext 0.1.3's front end: parser, expander and line lowering. The walk in
 # `dialects/pasmo_walk.rs` drives it. 0.3.10 adds SjASMPlus 1.24.0's runner,
 # which `dialects/sjasmplus_walk.rs` drives behind a hidden entry point.
-lang198x-z80-asm = { version = "0.3.58", features = ["ir"] }
+lang198x-z80-asm = { version = "0.3.59", features = ["ir"] }
 lang198x-ca65 = { version = "0.0.39", features = ["ir"] }
 isa-disasm = { package = "isa198x-disasm", version = "0.1.23" }
 # Machine facts shared with Emu198x: per-region memory wait states, which
