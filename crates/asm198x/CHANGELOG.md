@@ -11,8 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* write SAVEAMSDOS files
-- *(sjasmplus)* write SAVEDEV and SAVE3DOS files
+- **SjASMPlus `SAVEDEV` and `SAVE3DOS`.** `SAVEDEV` writes any span of a
+  device's pages, whichever are mapped in. `SAVE3DOS` writes a Spectrum +3 disk
+  file: a program, an array or CODE, with its header. Both save the memory as
+  it stands at their line, and match SjASMPlus 1.24.0's files byte for byte
+  ([#1318](https://github.com/asm198x/asm198x/pull/1318)).
+- **SjASMPlus `SAVEAMSDOS`.** It writes a span of memory as an Amstrad CPC disk
+  file, with its AMSDOS header, start address and file type. The files match
+  SjASMPlus 1.24.0's byte for byte
+  ([#1320](https://github.com/asm198x/asm198x/pull/1320)).
 
 ## [0.0.107](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.106...asm198x-v0.0.107) - 2026-12-24
 
