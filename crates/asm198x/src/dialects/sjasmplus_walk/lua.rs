@@ -271,7 +271,7 @@ where
                     .unwrap_or(false)
                     .then(|| self.runner.argument_text(&name))
                     .flatten()
-                    .or_else(|| self.runner.define_text(&name))
+                    .or_else(|| self.runner.read_define(self.block, &name))
                     .map(Text)
                     .into_lua_multi(lua)
             }
@@ -417,7 +417,9 @@ where
     /// the script goes on. What it makes counts against the script's limits.
     fn inject(&mut self, text: &str) -> mlua::Result<()> {
         let (emitted, lines) = (self.walk.emitted, self.walk.lines);
-        self.runner.inject(self.block, text);
+        // A call from outside the script's text has only the block's line.
+        let line = self.here.line.max(self.block.first_line());
+        self.runner.inject_at(self.block, line, text);
         // A macro called from here may run a script of its own.
         let giving = (
             self.here.clone(),
