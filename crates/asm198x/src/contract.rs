@@ -154,7 +154,9 @@ pub struct AssemblyResult {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct SectionDebug {
-    /// Debug198x section identity and optional CPU base, unchanged from the sidecar.
+    /// Debug198x section identity and optional CPU base. A section in a
+    /// switched bank keeps its base here, where the sidecar names the bank
+    /// instead.
     pub section: debug198x::Section,
     /// Byte offset of the section in the linked output, absent for reservations.
     #[serde(default)]

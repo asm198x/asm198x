@@ -39,16 +39,36 @@ with `$00`. The segments land where the NROM layout puts them — `CODE` at
 `$8000`, `VECTORS` at `$FFFA`, `ZEROPAGE` at `$00`, with `OAM` and `BSS`
 occupying RAM rather than the file.
 
-**The layout is fixed, not read from a config.** There is no `.cfg` parser and
-no object-file format here: one NROM configuration, encoded directly, assembled
-and linked in memory in a single pass. That is a deliberate boundary rather than
-an unfinished one — the whole NES curriculum links with the same config, so a
-general linker would be machinery with one caller. A second config is the point
-at which generalising becomes worth it, and it has not arrived.
+**That is the layout you get without asking.** A project with its own ld65
+configuration passes it with `-C`, and its segments go where that says. There is
+still no object-file format here: the program is assembled and linked in memory.
 
 What this buys you is that the ROM is comparable: it is checked byte-for-byte
 against real `ca65 + ld65` output, which a hand-rolled layout could not be. The
 figures are on [Why asm198x](../why.md).
+
+### Bank-switched cartridges
+
+A larger cartridge gives several banks the same address and switches between
+them. The configuration has a memory area for each bank. On a UxROM board, the
+switched banks start at `$8000` and the last one is fixed at `$C000`:
+
+```text
+MEMORY {
+    HEADER: start = $0000, size = $0010, fill = yes;
+    BANK0:  start = $8000, size = $4000, fill = yes, fillval = $FF, bank = 0;
+    BANK1:  start = $8000, size = $4000, fill = yes, fillval = $FF, bank = 1;
+    FIXED:  start = $C000, size = $4000, fill = yes, fillval = $FF, bank = 2;
+}
+```
+
+The areas go into the ROM in that order. `.bank(label)` gives the `bank` of the
+area a label is in, so the code that switches banks doesn't need the number
+written out: `ldy #<.bank(draw)`. A program too big for its bank is an error.
+
+Two banks at `$8000` mean one address has two meanings, so the `--debug` file
+says which bank each routine is in. A debugger can then show the right source
+line for whichever bank is switched in.
 
 ## Amiga: hunks, and who chooses the addresses
 

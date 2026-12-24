@@ -1093,6 +1093,7 @@ fn assemble_core(
     Ok((
         out,
         DebugCaptureMulti {
+            windows: BTreeMap::new(),
             cycle_coverage,
             file_offsets: BTreeMap::new(),
             cycles,

@@ -9,6 +9,9 @@
 //! its bytes went. A segment with no bytes in the file, such as `ZEROPAGE`
 //! or `BSS`, keeps its labels but has no lines.
 //!
+//! A segment in a switched bank shares its addresses with other banks, so
+//! the record also says which bank it is in.
+//!
 //! ld65 drops what a `bss` or `zp` segment holds, and warns once for each
 //! such segment that holds a byte other than zero. The warning is given at
 //! the first line that made one.
@@ -17,7 +20,7 @@ use std::collections::BTreeMap;
 
 use super::{Linked, Opened};
 use crate::contract::AssemblyResult;
-use crate::dialects::ca65_layout::{Layout, ResolvedSeg, area_usage};
+use crate::dialects::ca65_layout::{Layout, ResolvedSeg, Window, area_usage};
 use crate::engine::{Assembly, DebugData, SectionRecord, Warning};
 use crate::listing::DebugCaptureMulti;
 
@@ -43,11 +46,15 @@ pub(crate) fn result(
             .enumerate()
             .filter_map(|(id, seg)| Some((id as debug198x::SectionId, seg.file_at? as u64)))
             .collect(),
+        windows: BTreeMap::new(),
         sections: Vec::new(),
         symbols: Vec::new(),
         lines: Vec::new(),
         cycles: Vec::new(),
     };
+    let windows: Vec<Option<Window>> = (0..resolved.segs.len())
+        .map(|index| layout.window(resolved, index))
+        .collect();
     let mut spans = Spans {
         next: resolved.segs.len(),
         last: BTreeMap::new(),
@@ -98,7 +105,19 @@ pub(crate) fn result(
             );
         }
     }
-    sections.extend(spans.sections);
+    let layout_sections = sections
+        .iter()
+        .map(|section| (section, section.id as usize));
+    let org_sections = (spans.sections.iter()).map(|(section, segment)| (section, *segment));
+    capture.windows = layout_sections
+        .chain(org_sections)
+        .filter_map(|(section, segment)| {
+            let window = windows[segment]?;
+            let switched = window.contains(section.base?);
+            switched.then_some((section.id, window))
+        })
+        .collect();
+    sections.extend(spans.sections.into_iter().map(|(section, _)| section));
     capture.sections = sections;
     // Constants come first, by name, and then labels as the program made
     // them.
@@ -167,7 +186,8 @@ struct Spans {
     /// The last one each segment made: its number, where in the segment it
     /// starts, and its address there.
     last: BTreeMap<usize, (usize, i64, i64)>,
-    sections: Vec<debug198x::Section>,
+    /// Each one, and the number of the segment it is in.
+    sections: Vec<(debug198x::Section, usize)>,
 }
 
 impl Spans {
@@ -194,7 +214,7 @@ impl Spans {
         }
         let span = self.next;
         self.next += 1;
-        self.sections.push(section(span, seg, logical as u64));
+        self.sections.push((section(span, seg, logical as u64), id));
         if let Some(at) = seg.file_at {
             file_offsets.insert(span as debug198x::SectionId, at as u64 + physical as u64);
         }
