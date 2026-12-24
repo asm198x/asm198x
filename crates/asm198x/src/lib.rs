@@ -1924,21 +1924,7 @@ pub fn assemble_sjasmplus_files(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    assemble_files(
-        &dialects::Sjasmplus {
-            z80n: false,
-            lang198x: true,
-            raw: true,
-            settled: Default::default(),
-        },
-        source,
-        input_path,
-        loader,
-    )
-    .map_err(|mut failed| {
-        failed.error = sjasmplus_error(failed.error);
-        failed
-    })
+    assemble_sjasmplus_bytes(source.as_bytes(), input_path, loader)
 }
 
 /// As [`assemble_sjasmplus_files`], targeting the ZX Spectrum Next (Z80N).
@@ -1950,21 +1936,61 @@ pub fn assemble_sjasmplus_next_files(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    assemble_files(
-        &dialects::Sjasmplus {
-            z80n: true,
-            lang198x: true,
-            raw: true,
-            settled: Default::default(),
-        },
-        source,
-        input_path,
-        loader,
-    )
-    .map_err(|mut failed| {
-        failed.error = sjasmplus_error(failed.error);
-        failed
-    })
+    assemble_sjasmplus_next_bytes(source.as_bytes(), input_path, loader)
+}
+
+/// [`assemble_sjasmplus_files`] for a program read from `bytes`, as SjASMPlus
+/// reads source: as bytes, which need not be UTF-8. A string holds the bytes
+/// it was written with, so `"é"` is $E9 in a Latin-1 file and $C3 $A9 in a
+/// UTF-8 one, and included files are read as bytes too. Messages and listings
+/// show a file as UTF-8 when it is.
+///
+/// # Errors
+/// As [`assemble_sjasmplus_files`], and a file that starts with a UTF-16 or
+/// UTF-32 byte order mark is refused, as SjASMPlus refuses it.
+pub fn assemble_sjasmplus_bytes(
+    bytes: &[u8],
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+) -> Result<AssemblyResult, MultiFileError> {
+    sjasmplus_from_bytes(bytes, input_path, loader, false, true)
+}
+
+/// As [`assemble_sjasmplus_bytes`], targeting the ZX Spectrum Next (Z80N).
+///
+/// # Errors
+/// As [`assemble_sjasmplus_bytes`].
+pub fn assemble_sjasmplus_next_bytes(
+    bytes: &[u8],
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+) -> Result<AssemblyResult, MultiFileError> {
+    sjasmplus_from_bytes(bytes, input_path, loader, true, true)
+}
+
+fn sjasmplus_from_bytes(
+    bytes: &[u8],
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+    z80n: bool,
+    raw: bool,
+) -> Result<AssemblyResult, MultiFileError> {
+    let dialect = dialects::Sjasmplus {
+        z80n,
+        lang198x: true,
+        raw,
+        settled: Default::default(),
+    };
+    source_map_from_bytes(&dialect, input_path, bytes.to_vec())
+        .map_err(|error| MultiFileError {
+            error,
+            source_map: Box::new(source::SourceMap::from_bytes(input_path, bytes.to_vec())),
+        })
+        .and_then(|map| assemble_mapped_files(&dialect, map, loader))
+        .map_err(|mut failed| {
+            failed.error = sjasmplus_error(failed.error);
+            failed
+        })
 }
 
 /// Assemble a **multi-file** pasmo program (language-surface U3): as
@@ -2083,21 +2109,7 @@ pub fn assemble_sjasmplus_lang198x_files(
     raw: bool,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    assemble_files(
-        &dialects::Sjasmplus {
-            z80n,
-            lang198x: true,
-            raw,
-            settled: Default::default(),
-        },
-        source,
-        input_path,
-        loader,
-    )
-    .map_err(|mut failed| {
-        failed.error = sjasmplus_error(failed.error);
-        failed
-    })
+    sjasmplus_from_bytes(source.as_bytes(), input_path, loader, z80n, raw)
 }
 
 /// Format PasmoNext 0.1.3 source (`asm198x fmt`), with Lang198x's

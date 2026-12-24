@@ -83,7 +83,7 @@ impl<S: Z80Syntax> SjasmEval<'_, S> {
         // callback exception with pcall/coroutine.resume.
         let mut host_failure = None;
         let first_statement = out.len();
-        let result = runtime.execute(&source, &name, |lua, method, args| {
+        let result = runtime.execute(source.as_bytes(), &name, |lua, method, args| {
             let result = self.lua_call(lua, &method, args, node, out);
             if let Err(error) = &result {
                 host_failure.get_or_insert_with(|| error.to_string());
