@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.119](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.118...asm198x-v0.0.119) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* write loading screens and the rest of SAVENEX
+
 ## [0.0.118](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.117...asm198x-v0.0.118) - 2026-12-24
 
 ### Fixed
