@@ -11,7 +11,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(sjasmplus)* answer IFUSED and keep device memory under padding
+- **SjASMPlus `IFUSED` and `IFNUSED`.** They always answered that a label was not used, so the code behind `IFUSED` was left out without a warning. They now answer as SjASMPlus does. ([#1328](https://github.com/asm198x/asm198x/pull/1328))
+- **SjASMPlus padding in device memory.** Structure and `ALIGN` padding with no fill byte now leaves the memory as it was, instead of writing zeros over it. ([#1328](https://github.com/asm198x/asm198x/pull/1328))
+- **SjASMPlus `$` at the end of memory.** After the byte at $FFFF, `$` is now $10000 with a device, so a size worked out from it is right. ([#1328](https://github.com/asm198x/asm198x/pull/1328))
 
 ## [0.0.110](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.109...asm198x-v0.0.110) - 2026-12-24
 

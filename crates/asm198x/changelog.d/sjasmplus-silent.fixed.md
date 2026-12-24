@@ -1,3 +1,0 @@
-- **SjASMPlus `IFUSED` and `IFNUSED`.** They always answered that a label was not used, so the code behind `IFUSED` was left out without a warning. They now answer as SjASMPlus does. ([#1328](https://github.com/asm198x/asm198x/pull/1328))
-- **SjASMPlus padding in device memory.** Structure and `ALIGN` padding with no fill byte now leaves the memory as it was, instead of writing zeros over it. ([#1328](https://github.com/asm198x/asm198x/pull/1328))
-- **SjASMPlus `$` at the end of memory.** After the byte at $FFFF, `$` is now $10000 with a device, so a size worked out from it is right. ([#1328](https://github.com/asm198x/asm198x/pull/1328))
