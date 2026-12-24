@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.113](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.112...asm198x-v0.0.113) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* add to tapes with SAVETAP, and write EMPTYTAP
+
 ## [0.0.112](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.111...asm198x-v0.0.112) - 2026-12-24
 
 ### Fixed
