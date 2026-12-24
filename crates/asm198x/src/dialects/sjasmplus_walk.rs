@@ -684,6 +684,7 @@ impl Walk {
         mut out: Option<&mut Output>,
     ) -> Result<(), AsmError> {
         self.pc = 0;
+        self.filled = None;
         self.emitted = 0;
         self.file_open = false;
         self.tape_open = false;

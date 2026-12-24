@@ -13,6 +13,12 @@ type Measured = (
 );
 
 const WRITES: &[Measured] = &[
+    // The page `n` moves on to is forgotten before the next pass.
+    (
+        " device zxspectrumnext\n org $c000\n db 1\n mmu 6 n,20,$dfff\n db 2\n mmu 6,0\n savebin \"a\",$c000,1\n",
+        &[("a", "01")],
+        &[],
+    ),
     (
         " device zxspectrumnext\n org $8000\n mmu 0,5\n db 1\n savebin \"a\",0,2\n",
         &[("a", "0000")],
