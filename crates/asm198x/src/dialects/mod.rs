@@ -70,6 +70,6 @@ pub(crate) fn record_include(
     map.set_included_from(id, from, line);
     if let Some(path) = map.path(id) {
         // The file has been read once, so a failure now changes nothing.
-        let _ = loader.load_text_at(path, map.path(from), line);
+        let _ = loader.load_bytes_at(path, map.path(from), line);
     }
 }

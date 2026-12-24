@@ -403,6 +403,11 @@ pub(crate) struct Sjasmplus {
 const RAW_ONLY: &str = "ORG does not pad output file";
 
 impl Dialect for Sjasmplus {
+    /// SjASMPlus reads source as bytes. The old layer reads text.
+    fn reads_bytes(&self) -> bool {
+        self.lang198x
+    }
+
     fn fixed_rebinds_assignment(&self) -> bool {
         true
     }

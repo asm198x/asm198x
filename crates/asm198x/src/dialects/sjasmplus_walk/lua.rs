@@ -12,9 +12,9 @@
 //! calls, which reach outside the assembly, are refused.
 
 use lang198x_z80_asm::expand::ActiveLine;
-use lang198x_z80_asm::expand::sjasmplus::{LuaBlock, LuaPass, Runner};
+use lang198x_z80_asm::expand::sjasmplus::{LuaBlock, LuaPass, Runner, source};
 use lang198x_z80_asm::lower::Warning as Named;
-use mlua::{FromLuaMulti, IntoLuaMulti, Lua, MultiValue};
+use mlua::{FromLua, FromLuaMulti, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue, Value};
 
 use super::{Binaries, Kind, Output, Paging, Symbol, Walk, locate, statement};
 use crate::dialects::sjasmplus::is_device;
@@ -91,7 +91,8 @@ impl Walk {
         // Blank lines before the script make its lines count from the top of
         // the file, in Lua's own messages too.
         let first = block.first_line().saturating_sub(1) as usize;
-        let source = format!("{}{}", "\n".repeat(first), block.script());
+        let code = format!("{}{}", "\n".repeat(first), block.script());
+        let code = source::to_bytes(&code);
         let emitted = self.emitted;
         let mut script = Script {
             walk: &mut *self,
@@ -107,7 +108,7 @@ impl Walk {
             here: at.clone(),
             failure: None,
         };
-        let result = runtime.execute(&source, &format!("@{path}"), |lua, method, args| {
+        let result = runtime.execute(&code, &format!("@{path}"), |lua, method, args| {
             script.call(lua, &method, args)
         });
         if let Some(error) = script.failure {
@@ -218,11 +219,11 @@ where
     ) -> mlua::Result<MultiValue> {
         match method {
             "parse_line" => {
-                self.inject(&String::from_lua_multi(args, lua)?)?;
+                self.inject(&Text::from_lua_multi(args, lua)?.0)?;
                 ().into_lua_multi(lua)
             }
             "parse_code" => {
-                self.inject(&format!(" {}", String::from_lua_multi(args, lua)?))?;
+                self.inject(&format!(" {}", Text::from_lua_multi(args, lua)?.0))?;
                 ().into_lua_multi(lua)
             }
             "add_byte" => {
@@ -236,7 +237,7 @@ where
                 ().into_lua_multi(lua)
             }
             "calc" => {
-                let text = String::from_lua_multi(args, lua)?;
+                let text = Text::from_lua_multi(args, lua)?.0;
                 let value = self
                     .runner
                     .calculate(self.block, &text, &mut *self.walk)
@@ -244,14 +245,14 @@ where
                 (value as i32).into_lua_multi(lua)
             }
             "get_label" => {
-                let name = String::from_lua_multi(args, lua)?;
+                let name = Text::from_lua_multi(args, lua)?.0;
                 match self.runner.label_value(&name, &mut *self.walk) {
                     Ok(value) => value.into_lua_multi(lua),
                     Err(message) => self.fail(message, -1).into_lua_multi_with(lua),
                 }
             }
             "insert_label" => {
-                let (name, value) = <(String, i64)>::from_lua_multi(args, lua)?;
+                let (Text(name), value) = <(Text, i64)>::from_lua_multi(args, lua)?;
                 match self.runner.name_label(&name) {
                     Ok(name) => {
                         let defined = self.walk.insert_label(&name, value);
@@ -265,16 +266,17 @@ where
                 }
             }
             "get_define" => {
-                let (name, arguments) = <(String, Option<bool>)>::from_lua_multi(args, lua)?;
+                let (Text(name), arguments) = <(Text, Option<bool>)>::from_lua_multi(args, lua)?;
                 arguments
                     .unwrap_or(false)
                     .then(|| self.runner.argument_text(&name))
                     .flatten()
                     .or_else(|| self.runner.define_text(&name))
+                    .map(Text)
                     .into_lua_multi(lua)
             }
             "insert_define" => {
-                let (name, value) = <(String, Option<String>)>::from_lua_multi(args, lua)?;
+                let (Text(name), value) = <(Text, Option<Text>)>::from_lua_multi(args, lua)?;
                 let letter = |c: char| c.is_ascii_alphabetic() || c == '_';
                 if !name.starts_with(letter)
                     || !name.chars().all(|c| letter(c) || c.is_ascii_digit())
@@ -282,7 +284,8 @@ where
                     return false.into_lua_multi(lua);
                 }
                 let new = self.runner.define_text(&name).is_none();
-                self.runner.set_define(&name, &value.unwrap_or_default());
+                self.runner
+                    .set_define(&name, &value.map(|Text(value)| value).unwrap_or_default());
                 new.into_lua_multi(lua)
             }
             "get_modules" => self.runner.module().into_lua_multi(lua),
@@ -312,8 +315,8 @@ where
                 .map_or("NONE", |device| &device.spec.name)
                 .into_lua_multi(lua),
             "set_device" => {
-                let (name, ramtop) = <(Option<String>, Option<i64>)>::from_lua_multi(args, lua)?;
-                let name = name.unwrap_or_else(|| "NONE".to_owned());
+                let (name, ramtop) = <(Option<Text>, Option<i64>)>::from_lua_multi(args, lua)?;
+                let name = name.map_or_else(|| "NONE".to_owned(), |Text(name)| name);
                 let known = name.eq_ignore_ascii_case("NONE") || is_device(&name);
                 // One SjASMPlus does not know leaves no device set.
                 let line = match ramtop {
@@ -371,7 +374,7 @@ where
                     .into_lua_multi(lua)
             }
             "file_exists" => {
-                let name = String::from_lua_multi(args, lua)?;
+                let name = Text::from_lua_multi(args, lua)?.0;
                 (self.binaries)(&name, self.file)
                     .is_some()
                     .into_lua_multi(lua)
@@ -380,14 +383,14 @@ where
                 let stringify: mlua::Function = lua.globals().get("tostring")?;
                 let text = args
                     .into_iter()
-                    .map(|value| stringify.call::<String>(value))
+                    .map(|value| stringify.call::<Text>(value).map(|Text(text)| text))
                     .collect::<mlua::Result<Vec<_>>>()?
                     .join("\t");
                 self.warn(text, WarningKind::Note, at);
                 ().into_lua_multi(lua)
             }
             "warning" => {
-                let given = <(String, Option<String>)>::from_lua_multi(args, lua)?;
+                let given = <(Text, Option<Text>)>::from_lua_multi(args, lua)?;
                 self.warn(
                     format!("[LUA] {}", joined(given)),
                     WarningKind::Advisory,
@@ -396,7 +399,7 @@ where
                 ().into_lua_multi(lua)
             }
             "error" => {
-                let given = <(String, Option<String>)>::from_lua_multi(args, lua)?;
+                let given = <(Text, Option<Text>)>::from_lua_multi(args, lua)?;
                 Err(mlua::Error::runtime(joined(given)))
             }
             "exit" => Err(mlua::Error::runtime(
@@ -487,11 +490,28 @@ where
     }
 }
 
+/// Text a script gives or gets. Lua's strings are bytes, so one that is not
+/// UTF-8 is read as the source is.
+struct Text(String);
+
+impl FromLua for Text {
+    fn from_lua(value: Value, lua: &Lua) -> mlua::Result<Self> {
+        LuaString::from_lua(value, lua).map(|text| Self(source::text(&text.as_bytes())))
+    }
+}
+
+impl IntoLua for Text {
+    fn into_lua(self, lua: &Lua) -> mlua::Result<Value> {
+        lua.create_string(&*source::to_bytes(&self.0))?
+            .into_lua(lua)
+    }
+}
+
 /// `sj.error`'s and `sj.warning`'s text: the message, and the value if one
 /// is given.
-fn joined((message, value): (String, Option<String>)) -> String {
+fn joined((Text(message), value): (Text, Option<Text>)) -> String {
     match value {
-        Some(value) => format!("{message}: {value}"),
+        Some(Text(value)) => format!("{message}: {value}"),
         None => message,
     }
 }

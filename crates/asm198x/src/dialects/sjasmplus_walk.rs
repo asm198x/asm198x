@@ -19,6 +19,7 @@
 mod lua;
 mod relocate;
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -26,7 +27,7 @@ use std::rc::Rc;
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
 use lang198x_z80_asm::expand::sjasmplus::{
-    Defines, Evaluated, GlobalDevice, Host, Names, OpenDevice, Runner, SizeMark,
+    Defines, Evaluated, GlobalDevice, Host, Names, OpenDevice, Runner, SizeMark, source,
 };
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{
@@ -120,7 +121,8 @@ pub(crate) fn statements(source: &str, z80n: bool, raw: bool) -> Result<Walked, 
         None
     };
     Walk::new(z80n, raw)
-        .run(source, &mut load, &mut binaries)
+        .run(&source::text(source.as_bytes()), &mut load, &mut binaries)
+        .map(shown)
         .map_err(|mut error| {
             let named = |names: &RefCell<Vec<String>>, wording: &dyn Fn(&str) -> String| {
                 let names = names.borrow();
@@ -142,8 +144,20 @@ pub(crate) fn statements(source: &str, z80n: bool, raw: bool) -> Result<Walked, 
                      {what} automatically)"
                 );
             }
+            error.message = source::shown(&error.message).into_owned();
             error
         })
+}
+
+/// `walked` with its warnings as text to show: one may quote a byte of the
+/// source that is not UTF-8.
+fn shown((statements, mut warnings, settled): Walked) -> Walked {
+    for warning in &mut warnings {
+        if let Cow::Owned(message) = source::shown(&warning.message) {
+            warning.message = message;
+        }
+    }
+    (statements, warnings, settled)
 }
 
 /// Statements for the program whose root `map` holds, reading the files it
@@ -156,7 +170,10 @@ pub(crate) fn statements_multi(
     z80n: bool,
     raw: bool,
 ) -> Result<Walked, AsmError> {
-    let root = map.contents(FileId(0)).unwrap_or_default().to_owned();
+    let root = source::from_bytes(source_of(map, FileId(0)))
+        .map_err(|message| AsmError::new(0, message))?;
+    // SjASMPlus stops at a file in an encoding it does not read.
+    let unread = RefCell::new(None);
     let walk = Walk::new(z80n, raw);
     let files = Rc::clone(&walk.files);
     let includes = Rc::clone(&walk.includes);
@@ -170,7 +187,13 @@ pub(crate) fn statements_multi(
         paths
             .borrow_mut()
             .extend(map.path(id).map(|path| (id.0, path.to_owned())));
-        map.contents(id).map(str::to_owned)
+        source::from_bytes(source_of(map, id))
+            .map_err(|message| {
+                unread
+                    .borrow_mut()
+                    .get_or_insert(format!("{path}: {message}"));
+            })
+            .ok()
     };
     // SjASMPlus looks for a binary beside the file that asks for it.
     let mut binaries = |name: &str, from: FileId| {
@@ -179,7 +202,16 @@ pub(crate) fn statements_multi(
             .load_binary(name, paths.get(&from.0).map(String::as_str))
             .ok()
     };
-    let walked = walk.run(&root, &mut load, &mut binaries);
+    let walked = walk
+        .run(&root, &mut load, &mut binaries)
+        .map(shown)
+        .map_err(|mut error| {
+            error.message = source::shown(&error.message).into_owned();
+            if let Some(message) = unread.take() {
+                error.message = message;
+            }
+            error
+        });
     let mut found: Vec<_> = includes
         .borrow()
         .iter()
@@ -190,6 +222,12 @@ pub(crate) fn statements_multi(
         super::record_include(map, loader, FileId(id), from, line);
     }
     walked
+}
+
+/// The bytes file `id` holds: as read, in a map that reads bytes.
+fn source_of(map: &SourceMap, id: FileId) -> &[u8] {
+    map.bytes(id)
+        .unwrap_or_else(|| map.contents(id).unwrap_or_default().as_bytes())
 }
 
 /// A file the runner reads, by the path it opened it at.

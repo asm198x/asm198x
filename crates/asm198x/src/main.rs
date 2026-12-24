@@ -229,12 +229,13 @@ impl Assembler {
             Self::Cp1610 => Some(asm198x::assemble_cp1610_files),
             Self::Z8000 => Some(asm198x::assemble_z8000_files),
             Self::Z8001 => Some(asm198x::assemble_z8001_files),
-            Self::Sjasmplus { z80n: false } => Some(asm198x::assemble_sjasmplus_files),
-            Self::Sjasmplus { z80n: true } => Some(asm198x::assemble_sjasmplus_next_files),
             // Dispatched separately for non-flat assembly or dialect options.
-            Self::Ca65 { .. } | Self::Vasm | Self::Lwasm | Self::Rgbasm | Self::Pasmo { .. } => {
-                None
-            }
+            Self::Ca65 { .. }
+            | Self::Vasm
+            | Self::Lwasm
+            | Self::Rgbasm
+            | Self::Pasmo { .. }
+            | Self::Sjasmplus { .. } => None,
         }
     }
 }
@@ -261,7 +262,7 @@ fn lwasm_timestamp(explicit: Option<&str>) -> Result<Option<asm198x::LwasmTimest
 }
 fn assemble_flat(
     assembler: &Assembler,
-    source: &str,
+    (source, raw): (&str, &[u8]),
     input: &str,
     loader: &dyn asm198x::source::SourceLoader,
     options: &FlatOptions<'_>,
@@ -278,6 +279,12 @@ fn assemble_flat(
         }
         Assembler::Pasmo { z80n } => {
             asm198x::assemble_pasmo_files_with(source, input, loader, *z80n, options.pasmo)
+        }
+        Assembler::Sjasmplus { z80n: false } => {
+            asm198x::assemble_sjasmplus_bytes(raw, input, loader)
+        }
+        Assembler::Sjasmplus { z80n: true } => {
+            asm198x::assemble_sjasmplus_next_bytes(raw, input, loader)
         }
         Assembler::Rgbasm => {
             asm198x::assemble_rgbasm_files_with(source, input, loader, &options.rgblink)
@@ -1088,10 +1095,13 @@ fn run(args: &[String]) -> Result<String, String> {
         ));
     }
 
-    // ca65 reads source as bytes, so assembling it takes a file in any
+    // ca65 and SjASMPlus read source as bytes, so assembling it takes a file in any
     // 8-bit character set, shown as UTF-8 when it is; every other path
     // reads UTF-8 text.
-    let reads_bytes = matches!(assembler, Assembler::Ca65 { .. }) && !format;
+    let reads_bytes = matches!(
+        assembler,
+        Assembler::Ca65 { .. } | Assembler::Sjasmplus { .. }
+    ) && !format;
     let raw = std::fs::read(input)
         .map_err(|e| format!("cannot read {input}: {e}"))
         .and_then(|raw| match String::from_utf8(raw.clone()) {
@@ -1470,7 +1480,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let recorder = RecordingLoader::new(&loader);
     let assembly = assemble_flat(
         &assembler,
-        &source,
+        (&source, &raw),
         input,
         &recorder,
         &flat_options,
@@ -2649,7 +2659,7 @@ fn emit_json(
         }
         // Every flat dialect goes through its multi-file entry (the same
         // table as the human path); ca65/vasm are the arms above.
-        other => assemble_flat(other, source, input, &loader, flat_options, machine)
+        other => assemble_flat(other, (source, raw), input, &loader, flat_options, machine)
             .map_err(|e| capture_failure(&mut failure_files, e)),
     };
     // An explicit container is an artifact request even without `-o`. Plain

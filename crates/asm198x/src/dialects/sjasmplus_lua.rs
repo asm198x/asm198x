@@ -180,7 +180,7 @@ impl Runtime {
 
     pub(super) fn execute(
         &self,
-        source: &str,
+        source: &[u8],
         name: &str,
         mut host: impl FnMut(&Lua, String, MultiValue) -> mlua::Result<MultiValue>,
     ) -> mlua::Result<()> {
@@ -215,7 +215,7 @@ mod tests {
     use super::*;
 
     fn run(runtime: &Runtime, source: &str) -> mlua::Result<()> {
-        runtime.execute(source, "test", |_, _, _| Ok(MultiValue::new()))
+        runtime.execute(source.as_bytes(), "test", |_, _, _| Ok(MultiValue::new()))
     }
 
     #[test]
@@ -232,7 +232,7 @@ mod tests {
         run(&runtime, "saved = sj.add_byte; counter = 7").expect("first block");
         let mut values = Vec::new();
         runtime
-            .execute("saved(counter + 1)", "test", |_, method, args| {
+            .execute(b"saved(counter + 1)", "test", |_, method, args| {
                 assert_eq!(method, "add_byte");
                 values.push(args.front().cloned());
                 Ok(MultiValue::new())
