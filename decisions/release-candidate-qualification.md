@@ -5,7 +5,7 @@ was explicitly approved in the task conversation.
 
 Keep cargo-dist, at the version Cargo.toml pins, and its existing reusable
 package job. Qualification runs at the global-artifact stage after
-archives/installers exist, on all five native host targets. Required checks must succeed before GitHub hosting/publication.
+archives/installers exist, on every native host target. Required checks must succeed before GitHub hosting/publication.
 Failed, missing, skipped or cancelled qualification cannot count as success.
 
 The pinned generator allows skipped custom global jobs to reach hosting and
@@ -94,7 +94,7 @@ that GitHub found no runner for. By hand, that is `gh run rerun <id> --failed`.
 
 Since 2026-11-03, pull requests and pushes to `main` build and qualify the two
 Linux archives only. A release, and a manual run of the candidate workflow,
-still qualifies all five, and hosting still waits for every one of them, so no
+still qualifies every target, and hosting still waits for every one of them, so no
 archive is published unqualified. The macOS and Windows checks moved because
 GitHub's runners for them were slow and scarce: on asm198x#1037 the Intel Mac
 job ran past its 30-minute limit after qualifying, and Windows took 20 minutes.
@@ -106,3 +106,21 @@ archive's behaviour there, is found when a release is cut rather than when the
 change is merged. The release then stops before hosting, and the fix goes in
 as a normal pull request. The shared CI's macOS and Windows `cargo check` and
 the Lua job's macOS and Windows legs left pull requests at the same time.
+
+## macOS signing and the end of Intel Mac packages
+
+Since 2026-12-24 a release signs its macOS binary with a Developer ID and has
+Apple notarise it before any package is qualified or hosted.
+`scripts/macos-signing.sh` does this, and the wrapper calls it. dist's own
+template would give the signing secrets to every build job on every system, so
+the wrapper takes them out and passes them to the macOS steps alone. A missing
+secret, a wrong signature or a refusal from Apple stops the release.
+
+Running the candidate workflow by hand with `sign-macos` signs and notarises
+the same way without publishing. Use it after changing the certificate, the
+key or the script.
+
+The 198x family supports the latest three versions of macOS, and macOS 27 is
+the first that does not run on Intel. 0.0.106 is the last version with an
+Intel Mac package. The wrapper adds a notice saying so to the Homebrew
+formula, because Homebrew otherwise stops there with a stack trace.

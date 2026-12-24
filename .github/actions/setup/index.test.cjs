@@ -27,7 +27,7 @@ const platforms = [
   ['win32', 'x64', 'x86_64-pc-windows-msvc'],
 ];
 
-test('target selection follows the four shipped archives without emulation guesses', () => {
+test('target selection follows the shipped archives without emulation guesses', () => {
   for (const [platform, arch, target] of platforms) assert.equal(releaseAsset(platform, arch).target, target);
   for (const [platform, arch] of [['linux', 'arm64'], ['win32', 'arm64'], ['freebsd', 'x64']]) {
     assert.throws(() => releaseAsset(platform, arch), /no asm198x release archive/);
@@ -113,6 +113,14 @@ for (const failure of ['checksum', 'download', 'extract', 'version']) {
     if (failure === 'checksum' || failure === 'download') assert.equal(f.executed.length, 0);
   });
 }
+
+test('an Intel Mac is told the last version it can install', async t => {
+  const missing = async () => new Response('missing', { status: 404 });
+  const intel = await fixture(t, 'darwin', 'x64');
+  await assert.rejects(install({ ...intel, fetchImpl: missing }), /download failed \(404\).*last release for Intel Macs is 0\.0\.106/);
+  const arm = await fixture(t, 'darwin', 'arm64');
+  await assert.rejects(install({ ...arm, fetchImpl: missing }), error => /download failed/.test(error.message) && !/Intel/.test(error.message));
+});
 
 test('invalid input and unsupported runners do not download or write', async t => {
   const f = await fixture(t);

@@ -19,8 +19,8 @@ independent pins. Release tags predating this action do not contain it.
 by `v` or `asm198x-v`; it refuses `latest`, branches and version ranges. No
 source build or different-architecture fallback is attempted.
 
-Supported archives are macOS ARM64 and x86-64, Linux x86-64 GNU, and Windows
-x86-64 MSVC. The runtime must be compatible with that release binary. The
+Supported archives are macOS ARM64, Linux x86-64 GNU, and Windows x86-64
+MSVC, and macOS x86-64 up to version 0.0.106, the last built for Intel Macs. The runtime must be compatible with that release binary. The
 action uses GitHub's Node 24 action runtime and the runner's `tar` executable
 (including Windows' ZIP-capable tar); these are available on the tested
 standard hosted runners. Linux musl-only containers and unlisted architectures

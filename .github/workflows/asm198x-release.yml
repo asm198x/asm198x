@@ -142,6 +142,16 @@ jobs:
       - name: Install dependencies
         run: |
           ${{ matrix.packages_install }}
+      - name: Configure macOS signing
+        if: runner.os == 'macOS'
+        env:
+          CODESIGN_CERTIFICATE: ${{ secrets.CODESIGN_CERTIFICATE }}
+          CODESIGN_CERTIFICATE_PASSWORD: ${{ secrets.CODESIGN_CERTIFICATE_PASSWORD }}
+          CODESIGN_IDENTITY: ${{ secrets.CODESIGN_IDENTITY }}
+          NOTARYTOOL_KEY: ${{ secrets.NOTARYTOOL_KEY }}
+          NOTARYTOOL_KEY_ID: ${{ secrets.NOTARYTOOL_KEY_ID }}
+          NOTARYTOOL_ISSUER: ${{ secrets.NOTARYTOOL_ISSUER }}
+        run: scripts/macos-signing.sh configure
       - name: Build artifacts
         run: |
           # Actually do builds and make zips and whatnot
@@ -160,6 +170,16 @@ jobs:
           echo "EOF" >> "$GITHUB_OUTPUT"
 
           cp dist-manifest.json "$BUILD_MANIFEST_NAME"
+      - name: Notarise the macOS binary
+        if: runner.os == 'macOS'
+        env:
+          NOTARYTOOL_KEY: ${{ secrets.NOTARYTOOL_KEY }}
+          NOTARYTOOL_KEY_ID: ${{ secrets.NOTARYTOOL_KEY_ID }}
+          NOTARYTOOL_ISSUER: ${{ secrets.NOTARYTOOL_ISSUER }}
+        run: scripts/macos-signing.sh notarise
+      - name: Remove signing keychains
+        if: always() && runner.os == 'macOS'
+        run: scripts/macos-signing.sh cleanup
       - name: "Upload artifacts"
         uses: actions/upload-artifact@v7
         with:
@@ -344,6 +364,19 @@ jobs:
             filename=$(echo "$release" | jq '.artifacts[] | select(endswith(".rb"))' --raw-output)
             name=$(echo "$filename" | sed "s/\.rb$//")
             version=$(echo "$release" | jq .app_version --raw-output)
+
+            # Name the last version with an Intel Mac package; without this,
+            # Homebrew stops there with a stack trace.
+            tag="${name}-v0.0.106"
+            releases="https://github.com/${GITHUB_REPOSITORY}/releases"
+            {
+              echo '  if OS.mac? && Hardware::CPU.intel?'
+              echo "    url \"${releases}/download/${tag}/${name}-x86_64-apple-darwin.tar.xz\""
+              echo "    disable! date: \"2026-12-24\", because: \"no longer supports Intel Macs. The last version that does is 0.0.106: ${releases}/tag/${tag}\""
+              echo '  end'
+            } > "$RUNNER_TEMP/intel-mac.rb"
+            sed -i "/^  license \"/r $RUNNER_TEMP/intel-mac.rb" "Formula/${filename}"
+            [ "$(grep -c 'no longer supports Intel Macs' "Formula/${filename}")" = 1 ]
 
             export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"
             brew update

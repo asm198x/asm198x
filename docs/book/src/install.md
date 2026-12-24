@@ -5,7 +5,7 @@ Windows. Pick whichever of these suits you.
 
 ## Homebrew
 
-For macOS (Apple Silicon or Intel) and Linux (x86-64 or ARM64).
+For macOS (Apple silicon) and Linux (x86-64 or ARM64).
 
 ```sh
 brew install asm198x/tap/asm198x
@@ -38,10 +38,17 @@ put the binary on your `PATH`:
 | Target | Platform |
 |---|---|
 | `aarch64-apple-darwin` | macOS, Apple silicon |
-| `x86_64-apple-darwin` | macOS, Intel |
 | `x86_64-unknown-linux-gnu` | Linux, x86-64 |
 | `aarch64-unknown-linux-gnu` | Linux, ARM64 |
 | `x86_64-pc-windows-msvc` | Windows |
+
+The macOS binary is signed with a Developer ID and notarised by Apple. Run it
+from Terminal: macOS refuses to open a downloaded command-line program from
+Finder, signed or not.
+
+**Intel Macs.** [0.0.106](https://github.com/asm198x/asm198x/releases/tag/asm198x-v0.0.106)
+is the last version with a package for them. Later versions may still build
+from source, with `cargo install` below, but they are not tested there.
 
 ## Cargo
 
@@ -79,7 +86,8 @@ and version ranges are rejected.
 
 The action verifies the archive against its SHA-256 sidecar, checks the
 executable's version, and adds it to PATH for subsequent steps. It supports
-macOS ARM64 and x86-64, Linux x86-64, and Windows x86-64, requires no Rust toolchain or token, and uses
+macOS ARM64, Linux x86-64, and Windows x86-64, and macOS x86-64 up to version
+0.0.106. It requires no Rust toolchain or token, and uses
 the Node 24 action runtime and the hosted runner's `tar`. The checksum is an
 integrity check against the release, not an independent publisher signature.
 See the [setup action reference](https://github.com/asm198x/asm198x/tree/main/.github/actions/setup)

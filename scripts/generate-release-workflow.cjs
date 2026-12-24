@@ -1,7 +1,8 @@
 'use strict';
 // cargo-dist (still in 0.34) permits skipped custom jobs to reach hosting. Keep
 // its full generated workflow, then require qualification, guard the producer
-// lock, and make hosting attach and verify the release manifest.
+// lock, sign and notarise on macOS alone, make hosting attach and verify the
+// release manifest, and tell Homebrew's Intel Mac users which version to use.
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
@@ -55,6 +56,50 @@ function hostManifest(text) {
   for (const anchor of [cleanup, releaseCreate]) assert.equal(text.split(anchor).length, 2, 'cargo-dist host template changed; review the manifest guard');
   return text.replace(cleanup, cleanup + copyManifest).replace(releaseCreate, releaseCreate + checkHosted);
 }
+// With macos-sign on, cargo-dist gives the signing secrets to every build job on
+// every system, and does not notarise. Pass them to the macOS steps alone, and
+// have scripts/macos-signing.sh do the rest.
+const signingSecrets = ['CODESIGN_CERTIFICATE', 'CODESIGN_CERTIFICATE_PASSWORD', 'CODESIGN_IDENTITY'];
+const notarySecrets = ['NOTARYTOOL_KEY', 'NOTARYTOOL_KEY_ID', 'NOTARYTOOL_ISSUER'];
+const secretLines = (names, indent) => names.map(name => `${indent}${name}: \${{ secrets.${name} }}\n`).join('');
+const jobSecrets = secretLines(signingSecrets, '      ');
+const buildStep = '      - name: Build artifacts\n';
+const localUpload = '      - name: "Upload artifacts"\n        uses: actions/upload-artifact@v7\n        with:\n          name: artifacts-build-local-';
+const configureSigning = "      - name: Configure macOS signing\n        if: runner.os == 'macOS'\n        env:\n"
+  + secretLines([...signingSecrets, ...notarySecrets], '          ') + '        run: scripts/macos-signing.sh configure\n';
+const notarise = "      - name: Notarise the macOS binary\n        if: runner.os == 'macOS'\n        env:\n"
+  + secretLines(notarySecrets, '          ') + '        run: scripts/macos-signing.sh notarise\n'
+  + "      - name: Remove signing keychains\n        if: always() && runner.os == 'macOS'\n        run: scripts/macos-signing.sh cleanup\n";
+function signMacos(text) {
+  for (const anchor of [jobSecrets, buildStep, localUpload]) assert.equal(text.split(anchor).length, 2, 'cargo-dist signing template changed; review macOS signing');
+  return text.replace(jobSecrets, '').replace(buildStep, () => configureSigning + buildStep)
+    .replace(localUpload, () => notarise + localUpload);
+}
+// The formula cargo-dist writes has no download for an Intel Mac, and Homebrew
+// then stops with "formula requires at least a URL" and a stack trace. Add a
+// notice naming the last version that has one.
+const lastIntelMac = '0.0.106';
+const brewUpdate = '            export PATH="/home/linuxbrew/.linuxbrew/bin:$PATH"\n            brew update\n';
+const intelNotice = [
+  '            # Name the last version with an Intel Mac package; without this,',
+  '            # Homebrew stops there with a stack trace.',
+  `            tag="\${name}-v${lastIntelMac}"`,
+  '            releases="https://github.com/${GITHUB_REPOSITORY}/releases"',
+  '            {',
+  "              echo '  if OS.mac? && Hardware::CPU.intel?'",
+  '              echo "    url \\"${releases}/download/${tag}/${name}-x86_64-apple-darwin.tar.xz\\""',
+  `              echo "    disable! date: \\"2026-12-24\\", because: \\"no longer supports Intel Macs. The last version that does is ${lastIntelMac}: \${releases}/tag/\${tag}\\""`,
+  "              echo '  end'",
+  '            } > "$RUNNER_TEMP/intel-mac.rb"',
+  '            sed -i "/^  license \\"/r $RUNNER_TEMP/intel-mac.rb" "Formula/${filename}"',
+  '            [ "$(grep -c \'no longer supports Intel Macs\' "Formula/${filename}")" = 1 ]',
+  '',
+  '',
+].join('\n');
+function noticeIntelMacs(text) {
+  assert.equal(text.split(brewUpdate).length, 2, 'cargo-dist Homebrew template changed; review the Intel Mac notice');
+  return text.replace(brewUpdate, () => intelNotice + brewUpdate);
+}
 function run(command, args, cwd) {
   const p = spawnSync(command, args, { cwd, encoding: 'utf8', timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
   if (p.error) throw p.error;
@@ -79,10 +124,10 @@ function generate(root, check) {
     assert.equal(config.split('allow-dirty = ["ci"]').length, 2);
     fs.writeFileSync(cargo, config.replace('allow-dirty = ["ci"]', 'allow-dirty = []'));
     run('dist', ['generate', '--mode', 'ci'], temporary);
-    const result = hostManifest(lockBuild(tighten(fs.readFileSync(path.join(temporary, workflow), 'utf8').replaceAll('\r\n', '\n'))));
+    const result = noticeIntelMacs(signMacos(hostManifest(lockBuild(tighten(fs.readFileSync(path.join(temporary, workflow), 'utf8').replaceAll('\r\n', '\n'))))));
     if (check) assert.equal(fs.readFileSync(path.join(root, workflow), 'utf8').replaceAll('\r\n', '\n'), result, 'Release workflow is stale; run node scripts/generate-release-workflow.cjs');
     else fs.writeFileSync(path.join(root, workflow), result);
   } finally { fs.rmSync(temporary, { recursive: true, force: true }); }
 }
-module.exports = { tighten, generate, permissive, required, lockBuild, buildCommand, guardedBuild, hostManifest, cleanup, releaseCreate };
+module.exports = { tighten, generate, permissive, required, lockBuild, buildCommand, guardedBuild, hostManifest, cleanup, releaseCreate, signMacos, jobSecrets, configureSigning, notarise, noticeIntelMacs, intelNotice };
 if (require.main === module) generate(path.resolve(__dirname, '..'), process.argv.includes('--check'));
