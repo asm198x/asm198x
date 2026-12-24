@@ -8,6 +8,7 @@ version = "0.0.108"
 dependencies = [
  "asm198x-ir",
  "debug198x",
+ "format198x-amstrad-cpc-cassette",
  "format198x-amstrad-cpc-dsk",
  "format198x-amstrad-cpc-sna",
  "format198x-commodore-c64-prg",
@@ -105,6 +106,12 @@ name = "find-msvc-tools"
 version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d45db016d36b838f563236e9193d0ee6ce38f3f68b6c94e914b4929c96bbb890"
+
+[[package]]
+name = "format198x-amstrad-cpc-cassette"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "504ae9eb3d6e760e4609d6829af3513e13ed8e2972a1f398aebf0e0e54b604ca"
 
 [[package]]
 name = "format198x-amstrad-cpc-dsk"
@@ -217,9 +224,9 @@ checksum = "f6dfc509f8f68d839e7bd6f095b2d02751926b922c409729033d0c7f4820af33"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.3.57"
+version = "0.3.58"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d2b68801163668c657f63663cb15b778206d5b60e7044cb0906b6768f15ddf1"
+checksum = "aa1bf9e1679288104103fb15a5746a471c5ce904fcc479cdc7f25fd78ecb87e2"
 dependencies = [
  "asm198x-ir",
  "isa198x",

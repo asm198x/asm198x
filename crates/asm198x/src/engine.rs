@@ -10,6 +10,7 @@
 //! only the shared spec. CPU/dialect knowledge stays in the front-end — see
 //! [`crate::dialect`] and [`crate::dialects`].
 
+use format198x_amstrad_cpc_cassette::FileType;
 use format198x_amstrad_cpc_dsk::plus3;
 use format198x_amstrad_cpc_sna as cpc;
 use format198x_sinclair_zx_spectrum_sna::{Extension128, Registers, Sna};
@@ -17,8 +18,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::cdt;
 use crate::dialect::{Dialect, Oversize};
-use crate::output_files::{FileError, FileOp, OutputFiles};
+use crate::output_files::{FileError, FileOp, OutputFiles, written_before};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{FileId, Span};
 
@@ -1321,11 +1323,19 @@ fn assemble_once(
                     if let Some(warning) = saved.warning {
                         warnings.push(Warning::new(s.line, warning.message()).in_file(s.file));
                     }
+                    let mut bytes = Vec::new();
+                    if saved.adds {
+                        bytes = written_before(&saved.name, &artifacts)
+                            .ok_or_else(|| file_error(s, FileError::Outside("SAVECDT")))?
+                            .bytes
+                            .clone();
+                    }
+                    bytes.extend(saved.bytes);
                     artifacts.retain(|artifact| artifact.name != saved.name);
                     artifacts.push(Artifact {
                         name: saved.name,
                         format: ArtifactFormat::Raw,
-                        bytes: saved.bytes,
+                        bytes,
                     });
                 }
             }
@@ -2784,6 +2794,8 @@ struct Saved {
     name: String,
     bytes: Vec<u8>,
     warning: Option<lang198x_z80_asm::lower::Warning>,
+    /// Whether the bytes go on the end of a file the program has written.
+    adds: bool,
 }
 
 impl DeviceMemory {
@@ -3059,13 +3071,67 @@ impl DeviceMemory {
                 bytes.extend(self.read(i64::from(header.load), length)?);
                 (name, bytes, None)
             }
+            FileOp::CpcTape { name, tape } => {
+                let bytes = self
+                    .cpc_tape(tape)
+                    .map_err(|message| AsmError::new(0, message))?;
+                (name, bytes, None)
+            }
             _ => return Ok(None),
         };
         Ok(Some(Saved {
             name: name.clone(),
             bytes,
             warning,
+            adds: matches!(op, FileOp::CpcTape { tape, .. } if !tape.starts_file()),
         }))
+    }
+
+    /// What `tape` puts in its file.
+    fn cpc_tape(&self, tape: &cdt::Tape) -> Result<Vec<u8>, String> {
+        let read = |start: u16, length: u16| {
+            self.read(i64::from(start), i64::from(length))
+                .map_err(|error| error.message)
+        };
+        Ok(match tape {
+            cdt::Tape::Empty => cdt::file(Vec::new()),
+            cdt::Tape::Full {
+                start,
+                mode,
+                border,
+                inks,
+            } => cdt::file(cdt::full(&self.pages, *start, *mode, *border, inks)?),
+            cdt::Tape::Basic {
+                name,
+                start,
+                length,
+            } => {
+                let data = read(*start, *length)?;
+                cdt::added(&cdt::named(name, FileType::BASIC, *start, 0, data)?)
+            }
+            cdt::Tape::Code {
+                name,
+                start,
+                length,
+                entry,
+            } => {
+                let data = read(*start, *length)?;
+                cdt::added(&cdt::named(name, FileType::BINARY, *start, *entry, data)?)
+            }
+            cdt::Tape::Headless {
+                start,
+                length,
+                sync,
+                spectrum,
+            } => {
+                let data = read(*start, *length)?;
+                cdt::added(&[if *spectrum {
+                    cdt::spectrum(&data, *sync)?
+                } else {
+                    cdt::headless(data, *sync)?
+                }])
+            }
+        })
     }
 
     /// The memory as a CPC snapshot that starts at `start`, on a machine set
