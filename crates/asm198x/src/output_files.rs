@@ -61,6 +61,9 @@ pub(crate) enum FileOp {
     /// `SAVECDT`: write a CPC tape file, or add to one. The engine does this
     /// too.
     CpcTape { name: String, tape: CpcTape },
+    /// `SAVENEX`: fill in the ZX Spectrum Next program that is open. The
+    /// engine does this.
+    Nex(crate::nex::Step),
     /// `HEXOUT`: start an Intel HEX file.
     OpenHex { name: String },
     /// `HEXEND`, or the end of the program: end the Intel HEX file. `start`
@@ -227,6 +230,7 @@ impl OutputFiles {
             | FileOp::CpcTape { .. }
             | FileOp::Tap { .. }
             | FileOp::TapeMachine { .. }
+            | FileOp::Nex(_)
             | FileOp::TrDos { .. }
             | FileOp::Nothing => {}
         }
