@@ -75,7 +75,10 @@ pub(crate) enum FileOp {
         file: crate::trdos::File,
         quiet: bool,
     },
-    /// A `SAVEDEV` of no bytes, which writes nothing.
+    /// `BPLIST`: write the breakpoints listed, once the program ends.
+    Breakpoints { name: String, bytes: Vec<u8> },
+    /// A `SAVEDEV` of no bytes, which writes nothing, and `BPLIST` and
+    /// `SETBREAKPOINT` lines, whose file is written at the end.
     Nothing,
 }
 
@@ -181,6 +184,9 @@ impl OutputFiles {
             }
             FileOp::CloseTape => self.close_tape(artifacts),
             FileOp::EmptyTap { name } => replace_tap(name.clone(), Vec::new(), artifacts),
+            FileOp::Breakpoints { name, bytes } => {
+                replace(name.clone(), bytes.clone(), artifacts);
+            }
             FileOp::EmptyTrDos { name, label } => {
                 replace(name.clone(), crate::trdos::empty(*label), artifacts);
             }
