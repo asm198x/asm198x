@@ -7,6 +7,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.115](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.114...asm198x-v0.0.115) - 2026-12-24
+
+### Added
+
+- *(sjasmplus)* give an EQU's label the page it names
+- *(sjasmplus)* let a program define a device of its own with DEFDEVICE
+- *(sjasmplus)* take the rest of the Lua address, pass and define calls
+- *(sjasmplus)* write a whole Spectrum to tape with SAVETAP
+- *(sjasmplus)* write breakpoint files with BPLIST
+- *(sjasmplus)* take OPT --dirbol and --syntax=s
+
+### Dependencies
+
+- *(deps)* use lang198x-z80-asm 0.3.66
+
+### Fixed
+
+- *(sjasmplus)* forget the page MMU's n moved on to before the next pass
+
 ## [0.0.114](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.113...asm198x-v0.0.114) - 2026-12-24
 
 ### Added
