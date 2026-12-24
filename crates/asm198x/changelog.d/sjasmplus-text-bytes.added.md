@@ -1,2 +1,0 @@
-- **SjASMPlus `TEXT` members.** A structure's `TEXT` member takes default bytes in braces, and an instance can give its own. ([#1339](https://github.com/asm198x/asm198x/pull/1339))
-- **SjASMPlus words with `@`.** An instruction or directive with `@` before it, such as `@djnz`, is used even where a macro has its name. ([#1339](https://github.com/asm198x/asm198x/pull/1339))

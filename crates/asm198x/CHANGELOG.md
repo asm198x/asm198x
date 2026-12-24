@@ -11,7 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* take TEXT members' bytes, and @ before any word
+- **SjASMPlus `TEXT` members.** A structure's `TEXT` member takes default bytes in braces, and an instance can give its own. ([#1339](https://github.com/asm198x/asm198x/pull/1339))
+- **SjASMPlus words with `@`.** An instruction or directive with `@` before it, such as `@djnz`, is used even where a macro has its name. ([#1339](https://github.com/asm198x/asm198x/pull/1339))
 
 ## [0.0.113](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.112...asm198x-v0.0.113) - 2026-12-24
 
