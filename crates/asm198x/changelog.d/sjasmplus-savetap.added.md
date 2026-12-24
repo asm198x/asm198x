@@ -1,1 +1,0 @@
-- **More SjASMPlus tape commands.** `EMPTYTAP` works, and so do `SAVETAP`'s `NUMBERS`, `CHARS` and `HEADLESS` blocks and the values after a block's length. ([#1336](https://github.com/asm198x/asm198x/pull/1336))

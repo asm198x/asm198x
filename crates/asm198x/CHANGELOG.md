@@ -11,7 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* add to tapes with SAVETAP, and write EMPTYTAP
+- **More SjASMPlus tape commands.** `EMPTYTAP` works, and so do `SAVETAP`'s `NUMBERS`, `CHARS` and `HEADLESS` blocks and the values after a block's length. ([#1336](https://github.com/asm198x/asm198x/pull/1336))
+
+### Fixed
+
+- **SjASMPlus tapes of more than one block.** A second `SAVETAP` to the same file now adds to it. It replaced the first block with no warning. ([#1336](https://github.com/asm198x/asm198x/pull/1336))
 
 ## [0.0.112](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.111...asm198x-v0.0.112) - 2026-12-24
 
