@@ -2263,10 +2263,15 @@ fn assemble_once(
                 )
                 .map_err(|err| s.stamp(err))?;
         }
+        // `MMU` with `n` goes back to the start of its slot at the end of it.
+        let wrap = device_memory
+            .as_ref()
+            .filter(|_| paged_on.contains(&index))
+            .map(|memory| memory.spec.slot_size);
         // An `ORG` pads the image, and nothing the source has open.
         if bytes.len() > len_before && !matches!(s.op, Some(Operation::Org(_))) {
             files
-                .write(&bytes[len_before..])
+                .write_at(pc, &bytes[len_before..], wrap)
                 .map_err(|why| file_error(s, why))?;
         }
         // `!initmem` writes nothing either: a skip before it is still outside
