@@ -1,4 +1,0 @@
-- **SjASMPlus lines before the first `ORG`.** They are now at address 0 on. They were treated as already at the `ORG`'s address, so `$` and `ALIGN` were wrong there, and a device's memory got their bytes in the wrong place. ([#1332](https://github.com/asm198x/asm198x/pull/1332))
-- **SjASMPlus labels that move in the last pass.** A line above such a label now has the label's earlier value, as in SjASMPlus. ([#1332](https://github.com/asm198x/asm198x/pull/1332))
-- **SjASMPlus `__FILE__` and `__BASE_FILE__`.** They now give the file's name, not `<source>`. ([#1332](https://github.com/asm198x/asm198x/pull/1332))
-- **SjASMPlus `__LINE__` and `__COUNTER__` in Lua scripts.** A script now reads their values, and each line it gives has the number of the line it was given from. ([#1332](https://github.com/asm198x/asm198x/pull/1332))
