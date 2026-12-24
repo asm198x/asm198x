@@ -58,6 +58,35 @@ fn an_included_file_is_read_as_bytes_too() {
     assert_eq!(bytes(b" include \"i.asm\"\n", &loader), b"\xe9");
 }
 
+#[test]
+fn a_name_on_a_tape_keeps_its_bytes() {
+    let programs: [(&[u8], &[u8]); 3] = [
+        (
+            b" device zxspectrum48\n savetap \"o\",CODE,\"caf\xe9\",$8000,3\n",
+            b"\x03caf\xe9      \x03\0",
+        ),
+        (
+            b" device zxspectrum48\n savetap \"o\",CODE,\"caf\xc3\xa9\",$8000,3\n",
+            b"\x03caf\xc3\xa9     \x03\0",
+        ),
+        (
+            b" device amstradcpc464\n savecdt empty \"o\"\n savecdt code \"o\",\"caf\xe9\",$8000,3\n",
+            b"\x2ccaf\xe9\0\0\0\0\0\0\0\0\0\0\0\0\x01",
+        ),
+    ];
+    for (source, expected) in programs {
+        let done = assemble(source, &MemoryLoader::new())
+            .unwrap_or_else(|failed| panic!("{}: {failed}", source.escape_ascii()));
+        let tape = &done.artifacts[0].bytes;
+        assert!(
+            tape.windows(expected.len()).any(|part| part == expected),
+            "{}: {}",
+            source.escape_ascii(),
+            tape.escape_ascii()
+        );
+    }
+}
+
 #[cfg(feature = "lua")]
 #[test]
 fn a_script_sees_the_bytes_and_gives_them_back() {
