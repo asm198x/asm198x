@@ -216,7 +216,12 @@ fn every_documented_dialect_formats() {
 /// failure.
 #[test]
 fn every_documented_dialect_disassembles() {
-    let path = std::env::temp_dir().join("asm198x-cli-dialects-two.bin");
+    // Its own name for each run: it is removed below, which would take it from
+    // another run still reading it.
+    let path = std::env::temp_dir().join(format!(
+        "asm198x-cli-dialects-two-{}.bin",
+        std::process::id()
+    ));
     std::fs::write(&path, [0x00, 0x00]).expect("write temp binary");
     for entry in DIALECTS {
         let out = bin()
