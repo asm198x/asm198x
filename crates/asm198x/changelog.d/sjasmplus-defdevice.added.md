@@ -1,0 +1,1 @@
+- **SjASMPlus `DEFDEVICE`.** A program can define a device of its own, with its slot size, its pages and the page each slot starts with. It was refused. (PRLINK)

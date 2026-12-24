@@ -29,7 +29,8 @@ use format198x_amstrad_cpc_dsk::plus3::{BasicHeader, FileType};
 use lang198x_z80_asm::Profile;
 use lang198x_z80_asm::ast::Expr as SourceExpr;
 use lang198x_z80_asm::expand::sjasmplus::{
-    Defines, Evaluated, GlobalDevice, Host, Names, OpenDevice, Runner, SizeMark, source,
+    DefinedDevices, Defines, Evaluated, GlobalDevice, Host, Names, OpenDevice, Runner, SizeMark,
+    source,
 };
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{
@@ -45,7 +46,8 @@ use format198x_sinclair_zx_spectrum_tap as tap;
 use crate::breakpoints::Breakpoints;
 use crate::cdt;
 use crate::engine::{
-    AsmError, BinOp, DeviceMemory, DeviceSpec, Expr, Operation, Statement, Warning, next_pc,
+    AsmError, BinOp, DeviceMemory, DeviceSpec, Expr, OpenedDevice, Operation, Statement, Warning,
+    next_pc,
 };
 use crate::output_files::{FileOp, Mode};
 use crate::source::{SourceLoader, SourceMap};
@@ -108,7 +110,7 @@ pub(crate) struct Settled {
     /// The statements whose bytes go on from page to page in one slot.
     pub(crate) paged_on: HashSet<usize>,
     /// The number and RAMTOP of the device each `DEVICE` statement opens.
-    pub(crate) devices: HashMap<usize, (usize, i64)>,
+    pub(crate) devices: HashMap<usize, OpenedDevice>,
 }
 
 /// The last pass's statements and warnings.
@@ -433,10 +435,14 @@ struct Walk {
     sizes: Sizes,
     /// The device open after the line in hand.
     open: Option<OpenDevice>,
+    /// The page each of its slots starts with, if `DEFDEVICE` made it.
+    first_pages: Option<Vec<usize>>,
+    /// The devices `DEFDEVICE` made in the first pass.
+    defined: Option<DefinedDevices>,
     /// The devices made this pass that are not open, by number.
     devices: HashMap<usize, Paging>,
     /// The number and RAMTOP of the device each `DEVICE` statement opens.
-    opened: HashMap<usize, (usize, i64)>,
+    opened: HashMap<usize, OpenedDevice>,
     /// Where the program starts, as `END` says, kept from pass to pass.
     end: Option<i64>,
     /// Whether `OUTPUT` has a file open.
@@ -574,6 +580,8 @@ impl Walk {
             past_limit: false,
             past_physical: false,
             global: None,
+            first_pages: None,
+            defined: None,
             first_device: None,
             once: HashSet::new(),
             strict: HashSet::new(),
@@ -714,10 +722,14 @@ impl Walk {
         self.first_device = None;
         self.once.clear();
         self.started = false;
+        if let Some(devices) = self.defined.clone() {
+            runner.set_defined_devices(devices);
+        }
         // A lone `DEVICE` in the pass before sets the device before this
         // one begins, so every line is assembled for it.
         if let Some((device, op)) = self.global.take() {
             runner.set_global_device(device);
+            self.first_pages = runner.first_pages().map(<[usize]>::to_vec);
             if let Operation::Device(spec) = &*op {
                 let ramtop = runner.open_device().map_or(0, |open| open.ramtop);
                 self.device = spec
@@ -725,10 +737,9 @@ impl Walk {
                     .map(|spec| self.opened_device(spec, 0, ramtop));
             }
             if let Some((statements, _)) = out.as_deref_mut() {
-                self.opened.insert(
-                    statements.len(),
-                    (0, runner.open_device().map_or(0, |open| open.ramtop)),
-                );
+                let ramtop = runner.open_device().map_or(0, |open| open.ramtop);
+                self.opened
+                    .insert(statements.len(), self.opening(0, ramtop));
                 statements.push(statement(&Span::in_file(FileId(0), 0, 0), None, Some(*op)));
             }
         }
@@ -737,6 +748,7 @@ impl Walk {
             let missing = "Missing end of relocation block started here";
             return Err(AsmError::at(at, missing.to_owned()));
         }
+        self.defined = Some(runner.defined_devices());
         self.global = runner
             .global_device()
             .zip(self.first_device.take().map(Box::new));
@@ -766,6 +778,7 @@ impl Walk {
             }
             let line = runner.next_line(self);
             self.open = runner.open_device();
+            self.first_pages = runner.first_pages().map(<[usize]>::to_vec);
             self.note_includes(runner);
             self.check(runner)
                 .map_err(|error| self.cycle(runner, error))?;
@@ -1019,7 +1032,7 @@ impl Walk {
                         self.paged_on.insert(statements.len());
                     }
                     if let (Some(Operation::Device(Some(_))), Some(open)) = (&op, self.open) {
-                        let device = (open.number, open.ramtop);
+                        let device = self.opening(open.number, open.ramtop);
                         self.opened.insert(statements.len(), device);
                     }
                     statements.push(statement(&at, item.label, op));
@@ -1490,12 +1503,24 @@ impl Walk {
         self.write_afresh();
     }
 
+    /// The open device, for the engine to open in its turn.
+    fn opening(&self, number: usize, ramtop: i64) -> OpenedDevice {
+        OpenedDevice {
+            number,
+            ramtop,
+            first: self.first_pages.clone(),
+        }
+    }
+
     /// `spec` as `DEVICE` opens it for the first time, with its memory if
     /// this pass needs it.
     fn opened_device(&self, spec: &DeviceSpec, number: usize, ramtop: i64) -> Paging {
         let mut device = Paging::new(spec, number);
+        if let Some(first) = &self.first_pages {
+            device.slots.clone_from(first);
+        }
         if self.last() && self.reads_memory.get() {
-            let memory = DeviceMemory::new(spec.clone(), number, ramtop);
+            let memory = DeviceMemory::new(spec.clone(), self.opening(number, ramtop));
             device.memory = Some(Box::new(memory));
         }
         device

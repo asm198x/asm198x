@@ -17,7 +17,6 @@ use lang198x_z80_asm::lower::Warning as Named;
 use mlua::{FromLua, FromLuaMulti, IntoLua, IntoLuaMulti, Lua, LuaString, MultiValue, Value};
 
 use super::{Binaries, Kind, Output, Paging, Symbol, Walk, locate, statement};
-use crate::dialects::sjasmplus::is_device;
 use crate::dialects::sjasmplus_lua::Runtime;
 use crate::engine::{AsmError, Expr, Operation, Warning, WarningKind};
 use crate::span::{FileId, Span};
@@ -323,7 +322,7 @@ where
             "set_device" => {
                 let (name, ramtop) = <(Option<Text>, Option<i64>)>::from_lua_multi(args, lua)?;
                 let name = name.map_or_else(|| "NONE".to_owned(), |Text(name)| name);
-                let known = name.eq_ignore_ascii_case("NONE") || is_device(&name);
+                let known = self.runner.knows_device(&name);
                 // One SjASMPlus does not know leaves no device set.
                 let line = match ramtop {
                     _ if !known => " DEVICE NONE".to_owned(),

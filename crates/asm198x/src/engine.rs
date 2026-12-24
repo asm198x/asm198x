@@ -1495,12 +1495,16 @@ fn assemble_once(
                 if let Some(memory) = device_memory.take() {
                     inactive_devices.insert((memory.spec.name.clone(), memory.number), memory);
                 }
-                let opened = opened_devices.get(&index).copied();
-                let (number, ramtop) = opened.unwrap_or((0, SPECTRUM_RAMTOP));
+                let opened = opened_devices.get(&index).cloned();
+                let opened = opened.unwrap_or(OpenedDevice {
+                    number: 0,
+                    ramtop: SPECTRUM_RAMTOP,
+                    first: None,
+                });
                 device_memory = spec.as_ref().map(|spec| {
                     inactive_devices
-                        .remove(&(spec.name.clone(), number))
-                        .unwrap_or_else(|| DeviceMemory::new(spec.clone(), number, ramtop))
+                        .remove(&(spec.name.clone(), opened.number))
+                        .unwrap_or_else(|| DeviceMemory::new(spec.clone(), opened))
                 });
             }
             Some(Operation::SymbolMap {
@@ -2673,6 +2677,17 @@ pub(crate) fn first_pages(spec: &DeviceSpec) -> Vec<usize> {
     }
 }
 
+/// A device as a `DEVICE` line opens it, or finds it if it is open already.
+#[derive(Debug, Clone)]
+pub(crate) struct OpenedDevice {
+    /// Which of the devices the program makes it is.
+    pub number: usize,
+    /// A Spectrum's RAMTOP, or -1 if its memory starts blank.
+    pub ramtop: i64,
+    /// The page each slot starts with, for a device `DEFDEVICE` made.
+    pub first: Option<Vec<usize>>,
+}
+
 /// SjASMPlus's live device memory, distinct from its raw emission log.
 struct NexSession {
     name: String,
@@ -2839,8 +2854,13 @@ impl DeviceMemory {
         })
     }
 
-    pub(crate) fn new(spec: DeviceSpec, number: usize, ramtop: i64) -> Self {
-        let slots = first_pages(&spec);
+    pub(crate) fn new(spec: DeviceSpec, opened: OpenedDevice) -> Self {
+        let OpenedDevice {
+            number,
+            ramtop,
+            first,
+        } = opened;
+        let slots = first.unwrap_or_else(|| first_pages(&spec));
         let mut memory = Self {
             number,
             ramtop,
