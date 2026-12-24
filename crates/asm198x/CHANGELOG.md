@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.111](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.110...asm198x-v0.0.111) - 2026-12-24
+
+### Fixed
+
+- *(sjasmplus)* answer IFUSED and keep device memory under padding
+
 ## [0.0.110](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.109...asm198x-v0.0.110) - 2026-12-24
 
 ### Added
