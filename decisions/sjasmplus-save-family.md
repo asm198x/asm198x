@@ -46,7 +46,7 @@ device columns are what the binary answered, not what its documentation says.
 | `SAVEDEV` | `"file",startPage,startOffset,length` | any device | raw device pages, no container | the device model (`docs/sjasmplus-device-model.md`) | **done** |
 | `SAVESNA` | `"file"[,start]` | `ZXSPECTRUM48` / `ZXSPECTRUM128` only (`[SAVESNA] Device must be ZXSPECTRUM48 or ZXSPECTRUM128.`) | 48K SNA (27-byte header + 49,152) or 128K SNA | *Spectrumpedia* volume 2 (snapshot formats) — community material only, per rule 3 | **done**, laid out by `format198x-sinclair-zx-spectrum-sna`; a page above 7 whose low three bits are 2 or 5 is refused at $C000, because the snapshot would contradict itself |
 | `SAVECPCSNA` | `"file"[,start]`; `[SAVECPCSNA] No start address defined` without one | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CPC SNA (256-byte header + 65,536) | Marco Vieth, *CPCemu documentation* v1.6 beta (2001), section 7.7.2, snapshot files — community | **done**, laid out by `format198x-amstrad-cpc-sna`; a comma with no start after it is refused, where SjASMPlus writes nothing and says nothing |
-| `SAVEHOB` | `"file","hobname",start,length` | any device | Hobeta (17-byte header, data padded to sectors: 273 bytes for a 1-byte span) | *comp.sys.sinclair ZX Spectrum FAQ: File Formats* (2 May 2000), "Hobeta" — community; its table's offsets disagree with its field sizes, and the sizes are the ones that add up to 17 | writing it |
+| `SAVEHOB` | `"file","hobname",start[,length]` | any device | Hobeta (17-byte header, data padded to sectors: 273 bytes for a 1-byte span) | *comp.sys.sinclair ZX Spectrum FAQ: File Formats* (2 May 2000), "Hobeta" — community; its table's offsets disagree with its field sizes, and the sizes are the ones that add up to 17 | **done**, with the header written by `format198x-sinclair-zx-spectrum-trd` |
 | `SAVETRD` | `"image",[\|&]"name.C",start,length[,autostart[,length without variables]]`; the image must already exist (`Error opening file`), which `EMPTYTRD` creates | any device | file appended to a TR-DOS disk image | the Sinclair Wiki's TR-DOS filesystem page, via `format198x-sinclair-zx-spectrum-trd` — community | **done**, with `EMPTYTRD`. The crate keeps the directory and the free space; Asm198x has SjASMPlus's rules for a name already there. A disk the program did not write is refused |
 | `SAVECDT` | `FULL\|EMPTY\|BASIC\|CODE\|HEADLESS "file","name",start,length` | `AMSTRADCPC464` / `AMSTRADCPC6128` only | CDT (TZX with CPC block usage) | Amstrad, *CPC464 Firmware* (1984), sections 8.1 to 8.4, via `format198x-amstrad-cpc-cassette`; the TZX 1.20 specification, via `format198x-tzx` | **done**, all five forms; a screen mode past 2, and adding to a tape the program did not start, are refused. See "The `SAVECDT FULL` and `SAVETAP` loaders" |
 | `SAVECPR` | `"file",size` with size 1–32 in 16 KiB units (`only a size from 1 (16KiB) to 32 (512KiB) is allowed`) | `AMSTRADCPCPLUS` only | CPR (RIFF `AMS!` cartridge: 16,404 bytes for one bank) | the project's reference notes on CPC formats (unpublished) §CPR — community | **done** (#563); the device itself landed with #538, and an empty Plus cartridge is all zeros, so #318 does not apply |
@@ -54,8 +54,8 @@ device columns are what the binary answered, not what its documentation says.
 
 Words beside the family that share its basis and land with it: `EMPTYTRD`
 (with `SAVETRD`), `EMPTYTAP`/`TAPOUT`/`TAPEND` (with the TAP serialiser
-already held), `INCHOB`/`INCTRD` (readers of the same two layouts). `INCHOB` is
-**done**.
+already held), `INCHOB`/`INCTRD` (readers of the same two layouts). All are
+**done**; the TR-DOS crate finds `INCTRD`'s file on the disk.
 
 ## The order
 
@@ -65,8 +65,7 @@ Ordered by what is already held, not by demand:
 2. `SAVEDEV`, `SAVESNA`, `SAVECPCSNA` — done, on the routed device memory from
    #563 and its initial contents from #318. `SAVECPR` landed with #563.
 3. `SAVECDT`, `SAVETRD` and `EMPTYTRD` — done.
-4. `SAVEHOB` — its source is now held. `SAVEAMSDOS` no longer waits: a source for its
-   header was already held.
+4. `SAVEHOB` and `SAVEAMSDOS` — done, once a source for each header was held.
 5. `SAVENEX` — after acquisition, under its own record.
 
 ## The `SAVECDT FULL` and `SAVETAP` loaders

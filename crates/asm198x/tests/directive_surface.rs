@@ -328,9 +328,9 @@ fn a_real_directive_reads_differently_from_a_typo() {
         // `KnownUnsupported` word left. Its features Lang198x does not read
         // yet are refused by Lang198x as not lowered.
         // `device` sat here, then `display`, `savebin`, `savetap`, `savesna`
-        // and `savetrd` — each implemented in turn. `savehob` waits for a
-        // source for its layout (`sjasmplus-save-family.md`).
-        ("sjasmplus", "", "savehob \"x\"", "zzqq"),
+        // `savetrd` and `savehob` — each implemented in turn. `shellexec` runs a
+        // command on the host.
+        ("sjasmplus", "", "shellexec \"x\"", "zzqq"),
         // `xdef` sat here, then `output` — each implemented in turn, `output`
         // once the source-named-output rules covered a second dialect. `incdir`
         // adds a directory to the include search path, which is the *host's*

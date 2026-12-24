@@ -3132,6 +3132,16 @@ impl DeviceMemory {
                 bytes.extend(self.read(i64::from(header.load), length)?);
                 (name, bytes, None)
             }
+            FileOp::Hobeta {
+                name,
+                header,
+                start,
+                length,
+            } => {
+                let mut bytes = header.to_vec();
+                bytes.extend(self.read(*start, *length)?);
+                (name, bytes, None)
+            }
             FileOp::CpcTape { name, tape } => {
                 let bytes = self
                     .cpc_tape(tape)
