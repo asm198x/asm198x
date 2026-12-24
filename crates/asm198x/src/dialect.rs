@@ -452,7 +452,7 @@ pub(crate) trait Dialect {
     /// Which device each `DEVICE` statement opens, by the statement's index:
     /// its number among those the program makes, and its RAMTOP. Without
     /// this, a device is the last one opened with its name.
-    fn opened_devices(&self) -> std::collections::HashMap<usize, (usize, i64)> {
+    fn opened_devices(&self) -> std::collections::HashMap<usize, crate::engine::OpenedDevice> {
         std::collections::HashMap::new()
     }
 

@@ -431,7 +431,7 @@ impl Dialect for Sjasmplus {
         self.settled.borrow().pages.get(name).copied()
     }
 
-    fn opened_devices(&self) -> std::collections::HashMap<usize, (usize, i64)> {
+    fn opened_devices(&self) -> std::collections::HashMap<usize, crate::engine::OpenedDevice> {
         self.settled.borrow().devices.clone()
     }
 
@@ -592,14 +592,6 @@ const DEVICES: &[(&str, usize, usize, usize)] = &[
     ("AMSTRADCPCPLUS", 32, 4, 0x4000),
     ("NOSLOT64K", 32, 1, 0x10000),
 ];
-
-/// Whether `name` is a device `DEVICE` takes, in capitals or not.
-#[cfg(feature = "lua")]
-pub(super) fn is_device(name: &str) -> bool {
-    DEVICES
-        .iter()
-        .any(|(device, ..)| device.eq_ignore_ascii_case(name))
-}
 
 struct SjasmplusSyntax;
 
