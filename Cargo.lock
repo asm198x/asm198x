@@ -14,6 +14,7 @@ dependencies = [
  "format198x-commodore-c64-prg",
  "format198x-sinclair-zx-spectrum-sna",
  "format198x-sinclair-zx-spectrum-tap",
+ "format198x-sinclair-zx-spectrum-trd",
  "format198x-tzx",
  "isa198x",
  "isa198x-disasm",
@@ -179,6 +180,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "940ac854f6d5a3757b0e6260d3fe285cf448571749af0708a48d527cf43810a3"
 
 [[package]]
+name = "format198x-sinclair-zx-spectrum-trd"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ccefbb3c1dab268665bf510640aeedacce56ae771cbaa7dadc723215a3d5eafb"
+
+[[package]]
 name = "format198x-tzx"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -233,9 +240,9 @@ checksum = "f6dfc509f8f68d839e7bd6f095b2d02751926b922c409729033d0c7f4820af33"
 
 [[package]]
 name = "lang198x-z80-asm"
-version = "0.3.58"
+version = "0.3.59"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa1bf9e1679288104103fb15a5746a471c5ce904fcc479cdc7f25fd78ecb87e2"
+checksum = "61a9a9a6839c9bf812e965ea111272d40af62bf9360817f31f9240d43357ba3b"
 dependencies = [
  "asm198x-ir",
  "isa198x",

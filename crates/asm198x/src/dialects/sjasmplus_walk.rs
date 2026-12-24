@@ -34,7 +34,7 @@ use lang198x_z80_asm::expand::sjasmplus::{
 use lang198x_z80_asm::expand::{ActiveLine, Location};
 use lang198x_z80_asm::lower::{
     self, CpcTape, Cpu, FileCommand, Known, LabelSize, Mapping, OpenMode, PastSlot, Place,
-    Relocation, Size,
+    Relocation, Size, TrDosMode, TrDosName,
 };
 use lang198x_z80_asm::syntax::{self, DiagnosticKind};
 
@@ -47,6 +47,7 @@ use crate::engine::{
 use crate::output_files::{FileOp, Mode};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{ExpansionFrame, FileId, Span};
+use crate::trdos;
 
 /// The name the root file has in the front end's own table.
 const ROOT: &str = "<source>";
@@ -997,7 +998,10 @@ impl Walk {
                 }
             }
             if let Some(command) = &lowered.file {
-                let quiet = line.silences(&lower::Warning::SnapshotOverwrites);
+                let quiet = line.silences(&match command {
+                    FileCommand::TrDos { .. } => lower::Warning::TrDosDuplicate(String::new()),
+                    _ => lower::Warning::SnapshotOverwrites,
+                });
                 let op = self
                     .file_op(command, quiet)
                     .map_err(|message| AsmError::at(at.clone(), message))?;
@@ -1456,7 +1460,8 @@ impl Walk {
     }
 
     /// `command` with its values worked out, noting what is open after it.
-    /// `quiet` is whether the line silences a snapshot's warning.
+    /// `quiet` is whether the line silences the warning only the engine can
+    /// give: a snapshot's, or a TR-DOS disk's.
     fn file_op(&mut self, command: &FileCommand, quiet: bool) -> Result<FileOp, String> {
         Ok(match command {
             FileCommand::Open { name, mode } => {
@@ -1603,6 +1608,33 @@ impl Walk {
                 let (entry, file_type) = (given(entry, 0)?, given(file_type, 2)?);
                 self.amsdos_saved(name, start, length, entry, file_type)?
             }
+            FileCommand::EmptyTrDos { name, label } => FileOp::EmptyTrDos {
+                name: name.clone(),
+                label: *label,
+            },
+            FileCommand::TrDos {
+                disk,
+                name,
+                mode,
+                start,
+                length,
+                autostart,
+                program_length,
+            } => {
+                // The two that may be left out are out of range if so.
+                let given =
+                    |value: &Option<Expr>| value.as_ref().map_or(Ok(-1), |value| self.read(value));
+                let span = [given(start)?, given(length)?];
+                let basic = [given(autostart)?, given(program_length)?];
+                match self.trdos_file(*name, *mode, span, basic)? {
+                    Some(file) => FileOp::TrDos {
+                        disk: disk.clone(),
+                        file,
+                        quiet,
+                    },
+                    None => FileOp::Nothing,
+                }
+            }
             FileCommand::CpcTape { name, tape } => match self.cpc_tape(tape)? {
                 Some(tape) => FileOp::CpcTape {
                     name: name.clone(),
@@ -1612,6 +1644,74 @@ impl Walk {
             },
             _ => return Err(format!("this line is not supported here: {NOT_YET}")),
         })
+    }
+
+    /// `SAVETRD`'s file, from where it is and how long, and a BASIC
+    /// program's first line and own length; -1 is not given. Values are
+    /// settled only on the last pass.
+    fn trdos_file(
+        &mut self,
+        name: TrDosName,
+        mode: TrDosMode,
+        [start, length]: [i64; 2],
+        [autostart, program_length]: [i64; 2],
+    ) -> Result<Option<trdos::File>, String> {
+        if !self.last() {
+            return Ok(None);
+        }
+        let wrong = |what: &str| Err(format!("zx.trdimage_add_file: {what}"));
+        let basic = name.bytes[8] == b'B';
+        if program_length != -1 {
+            if !basic {
+                return wrong("length without variables is for BASIC files only.");
+            }
+            if !(0..=length).contains(&program_length) {
+                return wrong("length without variables is not in <0..length> range.");
+            }
+        }
+        if !(0..=0xFFFF).contains(&start) {
+            return wrong("start address must be in 0000..FFFF range");
+        }
+        if !(1..=0xFF00).contains(&length) {
+            return wrong("length must be in 0001..FF00 range");
+        }
+        if start + length > 0x1_0000 {
+            return wrong("provided start+length will run out of device memory");
+        }
+        let mut line = u16::try_from(autostart).ok();
+        if autostart >= 0 && (!basic || autostart > 9999) {
+            self.noted.push(Note::Named(lower::Warning::TrDosAutostart));
+            line = None;
+        }
+        // The line a program starts at goes after it, in four bytes.
+        let sectors = (length + if line.is_some() { 4 } else { 0 } + 255) / 256;
+        let Ok(sectors) = u8::try_from(sectors) else {
+            return wrong("sector length over 0xFF max");
+        };
+        let mut header = [0; 14];
+        header[..11].copy_from_slice(&name.bytes);
+        // A BASIC program has its whole length here, and then without its
+        // variables; a file with a long extension has the rest of that.
+        if basic {
+            header[9..11].copy_from_slice(&(length as u16).to_le_bytes());
+        } else if !name.long {
+            header[9..11].copy_from_slice(&(start as u16).to_le_bytes());
+        }
+        let recorded = if program_length == -1 {
+            length
+        } else {
+            program_length
+        };
+        header[11..13].copy_from_slice(&(recorded as u16).to_le_bytes());
+        header[13] = sectors;
+        Ok(Some(trdos::File {
+            header,
+            name_length: if name.long { 11 } else { 9 },
+            mode,
+            start: start as u16,
+            length: length as u16,
+            autostart: line,
+        }))
     }
 
     /// `SAVECDT`. Values are settled only on the last pass.

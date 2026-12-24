@@ -59,6 +59,16 @@ pub(crate) enum FileOp {
     /// `SAVECDT`: write a CPC tape file, or add to one. The engine does this
     /// too.
     CpcTape { name: String, tape: CpcTape },
+    /// `EMPTYTRD`: write a TR-DOS disk with nothing on it but its label.
+    EmptyTrDos { name: String, label: [u8; 8] },
+    /// `SAVETRD`: put `file` on a TR-DOS disk the program has written. The
+    /// engine does this. `quiet` is whether the line silences the warning
+    /// that the name is there already.
+    TrDos {
+        disk: String,
+        file: crate::trdos::File,
+        quiet: bool,
+    },
     /// A `SAVEDEV` of no bytes, which writes nothing.
     Nothing,
 }
@@ -164,12 +174,16 @@ impl OutputFiles {
                 self.written = 0;
             }
             FileOp::CloseTape => self.close_tape(artifacts),
+            FileOp::EmptyTrDos { name, label } => {
+                replace(name.clone(), crate::trdos::empty(*label), artifacts);
+            }
             FileOp::Snapshot { .. }
             | FileOp::CpcSnapshot { .. }
             | FileOp::Pages { .. }
             | FileOp::Plus3Dos { .. }
             | FileOp::Amsdos { .. }
             | FileOp::CpcTape { .. }
+            | FileOp::TrDos { .. }
             | FileOp::Nothing => {}
         }
         Ok(())
@@ -233,12 +247,7 @@ impl OutputFiles {
             file = padded;
         }
         self.written = 0;
-        artifacts.retain(|artifact| artifact.name != file.name);
-        artifacts.push(Artifact {
-            name: file.name,
-            format: ArtifactFormat::Raw,
-            bytes: file.bytes,
-        });
+        replace(file.name, file.bytes, artifacts);
         Ok(())
     }
 
@@ -265,6 +274,16 @@ impl OutputFiles {
 /// The longest file written, which stops a stray `SIZE` or `FPOS` from
 /// asking for all of memory. The largest device is 8 MiB.
 const MOST: usize = 64 * 1024 * 1024;
+
+/// Writes the file `name` afresh.
+pub(crate) fn replace(name: String, bytes: Vec<u8>, artifacts: &mut Vec<Artifact>) {
+    artifacts.retain(|artifact| artifact.name != name);
+    artifacts.push(Artifact {
+        name,
+        format: ArtifactFormat::Raw,
+        bytes,
+    });
+}
 
 /// The file `name` as the program last left it.
 pub(crate) fn written_before<'a>(name: &str, artifacts: &'a [Artifact]) -> Option<&'a Artifact> {

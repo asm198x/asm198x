@@ -100,27 +100,31 @@ forms — `.bin`/`.prg`/hunk exe/`.nes` (executables), `.sna`/`.z80`/`.szx`
 single-file *headered* form). Each is "the program, or its state, framed for a
 loader" — no filesystem.
 
-It does **not author filesystem volumes**: `.d64`, `.adf`, `.dsk`, `.trd`
-(TR-DOS), `.mdr` (Interface 1 Microdrive), `.g64`. Each needs a directory/catalog,
-an allocation map, and files placed into a medium — disk authoring, a separate
-competence owned by the disk-authoring sibling **Build198x**, validated by
-emulator-load or a disk tool (`xdftool`, `c1541`), not an assembler reference.
+**Filesystem volumes** — `.d64`, `.adf`, `.dsk`, `.trd` (TR-DOS), `.mdr`
+(Interface 1 Microdrive), `.g64` — hold a directory, an allocation map and
+files placed into a medium. Two rules cover them:
 
-**The line is filesystem-*volume* vs single-program *framing*, and it is
-categorical — even where a reference assembler can dribble a volume out.**
-sjasmplus's `SAVETRD` emits a `.trd`; we still keep it out, because the
-alternative is Asm198x absorbing TR-DOS / FFS / CBM-DOS / Microdrive filesystem
-implementations — scope it must not take on. The split is principled, not
-arbitrary: `.tap` (stream) is in, `.mdr` (catalog over a tape loop) is out;
-`+3DOS` (single headered file) is in, `.trd` (TR-DOS volume) is out. The
-validatability tiers above then apply *within* the in-scope framings.
+- **No filesystem lives in Asm198x.** The directory, the allocation and the
+  edits belong to a Format198x crate, as every container's layout does
+  ([`multi-artifact-output.md`](multi-artifact-output.md)).
+- **Asm198x writes a volume only when the source asks for one**, in a directive
+  its dialect's reference assembler has, and it does what that assembler does.
+  SjASMPlus's `EMPTYTRD` and `SAVETRD` are the first. It has no flag, default
+  or format of its own that makes a volume.
+
+**The line is who composes the disk.** Source that says what goes on its disk
+is source a developer already has, and principle 1 says to accept it. Building
+a disk from several inputs, making one bootable, or choosing a layout is disk
+authoring, a separate competence owned by the disk-authoring sibling
+**Build198x**, validated by emulator-load or a disk tool (`xdftool`, `c1541`).
+The validatability tiers above apply to whatever Asm198x writes.
 
 **Per-platform output targets** (the menu, not a commitment to build all at once):
 
 - **Amiga** — hunk exe ✅ (done), flat `.bin`. `.adf` is a **filesystem volume** — out (disk authoring, per the scope line above). Bootblock-takeover software has no hunk-exe deliverable; there, Asm198x still emits the bootblock + payload (raw/hunk) and the bootable `.adf` is assembled by the disk-authoring tool.
 - **NES** — `.nes` ✅ (done, bounded ld65 config).
 - **C64** — `.prg` (the only assembler-native format; ACME does only plain/cbm/apple). `.crt` is a *different target class* (cartridge ROM, not a RAM program) — deferred unless cartridge dev appears. `.d64`/`.t64` are filesystem volumes and the C64 `.tap` is a low-level cassette image — none is assembler-native; all out (Build198x).
-- **Spectrum** — sequence by tier: **`.sna` + `.tap` + `.tzx`** first (reference-backed; tapes also carry the authentic `LOAD` experience), then **`.z80`** (the universally loadable snapshot; emulator-load-validated), with `.szx` / `+3DOS` / `.nex` as later additions when a need is concrete. `.trd` (TR-DOS) and `.mdr` (Microdrive) are filesystem volumes — out.
+- **Spectrum** — sequence by tier: **`.sna` + `.tap` + `.tzx`** first (reference-backed; tapes also carry the authentic `LOAD` experience), then **`.z80`** (the universally loadable snapshot; emulator-load-validated), with `.szx` / `+3DOS` / `.nex` as later additions when a need is concrete. `.trd` (TR-DOS) comes only from SjASMPlus's `EMPTYTRD` and `SAVETRD`; `.mdr` (Microdrive) is a filesystem volume no supported dialect writes — out.
 
 ### Format selection: flag or directive, fail-fast on conflict
 
@@ -177,11 +181,11 @@ casual feature add. The fused stance stands; this is *why* it's principled.
 - **"Flat `.bin` is good enough, skip the native container"** — only where the
   consumer loads flat. Otherwise the container *is* the artifact the emulator and
   real hardware load.
-- **"Author a filesystem volume (`.adf`/`.d64`/`.dsk`/`.trd`/`.mdr`) — a reference
-  can emit it / the curriculum needs a disk"** — no; volumes are disk authoring,
-  owned by the **Build198x** sibling. Asm198x emits program framings only
-  (executable / snapshot / tape), even when a reference assembler can dribble a
-  volume out. The line is filesystem-volume vs single-program framing.
+- **"Author a filesystem volume (`.adf`/`.d64`/`.dsk`/`.trd`/`.mdr`) — the
+  curriculum needs a disk"** — no; that is disk authoring, owned by the
+  **Build198x** sibling. Asm198x writes a volume only where the source has a
+  directive for it that the reference assembler has, and the filesystem itself
+  is always a Format198x crate's.
 - **"Add a standalone linker / object-file format"** — an object file is a
   serialised non-native intermediate, which principle 3 forbids; linking stays
   fused. Reopening it means adopting an *existing, validatable* object format — a
@@ -247,3 +251,15 @@ The version must be revisited if output gains a block introduced after 1.13,
 or if a separate native TZX mode explicitly stops promising Pasmo parity. It
 does not track the latest published specification merely because that number
 changes.
+
+### 2026-12-24 — The volume line is drawn by who composes the disk
+
+The scope line used to rule out every filesystem volume, and named `SAVETRD`
+as out even though SjASMPlus has it. The reason was that Asm198x would have to
+take on filesystem implementations.
+[`sjasmplus-save-family.md`](sjasmplus-save-family.md) later accepted every
+SjASMPlus save word, `SAVETRD` included, so the two records disagreed.
+
+The reason no longer holds, because Format198x has the filesystem code. The
+line now says that directly: no filesystem in Asm198x, and a volume only where
+the source asks for one. Build198x still owns disk authoring.

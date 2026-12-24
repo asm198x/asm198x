@@ -20,9 +20,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::cdt;
 use crate::dialect::{Dialect, Oversize};
-use crate::output_files::{FileError, FileOp, OutputFiles, written_before};
+use crate::output_files::{FileError, FileOp, OutputFiles, replace, written_before};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::{FileId, Span};
+use crate::trdos;
 
 // The front-end/back-end boundary, re-exported so `crate::engine::*` paths keep
 // working while the dialects still live in this crate.
@@ -1338,12 +1339,22 @@ fn assemble_once(
                             .clone();
                     }
                     bytes.extend(saved.bytes);
-                    artifacts.retain(|artifact| artifact.name != saved.name);
-                    artifacts.push(Artifact {
-                        name: saved.name,
-                        format: ArtifactFormat::Raw,
-                        bytes,
-                    });
+                    replace(saved.name, bytes, &mut artifacts);
+                }
+                if let FileOp::TrDos { disk, file, quiet } = &op {
+                    let before = written_before(disk, &artifacts)
+                        .ok_or_else(|| file_error(s, FileError::Outside("SAVETRD")))?;
+                    let data = memory
+                        .read(i64::from(file.start), i64::from(file.length))
+                        .map_err(|error| s.stamp(error))?;
+                    let (bytes, duplicate) =
+                        trdos::saved(&before.bytes, file, data).map_err(|why| s.err(why))?;
+                    if duplicate && !quiet {
+                        let warning =
+                            lang198x_z80_asm::lower::Warning::TrDosDuplicate(disk.clone());
+                        warnings.push(Warning::new(s.line, warning.message()).in_file(s.file));
+                    }
+                    replace(disk.clone(), bytes, &mut artifacts);
                 }
             }
             files
