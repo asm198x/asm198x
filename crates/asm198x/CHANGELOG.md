@@ -9,13 +9,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.107](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.106...asm198x-v0.0.107) - 2026-12-24
 
-### Added
+### Changed
 
-- [**breaking**] sign the macOS binary, and stop building for Intel Macs
+- **SjASMPlus `SAVESNA`.** Snapshots are now laid out by Format198x, and the
+  files are the same as before. One case is now refused: page 10, 13 or another
+  page above 7 at $C000 that a 128K snapshot would mistake for bank 2 or 5.
+  SjASMPlus writes a file that contradicts itself
+  ([#1315](https://github.com/asm198x/asm198x/pull/1315)).
 
-### Fixed
+### Removed
 
-- *(sjasmplus)* lay out SAVESNA snapshots with Format198x
+- **Intel Mac packages.** 0.0.106 is the
+  [last version with one](https://github.com/asm198x/asm198x/releases/tag/asm198x-v0.0.106).
+  macOS 27 no longer runs on Intel, and the 198x family supports the latest
+  three versions of macOS on Apple silicon. Older versions stay available, and
+  you can still try building from source
+  ([#1314](https://github.com/asm198x/asm198x/pull/1314)).
+
+### Security
+
+- **The macOS binary is signed and notarised.** It carries a Developer ID
+  signature, and Apple has checked it, so macOS can tell where a downloaded
+  copy came from. Homebrew and the installer script work as before
+  ([#1314](https://github.com/asm198x/asm198x/pull/1314)).
 
 ## [0.0.106](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.105...asm198x-v0.0.106) - 2026-12-24
 
