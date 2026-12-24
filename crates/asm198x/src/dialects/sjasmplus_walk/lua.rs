@@ -86,7 +86,7 @@ impl Walk {
             let site = runner.locate(block.site())?;
             runner.path(site.file).map(str::to_owned)
         });
-        let path = path.unwrap_or_else(|| super::ROOT.to_owned());
+        let path = path.unwrap_or_else(|| self.root.clone());
         let file = self.files.borrow().get(&path).copied().unwrap_or(at.file);
         // Blank lines before the script make its lines count from the top of
         // the file, in Lua's own messages too.
