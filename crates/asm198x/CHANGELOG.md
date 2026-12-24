@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.106](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.105...asm198x-v0.0.106) - 2026-12-24
+
+### Fixed
+
+- *(sjasmplus)* assemble source that is not UTF-8
+
 ## [0.0.105](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.104...asm198x-v0.0.105) - 2026-12-23
 
 ### Added
