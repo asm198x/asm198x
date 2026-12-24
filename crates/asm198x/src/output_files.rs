@@ -5,6 +5,8 @@
 //! after another whatever their addresses. The rules are those of `sjio.cpp`
 //! in SjASMPlus 1.24.0, each measured.
 
+use format198x_amstrad_cpc_dsk::plus3::BasicHeader;
+
 use crate::engine::{Artifact, ArtifactFormat};
 
 /// What a line does with the files, with its values worked out.
@@ -30,6 +32,23 @@ pub(crate) enum FileOp {
         start: u16,
         quiet: bool,
     },
+    /// `SAVEDEV`: write `length` bytes of the device's pages, laid end to
+    /// end, from `start` on. The engine does this too.
+    Pages {
+        name: String,
+        start: usize,
+        length: usize,
+    },
+    /// `SAVE3DOS`: write `length` bytes of the 64K the CPU sees, from
+    /// `start` on, after a +3DOS header. The engine does this too.
+    Plus3Dos {
+        name: String,
+        start: i64,
+        length: i64,
+        header: BasicHeader,
+    },
+    /// A `SAVEDEV` of no bytes, which writes nothing.
+    Nothing,
 }
 
 /// What opening a file does with what is in it.
@@ -133,7 +152,10 @@ impl OutputFiles {
                 self.written = 0;
             }
             FileOp::CloseTape => self.close_tape(artifacts),
-            FileOp::Snapshot { .. } => {}
+            FileOp::Snapshot { .. }
+            | FileOp::Pages { .. }
+            | FileOp::Plus3Dos { .. }
+            | FileOp::Nothing => {}
         }
         Ok(())
     }

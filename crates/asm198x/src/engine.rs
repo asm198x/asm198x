@@ -10,6 +10,7 @@
 //! only the shared spec. CPU/dialect knowledge stays in the front-end — see
 //! [`crate::dialect`] and [`crate::dialects`].
 
+use format198x_amstrad_cpc_dsk::plus3;
 use format198x_sinclair_zx_spectrum_sna::{Extension128, Registers, Sna};
 use std::collections::BTreeMap;
 
@@ -1311,22 +1312,21 @@ fn assemble_once(
     for (index, s) in statements.iter().enumerate() {
         progress.failing = Some(index);
         while let Some((_, op)) = file_ops.next_if(|(before, _)| *before <= index) {
-            if let FileOp::Snapshot { name, start, quiet } = &op
-                && let Some(memory) = &mut device_memory
-            {
-                let (bytes, overwrites) = memory.snapshot(*start).map_err(|error| {
+            if let Some(memory) = &mut device_memory {
+                let saved = memory.save(&op).map_err(|error| {
                     AsmError::at(Span::in_file(s.file, s.line as u32, 0), error.message)
                 })?;
-                if overwrites && !quiet {
-                    let message = lang198x_z80_asm::lower::Warning::SnapshotOverwrites.message();
-                    warnings.push(Warning::new(s.line, message).in_file(s.file));
+                if let Some(saved) = saved {
+                    if let Some(warning) = saved.warning {
+                        warnings.push(Warning::new(s.line, warning.message()).in_file(s.file));
+                    }
+                    artifacts.retain(|artifact| artifact.name != saved.name);
+                    artifacts.push(Artifact {
+                        name: saved.name,
+                        format: ArtifactFormat::Raw,
+                        bytes: saved.bytes,
+                    });
                 }
-                artifacts.retain(|artifact| artifact.name != *name);
-                artifacts.push(Artifact {
-                    name: name.clone(),
-                    format: ArtifactFormat::Raw,
-                    bytes,
-                });
             }
             files
                 .apply(&op, &mut artifacts)
@@ -2778,6 +2778,13 @@ pub(crate) struct DeviceMemory {
     pages: Vec<Vec<u8>>,
 }
 
+/// A file written from the device's memory partway through the program.
+struct Saved {
+    name: String,
+    bytes: Vec<u8>,
+    warning: Option<lang198x_z80_asm::lower::Warning>,
+}
+
 impl DeviceMemory {
     fn location(&self, address: i64) -> Option<PagedLocation> {
         let address = usize::try_from(address).ok()?;
@@ -3005,6 +3012,43 @@ impl DeviceMemory {
 
     fn read(&self, address: i64, len: i64) -> Result<Vec<u8>, AsmError> {
         self.read_mapped(&self.slots, address, len)
+    }
+
+    /// The file `op` writes from the memory as it stands, or `None` if `op`
+    /// isn't one of those.
+    fn save(&mut self, op: &FileOp) -> Result<Option<Saved>, AsmError> {
+        let (name, bytes, warning) = match op {
+            FileOp::Snapshot { name, start, quiet } => {
+                let (bytes, overwrites) = self.snapshot(*start)?;
+                let warning = (overwrites && !quiet)
+                    .then_some(lang198x_z80_asm::lower::Warning::SnapshotOverwrites);
+                (name, bytes, warning)
+            }
+            FileOp::Pages {
+                name,
+                start,
+                length,
+            } => {
+                let pages = self.pages.iter().flatten().copied();
+                (name, pages.skip(*start).take(*length).collect(), None)
+            }
+            FileOp::Plus3Dos {
+                name,
+                start,
+                length,
+                header,
+            } => {
+                let bytes = plus3::with_header(&self.read(*start, *length)?, header)
+                    .map_err(|error| AsmError::new(0, format!("[SAVE3DOS] {error}")))?;
+                (name, bytes, None)
+            }
+            _ => return Ok(None),
+        };
+        Ok(Some(Saved {
+            name: name.clone(),
+            bytes,
+            warning,
+        }))
     }
 
     /// The `len` bytes from `address` on, with `slots` mapped.
