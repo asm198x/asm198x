@@ -179,7 +179,15 @@ pub(crate) fn statements_multi(
         .map_err(|message| AsmError::new(0, message))?;
     // SjASMPlus stops at a file in an encoding it does not read.
     let unread = RefCell::new(None);
-    let walk = Walk::new(z80n, raw);
+    let mut walk = Walk::new(z80n, raw);
+    // The name alone: the loader finds each file from the root's folder.
+    if let Some(name) = map
+        .path(FileId(0))
+        .and_then(|path| path.rsplit(['/', '\\']).next())
+        .filter(|name| !name.is_empty())
+    {
+        walk.root = name.to_owned();
+    }
     let files = Rc::clone(&walk.files);
     let includes = Rc::clone(&walk.includes);
     let paths = Rc::clone(&walk.paths);
@@ -368,6 +376,8 @@ struct Walk {
     /// Every name defined so far, kept from pass to pass as SjASMPlus keeps
     /// its label table.
     symbols: HashMap<String, Symbol>,
+    /// What the program calls its main file, as `__FILE__` gives it.
+    root: String,
     /// Every label whose value a line has read, defined or not, for
     /// `IFUSED`. A pass adds to what the ones before it found.
     used: RefCell<HashSet<String>>,
@@ -494,6 +504,7 @@ impl Walk {
             set: &isa::z80::SET,
             ext: Some(&isa::z80::NEXT),
             pass: 1,
+            root: ROOT.to_owned(),
             symbols: HashMap::new(),
             used: RefCell::default(),
             pc: 0,
@@ -627,7 +638,7 @@ impl Walk {
         self.past_limit = false;
         self.past_physical = false;
         let mut runner = Runner::new(
-            ROOT,
+            &self.root,
             source,
             Vec::new(),
             load,
