@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.109](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.108...asm198x-v0.0.109) - 2026-12-24
+
+### Added
+
+- *(ca65)* say which bank each routine is in when banks share addresses
+- *(sjasmplus)* write SAVECDT tapes
+- *(sjasmplus)* write SAVECPCSNA snapshots
+
+### Fixed
+
+- *(ca65)* write memory areas that name no file, each with its own fill
+- *(sjasmplus)* keep a tape name's bytes when it isn't UTF-8
+
 ## [0.0.108](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.107...asm198x-v0.0.108) - 2026-12-24
 
 ### Added
