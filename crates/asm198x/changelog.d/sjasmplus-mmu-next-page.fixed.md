@@ -1,1 +1,0 @@
-- **SjASMPlus `MMU` with `n`.** Bytes written to a slot before `MMU` filled it and moved on could go to the wrong page, so `SAVEBIN` and the other save commands could write wrong bytes. The mapping no longer carries over from one pass to the next. ([#1342](https://github.com/asm198x/asm198x/pull/1342))

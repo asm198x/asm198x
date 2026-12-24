@@ -1,1 +1,0 @@
-- **SjASMPlus `EQU value,page`**, which gives a label its page, `SETBRK` and `CLRBRK` for the CSpect emulator, and the conditions `S` and `NS` after `JP` and `CALL`. ([#1342](https://github.com/asm198x/asm198x/pull/1342))

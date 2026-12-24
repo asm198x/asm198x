@@ -11,20 +11,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* give an EQU's label the page it names
-- *(sjasmplus)* let a program define a device of its own with DEFDEVICE
-- *(sjasmplus)* take the rest of the Lua address, pass and define calls
-- *(sjasmplus)* write a whole Spectrum to tape with SAVETAP
-- *(sjasmplus)* write breakpoint files with BPLIST
-- *(sjasmplus)* take OPT --dirbol and --syntax=s
-
-### Dependencies
-
-- *(deps)* use lang198x-z80-asm 0.3.66
+- **SjASMPlus `OPT --dirbol`.** Directives may start in column 0, except `END`, which stays a label there. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **SjASMPlus `OPT --syntax=s`.** Defines and macro arguments replace only whole names, not the parts between underscores. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **SjASMPlus breakpoint files.** `BPLIST` writes the breakpoints `SETBREAKPOINT` or `SETBP` sets to a file for Unreal, ZEsarUX, MAME or Fuse. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **SjASMPlus `SAVETAP` of the whole machine.** `SAVETAP "file"[,start]` puts a whole ZX Spectrum on a tape behind a loader, for every Spectrum device from 48K up. It was refused. The loaders are SjASMPlus's, under the notice in `LICENSE-SJASMPLUS`. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **More of SjASMPlus's Lua calls.** A script can set `sj.current_address`, read `sj.pass`, and call `sj.get_page_at()` without an address. `sj.get_define` and `sj.insert_define` take a missing name, and `sj.insert_define` takes every name SjASMPlus does. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **SjASMPlus `DEFDEVICE`.** A program can define a device of its own, with its slot size, its pages and the page each slot starts with. It was refused. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **SjASMPlus `EQU value,page`**, which gives a label its page, `SETBRK` and `CLRBRK` for the CSpect emulator, and the conditions `S` and `NS` after `JP` and `CALL`. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
 
 ### Fixed
 
-- *(sjasmplus)* forget the page MMU's n moved on to before the next pass
+- **SjASMPlus labels after `!`.** `!name:` defined the label but also made it the one that later `.local` names go under, so `name.local` could be refused. The `!` now does what it does in SjASMPlus, and leaves that label alone. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **SjASMPlus `MMU` with `n`.** Bytes written to a slot before `MMU` filled it and moved on could go to the wrong page, so `SAVEBIN` and the other save commands could write wrong bytes. The mapping no longer carries over from one pass to the next. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **SjASMPlus labels that look like registers.** `Hl`, `Bc` or `Nz` is a label: SjASMPlus reads a register or condition only in capitals or in small letters. `ld hl,Hl` was assembled, without a warning, as if it named the register. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
+- **SjASMPlus `RET S` and `RET NS`.** They were assembled as a plain `RET`, without a warning. They are now `RET M` and `RET P`, as SjASMPlus has them. ([#1342](https://github.com/asm198x/asm198x/pull/1342))
 
 ## [0.0.114](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.113...asm198x-v0.0.114) - 2026-12-24
 
