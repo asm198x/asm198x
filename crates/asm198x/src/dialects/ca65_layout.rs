@@ -25,6 +25,9 @@ pub(crate) struct Area {
     /// `fill = yes` retains the area's entire capacity; otherwise only its
     /// packed initialized content and its preceding gaps contribute file bytes.
     pub(crate) fill_to_capacity: bool,
+    /// ld65 `fillval =`: the byte the area's gaps carry, and any space a
+    /// segment reserves without a value.
+    pub(crate) fill: u8,
     /// ld65 `bank =`: the number ca65's `.bank` gives a label whose segment
     /// runs here. An area without one is an error for `.bank`, not 0.
     pub(crate) bank: Option<u32>,
@@ -54,9 +57,6 @@ pub(crate) struct Layout {
     /// the built-in curriculum default — the rejection message names the
     /// right authority either way.
     pub(crate) from_config: bool,
-    /// The byte every filled gap carries (ld65 `fillval`). Bounded to one
-    /// value across the file areas; the shapes in scope all use `$00`.
-    pub(crate) fill: u8,
 }
 
 /// A segment after resolution: the numbers placement runs on.
@@ -83,6 +83,8 @@ pub(crate) struct ResolvedSeg {
 pub(crate) struct ResolvedLayout {
     pub(crate) segs: Vec<ResolvedSeg>,
     pub(crate) image_size: usize,
+    /// Where each file area ends in the image, in order, and its fill byte.
+    fills: Vec<(usize, u8)>,
 }
 
 /// The layout's memory account (#499): each area's capacity against the
@@ -141,6 +143,12 @@ impl ResolvedLayout {
     pub(crate) fn seg(&self, name: &str) -> Option<&ResolvedSeg> {
         self.segs.iter().find(|s| s.name == name)
     }
+
+    /// The fill byte of the area that holds `position` in the image.
+    pub(crate) fn fill_at(&self, position: usize) -> Option<u8> {
+        let area = self.fills.iter().find(|(end, _)| position < *end);
+        area.map(|&(_, fill)| fill)
+    }
 }
 
 impl Layout {
@@ -154,6 +162,7 @@ impl Layout {
             size,
             in_file,
             fill_to_capacity: true,
+            fill: 0x00,
             bank: None,
         };
         let seg = |name: &str, area: usize, start: Option<u32>| SegmentDef {
@@ -181,7 +190,6 @@ impl Layout {
                 seg("VECTORS", 4, Some(0xFFFA)),
                 seg("CHARS", 5, None),
             ],
-            fill: 0x00,
             from_config: false,
         }
     }
@@ -198,13 +206,19 @@ impl Layout {
         &self,
         lengths: &std::collections::BTreeMap<String, u32>,
     ) -> Result<ResolvedLayout, AsmError> {
-        let addressable: Vec<bool> = self
-            .areas
-            .iter()
-            .map(|a| {
-                !a.in_file
-                    || !self.areas.iter().any(|o| {
-                        !o.in_file
+        // An area is RAM if it is kept out of the file, or holds only
+        // segments that are.
+        let ram: Vec<bool> = (self.areas.iter().enumerate())
+            .map(|(index, area)| {
+                let mut held = self.segments.iter().filter(|s| s.area == index).peekable();
+                !area.in_file || (held.peek().is_some() && held.all(|s| !s.initialized))
+            })
+            .collect();
+        let addressable: Vec<bool> = (self.areas.iter().zip(&ram))
+            .map(|(a, &is_ram)| {
+                is_ram
+                    || !self.areas.iter().zip(&ram).any(|(o, &other_is_ram)| {
+                        other_is_ram
                             && a.start < o.start.saturating_add(o.size)
                             && o.start < a.start.saturating_add(a.size)
                     })
@@ -266,6 +280,7 @@ impl Layout {
         // have not advanced the cursor.
         let mut file_base = vec![0usize; self.areas.len()];
         let mut image_size = 0usize;
+        let mut fills = Vec::new();
         for (index, area) in self.areas.iter().enumerate() {
             if area.in_file {
                 file_base[index] = image_size;
@@ -274,6 +289,7 @@ impl Layout {
                 } else {
                     file_cursor[index] as u32
                 } as usize;
+                fills.push((image_size, area.fill));
             }
         }
         for (segment, definition) in segs.iter_mut().zip(&self.segments) {
@@ -281,7 +297,11 @@ impl Layout {
                 *offset += file_base[definition.area];
             }
         }
-        Ok(ResolvedLayout { segs, image_size })
+        Ok(ResolvedLayout {
+            segs,
+            image_size,
+            fills,
+        })
     }
 
     /// Check actual occupied extents before emission or the memory account.
@@ -343,8 +363,7 @@ impl Layout {
 /// fails loudly instead of linking wrong.
 ///
 /// # Errors
-/// An unknown block, attribute, or value shape; differing
-/// `fillval`s (the image carries one fill byte); a segment loading into an
+/// An unknown block, attribute, or value shape; a segment loading into an
 /// unknown area.
 pub(crate) fn from_cfg(text: &str) -> Result<Layout, AsmError> {
     // ld65 config comments run # to end of line.
@@ -355,7 +374,6 @@ pub(crate) fn from_cfg(text: &str) -> Result<Layout, AsmError> {
         .join("\n");
 
     let mut areas: Vec<Area> = Vec::new();
-    let mut fills: Vec<u8> = Vec::new();
     let mut segments: Vec<SegmentDef> = Vec::new();
 
     let mut rest = clean.trim();
@@ -373,7 +391,8 @@ pub(crate) fn from_cfg(text: &str) -> Result<Layout, AsmError> {
                     let (name, attrs) = entry?;
                     let mut start = None;
                     let mut size = None;
-                    let mut in_file = false;
+                    // ld65 writes an area to the output unless told not to.
+                    let mut in_file = true;
                     let mut fill = false;
                     let mut fillval = 0x00u8;
                     let mut bank = None;
@@ -424,15 +443,13 @@ pub(crate) fn from_cfg(text: &str) -> Result<Layout, AsmError> {
                             format!("config: memory area `{name}` needs `start` and `size`"),
                         ));
                     };
-                    if in_file {
-                        fills.push(fillval);
-                    }
                     areas.push(Area {
                         name,
                         start,
                         size,
                         in_file,
                         fill_to_capacity: fill,
+                        fill: fillval,
                         bank,
                     });
                 }
@@ -503,21 +520,12 @@ pub(crate) fn from_cfg(text: &str) -> Result<Layout, AsmError> {
         }
         rest = tail.trim();
     }
-    fills.dedup();
-    if fills.len() > 1 {
-        return Err(AsmError::new(
-            0,
-            "config: file areas disagree on `fillval`; one fill byte per image is the bound"
-                .to_string(),
-        ));
-    }
     if segments.is_empty() {
         return Err(AsmError::new(0, "config: no SEGMENTS block".to_string()));
     }
     Ok(Layout {
         areas,
         segments,
-        fill: fills.first().copied().unwrap_or(0x00),
         from_config: true,
     })
 }

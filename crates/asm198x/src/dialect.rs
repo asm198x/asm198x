@@ -470,6 +470,13 @@ pub(crate) trait Dialect {
         false
     }
 
+    /// The byte that fills space at `position` in the image, where the
+    /// toolchain lets it differ from one part of the image to another.
+    /// `None` leaves it to [`Dialect::gap_fill`].
+    fn fill_at(&self, _position: usize) -> Option<u8> {
+        None
+    }
+
     /// The byte that fills space the source reserved but did not define — an
     /// `org` gap, or a `ds`/`rmb`/`res`/`block` reservation.
     ///

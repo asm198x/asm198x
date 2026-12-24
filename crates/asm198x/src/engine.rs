@@ -572,12 +572,13 @@ pub(crate) fn assemble_multi(
 /// banked or config-placed section is addressed somewhere the image does not
 /// put it, and otherwise its address.
 ///
+/// `gap_fill` gives the byte for each position nothing was written to.
 /// `image_base` fixes where the image starts when the container does rather
 /// than the program; `image_size` pads it out. Both are `None`/no-op for a
 /// dialect whose image is just what the source wrote.
 pub(crate) fn lay_out(
     mut runs: Vec<Run>,
-    gap_fill: u8,
+    gap_fill: impl Fn(usize) -> u8,
     addr_unit: i64,
     image_base: Option<i64>,
     later_overwrites: bool,
@@ -586,9 +587,14 @@ pub(crate) fn lay_out(
     runs.retain(|r| !r.bytes.is_empty() && r.at != Place::Discard);
     if runs.is_empty() {
         // A linker may still write an image of fill alone.
-        let image = vec![gap_fill; image_size(&[]).unwrap_or(0)];
+        let image = (0..image_size(&[]).unwrap_or(0)).map(gap_fill).collect();
         return Ok((image_base.unwrap_or(0), image));
     }
+    let resize = |image: &mut Vec<u8>, size: usize| {
+        let from = image.len();
+        image.truncate(size);
+        image.extend((from..size).map(&gap_fill));
+    };
     // A `Next` section belongs immediately after the one before it, whatever
     // either is addressed at, so fold it in before anything is placed. What is
     // left all has a place of its own and sorts by it.
@@ -613,7 +619,8 @@ pub(crate) fn lay_out(
             .map(|r| placed(r) + r.bytes.len() as i64 / addr_unit)
             .max()
             .unwrap_or(first);
-        let mut image = vec![gap_fill; ((end - first) * addr_unit) as usize];
+        let mut image: Vec<u8> = Vec::new();
+        resize(&mut image, ((end - first) * addr_unit) as usize);
         // Deliberately retain source order: ACME's later segment wins where
         // two address ranges overlap.
         for r in &runs {
@@ -621,7 +628,7 @@ pub(crate) fn lay_out(
             image[at..at + r.bytes.len()].copy_from_slice(&r.bytes);
         }
         if let Some(size) = image_size(&image) {
-            image.resize(size, gap_fill);
+            resize(&mut image, size);
         }
         return Ok((image_base.unwrap_or(first), image));
     }
@@ -642,11 +649,11 @@ pub(crate) fn lay_out(
                 ),
             ));
         }
-        image.resize(at, gap_fill);
+        resize(&mut image, at);
         image.extend_from_slice(&r.bytes);
     }
     if let Some(size) = image_size(&image) {
-        image.resize(size, gap_fill);
+        resize(&mut image, size);
     }
     Ok((origin, image))
 }
@@ -1446,6 +1453,12 @@ fn assemble_once(
                 section_name = name.clone();
                 section_at = *at;
                 section_bank = *bank;
+                if let Place::At(position) = *at
+                    && let Ok(position) = usize::try_from(position)
+                    && let Some(fill) = dialect.fill_at(position)
+                {
+                    gap_fill = fill;
+                }
             }
             Some(Operation::Device(spec)) => {
                 if let Some(memory) = device_memory.take() {
@@ -2350,8 +2363,14 @@ fn assemble_once(
                         at: Place::ByAddress,
                         bytes: remaining[..count].to_vec(),
                     });
-                    let (base, image) =
-                        lay_out(std::mem::take(&mut runs), gap_fill, 1, None, true, |_| None)?;
+                    let (base, image) = lay_out(
+                        std::mem::take(&mut runs),
+                        |_| gap_fill,
+                        1,
+                        None,
+                        true,
+                        |_| None,
+                    )?;
                     runs.push(Run {
                         name: "memory image".to_string(),
                         base,
@@ -2455,7 +2474,7 @@ fn assemble_once(
         });
         let (origin_of_image, image) = lay_out(
             runs,
-            gap_fill,
+            |position| dialect.fill_at(position).unwrap_or(gap_fill),
             addr_unit,
             dialect.image_base(),
             dialect.later_run_overwrites(),
