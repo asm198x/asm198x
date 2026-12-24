@@ -1,1 +1,0 @@
-- **SjASMPlus `ENCODING`.** After `ENCODING "dos"`, text saved as Windows-1251 is changed to DOS-866, until `ENCODING "win"`. ([#1349](https://github.com/asm198x/asm198x/pull/1349))

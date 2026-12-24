@@ -1,1 +1,0 @@
-- **SjASMPlus `SAVEHOB`.** It writes part of memory as a Hobeta file, a TR-DOS file kept with its header. ([#1349](https://github.com/asm198x/asm198x/pull/1349))
