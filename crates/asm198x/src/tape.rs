@@ -21,6 +21,7 @@
 
 use format198x_sinclair_zx_spectrum_tap as tap;
 use format198x_tzx as tzx;
+use lang198x_z80_asm::expand::sjasmplus::source;
 
 use crate::contract::AssemblyResult;
 use crate::engine::AsmError;
@@ -130,10 +131,14 @@ use TapeFormat::{Tap, Tzx};
 
 /// A name for [`tap::Header`], which writes one byte for each `char`. The
 /// reference tools write the name's own bytes, so an `é` is the two bytes of
-/// its UTF-8 and a long name is cut at ten bytes, even inside a character.
-/// Measured on pasmo and SjASMPlus v1.24.0.
+/// its UTF-8, a byte that isn't UTF-8 is itself, and a long name is cut at ten
+/// bytes, even inside a character. Measured on pasmo and SjASMPlus v1.24.0.
 pub(crate) fn header_name(name: &str) -> String {
-    name.bytes().map(char::from).collect()
+    source::to_bytes(name)
+        .iter()
+        .copied()
+        .map(char::from)
+        .collect()
 }
 
 /// pasmo's auto-run loader, tokenised as the Spectrum stores a BASIC program.
