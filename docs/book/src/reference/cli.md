@@ -267,13 +267,14 @@ asm198x --dialect ca65 -C project.cfg game.s -o game.nes
 
 `-C` hands the ca65 path a project's own ld65 configuration instead of the
 built-in curriculum layout. The reader is bounded to the shapes real projects
-use — `MEMORY` (`start`, `size`, `type`, `file`, `fill`, `fillval`) and
+use — `MEMORY` (`start`, `size`, `type`, `file`, `fill`, `fillval`, `bank`) and
 `SEGMENTS` (`load`, `type`, `align`, `start`) — and refuses anything outside
 that bound by name rather than linking wrong. Placement follows ld65's rule:
 segments fill their memory area in declaration order, `align` rounds up,
 `start` pins, and a segment with neither lands directly after whatever its
-area already holds. Without `-C` nothing changes: the curriculum default
-applies exactly as before.
+area already holds. An area is written to the output unless it says
+`file = ""`, and each has its own `fillval`, 0 if it gives none. Without `-C`
+nothing changes: the curriculum default applies exactly as before.
 
 ### Cycles in the listing
 

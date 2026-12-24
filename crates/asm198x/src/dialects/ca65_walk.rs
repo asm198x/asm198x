@@ -281,8 +281,9 @@ impl Dialect for Ca65Walk {
         true
     }
 
-    fn gap_fill(&self) -> u8 {
-        self.layout.as_ref().map_or(0, |layout| layout.fill)
+    /// Each memory area has its own `fillval`.
+    fn fill_at(&self, position: usize) -> Option<u8> {
+        self.linked.borrow().as_ref()?.resolved.fill_at(position)
     }
 }
 

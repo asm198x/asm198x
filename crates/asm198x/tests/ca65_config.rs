@@ -298,6 +298,37 @@ fn extent_cases() -> Vec<(&'static str, String, String, Option<Vec<u8>>)> {
         ".segment \"BSS\"\n.res 5\n.segment \"CODE\"\nrts\n".into(),
         None,
     ));
+    // Each area has a fill byte of its own, which a gap and a reservation
+    // without a value both take, and is written unless `file` is empty.
+    let fills = "MEMORY { P: start=$0, size=$10, fill=yes, fillval=$AA; \
+                 Q: start=$8000, size=$10, fillval=$BB; \
+                 Z: start=$20, size=$10, fillval=$CC; \
+                 R: start=$9000, size=$8, fill=yes; \
+                 S: start=$A000, size=$8, file=\"\"; } \
+                 SEGMENTS { A: load=P, type=ro, align=8; B: load=Q, type=ro; \
+                 C: load=Z, type=zp; D: load=R, type=ro, start=$9002; \
+                 E: load=S, type=bss; }";
+    let program = ".segment \"A\"\n.byte 1\n.res 2\n.align 8\n\
+                   .segment \"B\"\n.byte 2\n.res 2\n.res 2,$33\n\
+                   .segment \"C\"\n.res 3\n.segment \"D\"\n.byte 4\n\
+                   .segment \"E\"\n.res 1\n";
+    let mut expected = vec![0xaa; 16];
+    expected[0] = 1;
+    expected.extend([2, 0xbb, 0xbb, 0x33, 0x33]);
+    let tail = [0, 0, 4, 0, 0, 0, 0, 0];
+    cases.push((
+        "fill_by_area",
+        fills.into(),
+        program.into(),
+        Some([expected.as_slice(), &tail].concat()),
+    ));
+    expected.extend([0xcc; 16]);
+    cases.push((
+        "filled_area_without_data",
+        fills.replace("fillval=$CC", "fill=yes, fillval=$CC"),
+        program.into(),
+        Some([expected.as_slice(), &tail].concat()),
+    ));
     cases
 }
 
