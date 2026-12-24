@@ -434,6 +434,10 @@ impl Dialect for Sjasmplus {
         self.settled.borrow().paged_on.clone()
     }
 
+    fn quiet_stacks(&self) -> std::collections::HashSet<usize> {
+        self.settled.borrow().quiet_stacks.clone()
+    }
+
     fn file_ops(&self) -> Vec<(usize, crate::output_files::FileOp)> {
         self.settled.borrow().files.clone()
     }
@@ -3080,8 +3084,13 @@ mod tests {
         );
 
         assert!(asm("\topt push\n").is_ok());
-        let err = asm("\topt --syntax=i\n").expect_err("unsupported option state");
-        assert!(err.to_string().contains("does not implement"), "{err}");
+        assert_eq!(
+            asm("\topt --syntax=i\n\tLd a,B\n").expect("any case").bytes,
+            vec![0x78]
+        );
+        // SjASMPlus refuses this one itself.
+        let err = asm("\topt --syntax=l\n").expect_err("an option SjASMPlus lacks");
+        assert!(err.to_string().contains("not implemented yet: l"), "{err}");
     }
 
     /// `SLDOPT COMMENT` changes only the optional native `.sld` sidecar: the

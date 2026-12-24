@@ -1323,6 +1323,7 @@ fn assemble_once(
     // The files the source sends its bytes to as they are assembled.
     let mut file_ops = dialect.file_ops().into_iter().peekable();
     let paged_on = dialect.paged_on();
+    let quiet_stacks = dialect.quiet_stacks();
     let mut files = OutputFiles::default();
     for (index, s) in statements.iter().enumerate() {
         progress.failing = Some(index);
@@ -1585,6 +1586,7 @@ fn assemble_once(
                 let step = nex_step(command, |value| {
                     value.eval(&symbols, pc, s.line).map_err(|e| s.stamp(e))
                 })?;
+                let given = warnings.len();
                 apply_nex(
                     &step,
                     s,
@@ -1594,6 +1596,11 @@ fn assemble_once(
                     &mut artifacts,
                     &mut warnings,
                 )?;
+                if quiet_stacks.contains(&index) {
+                    let silenced = lang198x_z80_asm::lower::Warning::NexStack.message();
+                    let added = warnings.split_off(given);
+                    warnings.extend(added.into_iter().filter(|w| w.message != silenced));
+                }
             }
             Some(Operation::SaveCpr { name, pages }) => {
                 let pages = pages

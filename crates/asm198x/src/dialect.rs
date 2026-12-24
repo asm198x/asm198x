@@ -470,6 +470,13 @@ pub(crate) trait Dialect {
         Default::default()
     }
 
+    /// The `SAVENEX OPEN` statements that are not to warn of a stack over
+    /// bytes that are not zero: SjASMPlus's `-Wno-nexstack` or
+    /// `; nexstack-ok`. None, by default.
+    fn quiet_stacks(&self) -> std::collections::HashSet<usize> {
+        Default::default()
+    }
+
     /// How many bits of address the CPU's addresses are counted in, which
     /// bounds where a program may put bytes. Sixteen unless the toolchain
     /// counts further.
