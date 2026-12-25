@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "asm198x"
-version = "0.0.120"
+version = "0.0.121"
 dependencies = [
  "asm198x-ir",
  "chrono",
