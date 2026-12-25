@@ -70,6 +70,12 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 mlua = { workspace = true, optional = true }
 
+# The local date and time the command gives SjASMPlus's `__DATE__` and
+# `__TIME__`. The library reads no clock, and a browser build has no command:
+# see ../../decisions/clock-dependent-directives.md.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+
 # Stable Rust exposes Unix file IDs directly. Windows uses this safe wrapper
 # because std's by-handle file-ID access remains experimental.
 [target.'cfg(windows)'.dependencies]

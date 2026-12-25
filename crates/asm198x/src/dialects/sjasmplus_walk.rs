@@ -47,6 +47,7 @@ use format198x_sinclair_zx_spectrum_tap as tap;
 
 use crate::breakpoints::Breakpoints;
 use crate::cdt;
+use crate::dialects::lwasm::timestamp::Timestamp;
 use crate::engine::{
     AsmError, BinOp, DeviceMemory, DeviceSpec, Expr, OpenedDevice, Operation, Statement, Warning,
     next_pc,
@@ -143,7 +144,12 @@ const fn fills(op: &Operation) -> bool {
 
 /// Statements for a single source, with no includes. `raw` is whether the
 /// caller writes the file SjASMPlus's `--raw` names.
-pub(crate) fn statements(source: &str, z80n: bool, raw: bool) -> Result<Walked, AsmError> {
+pub(crate) fn statements(
+    source: &str,
+    z80n: bool,
+    raw: bool,
+    timestamp: Option<Timestamp>,
+) -> Result<Walked, AsmError> {
     // This entry assembles one file, so a file the source reads points at
     // the multi-file entry, as every dialect's single-source entry does.
     let included = RefCell::new(Vec::new());
@@ -156,8 +162,9 @@ pub(crate) fn statements(source: &str, z80n: bool, raw: bool) -> Result<Walked, 
         binary.borrow_mut().push(name.to_owned());
         None
     };
-    Walk::new(z80n, raw)
-        .run(&source::text(source.as_bytes()), &mut load, &mut binaries)
+    let mut walk = Walk::new(z80n, raw);
+    walk.timestamp = timestamp;
+    walk.run(&source::text(source.as_bytes()), &mut load, &mut binaries)
         .map(shown)
         .map_err(|mut error| {
             let named = |names: &RefCell<Vec<String>>, wording: &dyn Fn(&str) -> String| {
@@ -205,12 +212,14 @@ pub(crate) fn statements_multi(
     loader: &dyn SourceLoader,
     z80n: bool,
     raw: bool,
+    timestamp: Option<Timestamp>,
 ) -> Result<Walked, AsmError> {
     let root = source::from_bytes(source_of(map, FileId(0)))
         .map_err(|message| AsmError::new(0, message))?;
     // SjASMPlus stops at a file in an encoding it does not read.
     let unread = RefCell::new(None);
     let mut walk = Walk::new(z80n, raw);
+    walk.timestamp = timestamp;
     // The name alone: the loader finds each file from the root's folder.
     if let Some(name) = map
         .path(FileId(0))
@@ -468,6 +477,8 @@ struct Walk {
     started: bool,
     /// What the program calls its main file, as `__FILE__` gives it.
     root: String,
+    /// What `__DATE__` and `__TIME__` give, which the caller supplies.
+    timestamp: Option<Timestamp>,
     /// Every label whose value a line has read, defined or not, for
     /// `IFUSED`. A pass adds to what the ones before it found.
     used: RefCell<HashSet<String>>,
@@ -606,6 +617,21 @@ enum Note {
 }
 
 impl Walk {
+    /// The defines a pass starts with. SjASMPlus fixes `__DATE__` and
+    /// `__TIME__` once for the whole run.
+    fn predefined(&self) -> Defines {
+        let mut defines = Defines::predefined(
+            u32::from(self.pass),
+            0,
+            u32::try_from(self.early.len()).unwrap_or(u32::MAX),
+        );
+        if let Some(timestamp) = self.timestamp {
+            defines.define("__DATE__", &format!("\"{}\"", timestamp.date()));
+            defines.define("__TIME__", &format!("\"{}\"", timestamp.time()));
+        }
+        defines
+    }
+
     fn new(z80n: bool, raw: bool) -> Self {
         let profile = if z80n {
             Profile::SJASMPLUS_1_24_0.with_zxnext()
@@ -620,6 +646,7 @@ impl Walk {
             ext: Some(&isa::z80::NEXT),
             pass: 1,
             root: ROOT.to_owned(),
+            timestamp: None,
             symbols: HashMap::new(),
             used: RefCell::default(),
             moved: HashMap::new(),
@@ -810,11 +837,7 @@ impl Walk {
             self.search.clone(),
             load,
             self.profile,
-            Defines::predefined(
-                u32::from(self.pass),
-                0,
-                u32::try_from(self.early.len()).unwrap_or(u32::MAX),
-            ),
+            self.predefined(),
         )
         .map_err(|error| AsmError::new(0, error.to_string()))?;
         self.first_device = None;

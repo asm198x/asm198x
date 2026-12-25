@@ -1,6 +1,7 @@
-//! Clock input for lwasm's binary and text date records.
+//! Clock input for lwasm's date records and SjASMPlus's `__DATE__` and `__TIME__`.
 
-/// A UTC build timestamp representable by lwasm's date directives.
+/// A UTC build timestamp: the date and time lwasm's date directives write,
+/// and SjASMPlus's `__DATE__` and `__TIME__` give.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Timestamp {
     fields: [u8; 6],
@@ -45,6 +46,18 @@ impl Timestamp {
             ],
             weekday,
         })
+    }
+
+    /// `2000-02-29`, as SjASMPlus writes a date.
+    pub(crate) fn date(self) -> String {
+        let [year_offset, month, day, ..] = self.fields;
+        format!("{}-{month:02}-{day:02}", 1900 + u16::from(year_offset))
+    }
+
+    /// `01:02:03`, as SjASMPlus writes a time.
+    pub(crate) fn time(self) -> String {
+        let [.., hour, minute, second] = self.fields;
+        format!("{hour:02}:{minute:02}:{second:02}")
     }
 
     pub(super) fn binary(self) -> [u8; 6] {
