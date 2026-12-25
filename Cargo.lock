@@ -13,7 +13,7 @@ dependencies = [
 
 [[package]]
 name = "asm198x"
-version = "0.0.121"
+version = "0.0.122"
 dependencies = [
  "asm198x-ir",
  "chrono",
@@ -652,7 +652,7 @@ checksum = "e6e4313cd5fcd3dad5cafa179702e2b244f760991f45397d14d4ebf38247da75"
 
 [[package]]
 name = "verdict-corpus"
-version = "0.0.121"
+version = "0.0.122"
 dependencies = [
  "isa198x",
  "isa198x-disasm",
@@ -792,7 +792,7 @@ dependencies = [
 
 [[package]]
 name = "xtask"
-version = "0.0.121"
+version = "0.0.122"
 dependencies = [
  "asm198x",
  "isa198x",
