@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.122](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.121...asm198x-v0.0.122) - 2026-12-25
+
+### Fixed
+
+- *(sjasmplus)* wrap the address after a block with nothing to fill
+
 ## [0.0.121](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.120...asm198x-v0.0.121) - 2026-12-25
 
 ### Added
