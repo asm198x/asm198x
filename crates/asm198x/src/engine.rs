@@ -824,6 +824,7 @@ pub(crate) fn lua_memory_snapshot(
             lang198x: false,
             raw: false,
             settled: Default::default(),
+            timestamp: None,
         },
     )?;
     result
@@ -842,6 +843,7 @@ pub(crate) fn sjasmplus_bytes(statements: Vec<Statement>) -> Option<Vec<u8>> {
         lang198x: true,
         raw: false,
         settled: Default::default(),
+        timestamp: None,
     };
     let progress = &mut Progress::default();
     let made = assemble_once(statements, Vec::new(), &dialect, progress);

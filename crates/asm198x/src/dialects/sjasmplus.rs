@@ -46,6 +46,7 @@ use std::cell::RefCell;
 use std::collections::BTreeMap;
 
 use crate::dialect::{Dialect, Oversize};
+use crate::dialects::lwasm::timestamp::Timestamp;
 use crate::dialects::macros::{self, Expand};
 use crate::dialects::z80::{self, Z80Syntax};
 use crate::directives::{Category, Directive, Pattern};
@@ -376,6 +377,9 @@ pub(crate) struct Sjasmplus {
     /// Where the Lang198x path found `OPT --syntax=w` on: each file and
     /// line a warning there is an error.
     pub(crate) settled: RefCell<super::sjasmplus_walk::Settled>,
+    /// What `__DATE__` and `__TIME__` give. Without one they are undefined:
+    /// the library reads no clock.
+    pub(crate) timestamp: Option<Timestamp>,
 }
 
 /// How the warning about bytes an `ORG` skips in the raw output begins.
@@ -487,7 +491,7 @@ impl Dialect for Sjasmplus {
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
             let (statements, warnings, settled) =
-                super::sjasmplus_walk::statements(source, self.z80n, self.raw)?;
+                super::sjasmplus_walk::statements(source, self.z80n, self.raw, self.timestamp)?;
             *self.settled.borrow_mut() = settled;
             return Ok((statements, warnings));
         }
@@ -527,8 +531,13 @@ impl Dialect for Sjasmplus {
         loader: &dyn SourceLoader,
     ) -> Result<(Vec<Statement>, Vec<crate::engine::Warning>), AsmError> {
         if self.lang198x {
-            let (statements, warnings, settled) =
-                super::sjasmplus_walk::statements_multi(map, loader, self.z80n, self.raw)?;
+            let (statements, warnings, settled) = super::sjasmplus_walk::statements_multi(
+                map,
+                loader,
+                self.z80n,
+                self.raw,
+                self.timestamp,
+            )?;
             *self.settled.borrow_mut() = settled;
             return Ok((statements, warnings));
         }

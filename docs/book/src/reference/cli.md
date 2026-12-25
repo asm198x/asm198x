@@ -56,6 +56,11 @@ the flag is absent. The value is signed Unix seconds with a UTC year from
 1900 through 2155. A date directive needs one of these inputs when assembly
 reaches it.
 
+For SjASMPlus, the same option and variable set `__DATE__` (`"2000-02-29"`) and
+`__TIME__` (`"01:02:03"`). With neither given, they take the computer's local
+date and time, as SjASMPlus does, so a program that uses them assembles to
+different bytes each time. Set one of the two for a repeatable build.
+
 ### `disasm` — disassemble
 
 ```

@@ -1685,6 +1685,10 @@ pub fn assemble_z8001_files(
 
 pub use dialects::lwasm::timestamp::Timestamp as LwasmTimestamp;
 
+/// The UTC build timestamp SjASMPlus's `__DATE__` and `__TIME__` give, for
+/// [`assemble_sjasmplus_bytes_with_timestamp`]. It is the one lwasm takes.
+pub use dialects::lwasm::timestamp::Timestamp as SjasmplusTimestamp;
+
 /// Assemble lwasm-syntax 6809 source into a flat big-endian binary — matching
 /// `lwasm --6809 --raw`. Covers every addressing mode the 6809 has — inherent,
 /// immediate, direct, extended, relative (short and long), and indexed in all
@@ -1837,6 +1841,7 @@ pub fn assemble_sjasmplus(source: &str) -> Result<AssemblyResult, AsmError> {
             lang198x: true,
             raw: true,
             settled: Default::default(),
+            timestamp: None,
         },
     )
     .map(AssemblyResult::from)
@@ -1961,7 +1966,7 @@ pub fn assemble_sjasmplus_bytes(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    sjasmplus_from_bytes(bytes, input_path, loader, false, true)
+    sjasmplus_from_bytes(bytes, input_path, loader, (false, true), None)
 }
 
 /// As [`assemble_sjasmplus_bytes`], targeting the ZX Spectrum Next (Z80N).
@@ -1973,21 +1978,38 @@ pub fn assemble_sjasmplus_next_bytes(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    sjasmplus_from_bytes(bytes, input_path, loader, true, true)
+    sjasmplus_from_bytes(bytes, input_path, loader, (true, true), None)
+}
+
+/// As [`assemble_sjasmplus_bytes`], or [`assemble_sjasmplus_next_bytes`] when
+/// `z80n` is set, with the date and time `__DATE__` and `__TIME__` give. The
+/// other entry points leave both undefined: the library reads no clock.
+///
+/// # Errors
+/// As [`assemble_sjasmplus_bytes`].
+pub fn assemble_sjasmplus_bytes_with_timestamp(
+    bytes: &[u8],
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+    z80n: bool,
+    timestamp: Option<SjasmplusTimestamp>,
+) -> Result<AssemblyResult, MultiFileError> {
+    sjasmplus_from_bytes(bytes, input_path, loader, (z80n, true), timestamp)
 }
 
 fn sjasmplus_from_bytes(
     bytes: &[u8],
     input_path: &str,
     loader: &dyn source::SourceLoader,
-    z80n: bool,
-    raw: bool,
+    (z80n, raw): (bool, bool),
+    timestamp: Option<SjasmplusTimestamp>,
 ) -> Result<AssemblyResult, MultiFileError> {
     let dialect = dialects::Sjasmplus {
         z80n,
         lang198x: true,
         raw,
         settled: Default::default(),
+        timestamp,
     };
     source_map_from_bytes(&dialect, input_path, bytes.to_vec())
         .map_err(|error| MultiFileError {
@@ -2060,6 +2082,7 @@ pub fn assemble_sjasmplus_next(source: &str) -> Result<AssemblyResult, AsmError>
             lang198x: true,
             raw: true,
             settled: Default::default(),
+            timestamp: None,
         },
     )
     .map(AssemblyResult::from)
@@ -2093,6 +2116,7 @@ pub fn assemble_sjasmplus_lang198x(
             lang198x: true,
             raw,
             settled: Default::default(),
+            timestamp: None,
         },
     )
     .map(AssemblyResult::from)
@@ -2117,7 +2141,7 @@ pub fn assemble_sjasmplus_lang198x_files(
     raw: bool,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    sjasmplus_from_bytes(source.as_bytes(), input_path, loader, z80n, raw)
+    sjasmplus_from_bytes(source.as_bytes(), input_path, loader, (z80n, raw), None)
 }
 
 /// Format PasmoNext 0.1.3 source (`asm198x fmt`), with Lang198x's
@@ -2155,6 +2179,7 @@ pub fn format_sjasmplus(source: &str) -> Result<String, AsmError> {
             lang198x: false,
             raw: false,
             settled: Default::default(),
+            timestamp: None,
         },
         source,
     )
@@ -2171,6 +2196,7 @@ pub fn format_sjasmplus_next(source: &str) -> Result<String, AsmError> {
             lang198x: false,
             raw: false,
             settled: Default::default(),
+            timestamp: None,
         },
         source,
     )

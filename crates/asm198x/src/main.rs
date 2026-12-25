@@ -243,10 +243,10 @@ impl Assembler {
 struct FlatOptions<'a> {
     pasmo: &'a asm198x::PasmoNextOptions,
     rgblink: asm198x::RgblinkOptions,
-    lwasm_timestamp: Option<asm198x::LwasmTimestamp>,
+    timestamp: Option<asm198x::LwasmTimestamp>,
 }
 
-fn lwasm_timestamp(explicit: Option<&str>) -> Result<Option<asm198x::LwasmTimestamp>, String> {
+fn build_timestamp(explicit: Option<&str>) -> Result<Option<asm198x::LwasmTimestamp>, String> {
     let parse = |name: &str, value: Option<&str>| {
         value
             .and_then(|text| text.parse::<i64>().ok())
@@ -260,6 +260,20 @@ fn lwasm_timestamp(explicit: Option<&str>) -> Result<Option<asm198x::LwasmTimest
         .map(|value| parse("SOURCE_DATE_EPOCH", value.to_str()))
         .transpose()
 }
+
+/// The local date and time, which SjASMPlus gives `__DATE__` and `__TIME__`.
+/// The fields are the wall clock's own, so a UTC timestamp carries them.
+#[cfg(not(target_arch = "wasm32"))]
+fn local_clock() -> Option<asm198x::SjasmplusTimestamp> {
+    let now = chrono::Local::now().naive_local().and_utc().timestamp();
+    asm198x::SjasmplusTimestamp::from_unix_seconds(now)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn local_clock() -> Option<asm198x::SjasmplusTimestamp> {
+    None
+}
+
 fn assemble_flat(
     assembler: &Assembler,
     (source, raw): (&str, &[u8]),
@@ -280,21 +294,19 @@ fn assemble_flat(
         Assembler::Pasmo { z80n } => {
             asm198x::assemble_pasmo_files_with(source, input, loader, *z80n, options.pasmo)
         }
-        Assembler::Sjasmplus { z80n: false } => {
-            asm198x::assemble_sjasmplus_bytes(raw, input, loader)
-        }
-        Assembler::Sjasmplus { z80n: true } => {
-            asm198x::assemble_sjasmplus_next_bytes(raw, input, loader)
-        }
+        Assembler::Sjasmplus { z80n } => asm198x::assemble_sjasmplus_bytes_with_timestamp(
+            raw,
+            input,
+            loader,
+            *z80n,
+            options.timestamp,
+        ),
         Assembler::Rgbasm => {
             asm198x::assemble_rgbasm_files_with(source, input, loader, &options.rgblink)
         }
-        Assembler::Lwasm => asm198x::assemble_lwasm_files_with_timestamp(
-            source,
-            input,
-            loader,
-            options.lwasm_timestamp,
-        ),
+        Assembler::Lwasm => {
+            asm198x::assemble_lwasm_files_with_timestamp(source, input, loader, options.timestamp)
+        }
         other => {
             let entry = other
                 .multi_entry()
@@ -1123,22 +1135,29 @@ fn run(args: &[String]) -> Result<String, String> {
             "`{option}` is an assembly option for the pasmonext dialect"
         ));
     }
-    let for_lwasm = matches!(mode, Mode::Assemble) && matches!(assembler, Assembler::Lwasm);
-    if timestamp.is_some() && !for_lwasm {
-        return Err("`--timestamp` is an assembly option for the lwasm dialect".into());
+    let takes_timestamp = matches!(mode, Mode::Assemble)
+        && matches!(assembler, Assembler::Lwasm | Assembler::Sjasmplus { .. });
+    if timestamp.is_some() && !takes_timestamp {
+        return Err(
+            "`--timestamp` is an assembly option for the lwasm and sjasmplus dialects".into(),
+        );
     }
-    let lwasm_timestamp = if for_lwasm {
-        lwasm_timestamp(timestamp).or_else(|message| match message_format {
+    let timestamp = if takes_timestamp {
+        let given = build_timestamp(timestamp).or_else(|message| match message_format {
             MessageFormat::Json => emit_json_failure(message).and_then(|_| Err(String::new())),
             MessageFormat::Human => Err(message),
-        })?
+        })?;
+        match assembler {
+            Assembler::Sjasmplus { .. } => given.or_else(local_clock),
+            _ => given,
+        }
     } else {
         None
     };
     let flat_options = FlatOptions {
         pasmo: &pasmo_options,
         rgblink: asm198x::RgblinkOptions { tiny },
-        lwasm_timestamp,
+        timestamp,
     };
     let machine = match machine {
         None => None,
@@ -2457,8 +2476,10 @@ fn usage() -> String {
      \x20             with per-label cycle totals; --listing-json the same data as\n\
      \x20             JSON — defaults: input with .debug198x/.sym/.lst/.lst.json;\n\
      \x20             flat dialects and ca65; vasm supports --debug/--sym only)\n\
-     lwasm:       asm198x -d lwasm [--timestamp <seconds>] <input>\n\
-     \x20            (UTC for dtb/dts, years 1900–2155; defaults to SOURCE_DATE_EPOCH)\n\
+     build date:  asm198x -d lwasm|sjasmplus [--timestamp <seconds>] <input>\n\
+     \x20            (UTC for lwasm's dtb/dts and SjASMPlus's __DATE__/__TIME__,\n\
+     \x20             years 1900–2155; defaults to SOURCE_DATE_EPOCH, then for\n\
+     \x20             SjASMPlus to the local clock)\n\
      disassemble: asm198x disasm [-d <dialect>] [--org <addr>] <input.bin>\n\
      \x20            (CPU selected by --dialect or --cpu)\n\
      recover:     asm198x disasm --recover [-d acme] [--org <addr>]\n\
