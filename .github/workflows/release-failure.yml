@@ -1,4 +1,7 @@
 name: Release failure issues
+
+# One issue tracks failed releases: the shared workflow updates it on each
+# failure and reopens it if it was closed.
 on:
   workflow_run:
     workflows: [Release, Release-plz, Publish to npm, Recover cargo-dist release]
@@ -13,3 +16,7 @@ jobs:
     permissions:
       issues: write
     uses: stevehill1981/198x-workflows/.github/workflows/release-failure.yml@v1
+    with:
+      one-issue: true
+      # The release workflows capacity-retry.yml watches.
+      retried: '["Release"]'
