@@ -11,7 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(sjasmplus)* give __DATE__ and __TIME__ a value
+- **`__DATE__` and `__TIME__` in SjASMPlus source** give the local date and
+  time, as SjASMPlus does. `--timestamp <seconds>` or `SOURCE_DATE_EPOCH` sets
+  them in UTC instead, for a build that gives the same bytes every time
+  ([#1360](https://github.com/asm198x/asm198x/pull/1360)).
 
 ## [0.0.120](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.119...asm198x-v0.0.120) - 2026-12-24
 
