@@ -1120,6 +1120,7 @@ impl Walk {
                         .map_err(|message| AsmError::at(at.clone(), message))?,
                 };
                 self.label_offset = 0;
+                let rounded = lowered.wraps.contains(&number) && self.round_address();
                 if let Some((address, slots, bytes)) = remembered
                     && let Some(Paging {
                         memory: Some(memory),
@@ -1198,6 +1199,11 @@ impl Walk {
                     // the address is back at its start.
                     if let Some((slot, page)) = filled {
                         let ops = self.mapped(slot, page).into_iter().chain(self.placed_at());
+                        statements.extend(ops.map(|op| statement(&at, None, Some(op))));
+                        continue;
+                    }
+                    if rounded {
+                        let ops = self.placed_at().into_iter();
                         statements.extend(ops.map(|op| statement(&at, None, Some(op))));
                         continue;
                     }
@@ -1568,6 +1574,23 @@ impl Walk {
     /// Where the next byte goes, whatever address it is assembled for.
     fn physical(&self) -> i64 {
         self.displaced.first().copied().unwrap_or(self.pc)
+    }
+
+    /// Cuts the address to 16 bits, and where a `DISP` block's bytes go, as
+    /// `EmitBlock` does with nothing to write. Gives whether either changed.
+    fn round_address(&mut self) -> bool {
+        let physical = self.displaced.first_mut();
+        let mut changed = false;
+        for address in physical.into_iter().chain([&mut self.pc]) {
+            changed |= *address > 0xFFFF;
+            *address &= 0xFFFF;
+        }
+        if changed {
+            self.past_limit = false;
+            self.past_physical = false;
+            self.write_afresh();
+        }
+        changed
     }
 
     /// Notes that bytes go on from an address set outright.
