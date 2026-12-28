@@ -47,6 +47,7 @@ fn unsupported_disassembly_options_fail_before_reading_or_writing_files() {
         &["--tzxbas"],
         &["--exe"],
         &["--hunkexe"],
+        &["--tos"],
         &["--gb-rom"],
         &["--tiny"],
         &["-C", "missing.cfg"],

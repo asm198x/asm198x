@@ -645,6 +645,73 @@ pub fn assemble_vasm_warned_files_debug(
     }
 }
 
+/// Assemble a **multi-file** 68000 program to an Atari ST program file
+/// (`.PRG`, `.TOS`, `.TTP`), matching `vasmm68k_mot -Ftos -nosym`. TOS loads
+/// it wherever there is room and fixes up the addresses it lists. Sections
+/// of a kind become one segment, so a program has a text, a data and a BSS.
+///
+/// ```
+/// use asm198x::source::MemoryLoader;
+/// let source = " text\nstart: move.l #message,-(sp)\n rts\n data\nmessage: dc.b 'HI',0\n";
+/// let program = asm198x::assemble_vasm_tos_files(source, "main.s", &MemoryLoader::new())
+///     .expect("assembles");
+/// assert_eq!(program.bytes[..2], [0x60, 0x1a]);
+/// // The one address to fix up, 2 bytes into the text.
+/// assert_eq!(program.bytes[program.bytes.len() - 5..], [0, 0, 0, 2, 0]);
+/// ```
+///
+/// # Errors
+/// A [`MultiFileError`] carrying the failure *and* the source map (KTD2).
+pub fn assemble_vasm_tos_files(
+    source: &str,
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+) -> Result<AssemblyResult, MultiFileError> {
+    let mut map = new_source_map(input_path, source);
+    match dialects::vasm::assemble_tos_multi(&mut map, loader) {
+        Ok((bytes, warnings, capture)) => {
+            let mut result = AssemblyResult::image_warned(bytes, warnings);
+            result.files = map.file_table();
+            result.section_debug = capture.section_debug();
+            Ok(result)
+        }
+        Err(error) => Err(MultiFileError {
+            error,
+            source_map: Box::new(map),
+        }),
+    }
+}
+
+/// As [`assemble_vasm_tos_files`], also returning the full
+/// [`debug198x::DebugInfo`] read out of assembly — the multi-file counterpart
+/// of [`assemble_vasm_exe_debug`], describing the text, data and BSS the program loads
+/// with per-file line records (KTD2).
+///
+/// # Errors
+/// As [`assemble_vasm_tos_files`].
+pub fn assemble_vasm_tos_files_debug(
+    source: &str,
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+) -> Result<(AssemblyResult, debug198x::DebugInfo), MultiFileError> {
+    let mut map = new_source_map(input_path, source);
+    match dialects::vasm::assemble_tos_multi(&mut map, loader) {
+        Ok((bytes, warnings, capture)) => {
+            let files = map.file_table();
+            let section_debug = capture.section_debug();
+            let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
+            let mut result = AssemblyResult::image_warned(bytes, warnings);
+            result.files = files;
+            result.section_debug = section_debug;
+            Ok((result, info))
+        }
+        Err(error) => Err(MultiFileError {
+            error,
+            source_map: Box::new(map),
+        }),
+    }
+}
+
 /// As [`assemble_vasm_exe_files`], also returning the full
 /// [`debug198x::DebugInfo`] read out of assembly — the multi-file counterpart
 /// of [`assemble_vasm_exe_debug`], describing the hunks the executable loads

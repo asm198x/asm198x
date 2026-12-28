@@ -40,7 +40,8 @@ Representative validated front doors:
 - **68000 / vasm** — Motorola syntax over a field-packed core, emitting either a
   flat big-endian image or, with `--exe`, a loadable **Amiga hunk executable**
   (`-Fhunkexe -kick1hunks`: header, code/data/bss hunks, reloc32 tables). 32/32
-  hunk-exe parity against `vasmm68k_mot`.
+  hunk-exe parity against `vasmm68k_mot`. `--tos` writes a relocatable
+  **Atari ST program** (`-Ftos -nosym`).
 - **6809 / lwasm** — the full instruction set including the computed indexed
   addressing modes (postbyte + extension bytes, auto inc/dec, accumulator
   offsets, indirect, PC-relative) and the register ops (`tfr`/`exg`/`pshs`/…).
@@ -57,6 +58,7 @@ asm198x --dialect acme       examples/countdown.s -o countdown.bin   # C64 6502
 asm198x --dialect ca65       game.asm             -o game.nes        # NES (assemble + link)
 asm198x --dialect pasmonext --cpu z80 main.asm             -o main.bin        # ZX Spectrum Z80
 asm198x --dialect vasm --exe game.s               -o game            # Amiga 68000 (hunk exe)
+asm198x --dialect vasm --tos game.s               -o game.prg        # Atari ST 68000
 asm198x --dialect lwasm      game.s               -o game.bin        # Dragon/CoCo 6809
 asm198x --disasm --dialect 6502 --org 0x0200      countdown.bin      # back to source
 ```

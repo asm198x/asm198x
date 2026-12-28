@@ -94,7 +94,7 @@ fn tool(dialect: &str) -> &'static str {
         // vasm's default invocation, optimiser on (#969): a flat binary, and
         // the hunk executable the Amiga curriculum builds. The multi-file
         // probes (U6) use `vasm-exe` too.
-        "vasm-bin" | "vasm-exe" => "vasmm68k_mot",
+        "vasm-bin" | "vasm-exe" | "vasm-tos" => "vasmm68k_mot",
         "ca65-816" => "ca65",
         // The main ca65 reader, linked flat (lang198x docs/plans/ca65-front-end.md).
         "ca65" => "ca65",
@@ -242,12 +242,14 @@ fn reference_bytes(
         }
         // The default invocation, optimiser on. The hunk executable is written
         // without vasm's symbol table, which Asm198x never writes.
-        "vasm-bin" | "vasm-exe" => {
+        "vasm-bin" | "vasm-exe" | "vasm-tos" => {
             let src = tmp.join("ref.s");
             fs::write(&src, body).ok()?;
             let mut c = Command::new("vasmm68k_mot");
             if dialect == "vasm-bin" {
                 c.arg("-Fbin");
+            } else if dialect == "vasm-tos" {
+                c.args(["-Ftos", "-nosym"]);
             } else {
                 c.args(["-Fhunkexe", "-kick1hunks", "-nosym"]);
             }
@@ -333,7 +335,7 @@ fn probe_cpu(dialect: &str) -> &'static str {
         "pasmonext" | "sjasmplus" => "Z80",
         "z80n" => "Z80N",
         "lwasm" => "6809",
-        "vasm" | "vasm-bin" | "vasm-exe" => "68000",
+        "vasm" | "vasm-bin" | "vasm-exe" | "vasm-tos" => "68000",
         "ca65-816" => "65816",
         "ca65" => "6502",
         "rgbasm" | "rgbasm-banked" => "SM83",
@@ -2286,6 +2288,90 @@ const PROBES: &[Probe] = &[
         "\tdc.w 'ABC'\n"),
     ok ("vasm-bin", "quoted text in a macro",
         "m macro\n\tdc.b \\1,0\n\tdc.b '\\2',0\n\tendm\n\tm 'a,b',cd\n"),
+    ok ("vasm-bin", "data at the edges of its size", "\tdc.b 255,-128\n\tdc.w 65535,-32768\n"),
+    ok ("vasm-bin", "a byte over 255 is refused", "\tdc.b 256\n"),
+    ok ("vasm-bin", "a byte under -128 is refused", "\tdc.b -129\n"),
+    ok ("vasm-bin", "a word over 65535 is refused", "\tdc.w x\nx\tequ 65536\n"),
+    ok ("vasm-bin", "a word under -32768 is refused", "\tdc.w -32769\n"),
+    // ---- Atari ST programs --------------------------------------------------
+    // `vasm-tos` is `vasmm68k_mot -Ftos`, a relocatable program of one text,
+    // one data and one bss segment.
+    ok ("vasm-tos", "text, data and bss sizes, and a relocation into each",
+        "\tsection c,code\nx:\tmove.l #x,d0\n\tlea y,a0\n\tlea b,a1\n\trts\n\tsection d,data\ny:\tdc.l x,y,b\n\tsection e,bss\nb:\tds.b 101\n"),
+    ok ("vasm-tos", "a program with nothing to relocate",
+        "\tsection c,code\n\tmoveq #0,d0\n\trts\n"),
+    ok ("vasm-tos", "an empty program",
+        ""),
+    ok ("vasm-tos", "code before any section is text",
+        "x:\tmove.l #x,d0\n\trts\n"),
+    ok ("vasm-tos", "sections of a kind join, in the order of their source",
+        "\tsection a,code\n\tnop\n\tdc.b 1\n\tsection b,bss\nw:\tds.b 3\n\tsection c,code\n\tnop\nx:\trts\n\tsection d,data\nz:\tdc.b 3\n\tsection a,code\n\tdc.l x,z,w\n"),
+    ok ("vasm-tos", "data written before the code still follows it",
+        "\tsection d,data\ny:\tdc.w 7\n\tsection c,code\n\tlea y,a0\n\trts\n"),
+    ok ("vasm-tos", "text, cseg, data, dseg and bss",
+        "\ttext\n\tnop\n\tdata\n\tdc.w 1\n\tcseg\n\trts\n\tdseg\n\tdc.w 2\n\tbss\n\tds.w 1\n"),
+    ok ("vasm-tos", "an untyped section is named by its type",
+        "\tsection text\n\tnop\n\tsection Data\n\tdc.w 1\n\tsection bss\n\tds.w 1\n"),
+    ok ("vasm-tos", "an untyped section of any other name is refused",
+        "\tsection main\n\tnop\n"),
+    ok ("vasm-tos", "Amiga memory types are ignored",
+        "\tsection c,code_c\n\tlea y,a0\n\tsection d,data_f\ny:\tdc.w 7\n"),
+    ok ("vasm-tos", "odd segments are padded to even",
+        "\tsection c,code\n\tdc.b 1\n\tsection d,data\ny:\tdc.b 2\n\teven\n\tdc.l y\n\tdc.b 3\n\tsection b,bss\n\tds.b 1\n"),
+    ok ("vasm-tos", "alignment counts from the start of the segment",
+        "\tsection c,code\n\trts\n\tsection d,data\n\tdc.b 1\n\tcnop 0,8\ny:\tdc.l y\n"),
+    ok ("vasm-tos", "a gap of 254 between relocations is one byte",
+        "\tnop\nx:\tdc.l x\n\tds.b 250\n\tdc.l x\n"),
+    ok ("vasm-tos", "a gap of 256 between relocations takes a skip",
+        "\tnop\nx:\tdc.l x\n\tds.b 252\n\tdc.l x\n"),
+    ok ("vasm-tos", "a gap of 510 between relocations takes two skips",
+        "\tnop\nx:\tdc.l x\n\tds.b 506\n\tdc.l x\n"),
+    ok ("vasm-tos", "a relocation at the start of the text is lost",
+        "x:\tdc.l x\n\trts\n"),
+    ok ("vasm-tos", "a relocation at an odd address",
+        "\tnop\nx:\tdc.b 1\n\tdc.l x\n"),
+    ok ("vasm-tos", "a relocation 255 bytes after another",
+        "\tnop\nx:\tdc.l x\n\tds.b 251\n\tdc.l x\n"),
+    ok ("vasm-tos", "PC-relative operands and branches reach another segment",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tlea y(pc),a0\n\tmove.w y(pc,d0.w),d1\n\tbsr y\n\tdbra d0,y\n\tbeq.s y\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a label in another segment is not optimised to PC-relative",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tjmp y\n\tlea y,a0\n\tlea x,a1\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a distance to another segment",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tdc.b y-x,0\n\tdc.w y-x,y+2-x\n\tdc.l y-*\n\tmove.w #y-x,d0\n\tlea y-x(a0),a1\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a distance from another segment is refused",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tdc.w x-y\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a distance plus a number is refused",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tdc.w y-x+2\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a distance as an equ is refused",
+        "\tsection c,code\n\tnop\nx:\tnop\nn\tequ y-x\n\tdc.w n\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a distance too far for a byte is refused",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tdc.b y+200-x\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a distance as a moveq operand is refused",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tmoveq #y-x,d0\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a distance as a ds count is refused",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tds.b y-x\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a dcb.l of a distance is relocated",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tdcb.l 2,y-x\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a PC-relative operand of a distance",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tnop\n\tlea y-x(pc),a0\n\tmovem.l y-x(pc),d0-d1\n\tbra y-x\n\tsection d,data\nz:\tdc.w 9\ny:\tdc.w 1\nw:\tdc.w 2\n"),
+    ok ("vasm-tos", "a short branch to the next segment",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tbra.s y\n\tsection d,data\ny:\tdc.w 1\n"),
+    ok ("vasm-tos", "a relocated * is in the last section to read one",
+        "\tsection c,code\n\tnop\n\tdc.l *\n\tsection d,data\n\tdc.w 2\n\tdc.l *\n"),
+    ok ("vasm-tos", "a word holding a label is refused",
+        "\tsection c,code\nx:\tmove.w #x,d0\n"),
+    ok ("vasm-tos", "org is refused",
+        "\torg $1000\n\trts\n"),
+    ok ("vasm-tos", "data in a bss is counted and dropped",
+        "\tsection b,bss\n\tdc.w 7\nb:\tdc.l b\n"),
+    ok ("vasm-exe", "a relocated * is in the last hunk to read one",
+        "\tsection c,code\n\tnop\n\tdc.l *\n\tsection d,data\n\tdc.w 2\n\tdc.l *\n"),
+    ok ("vasm-exe", "a dcb.l of a distance between hunks is relocated",
+        "\tsection c,code\n\tnop\nx:\tnop\n\tdcb.l 2,y-x\n\tsection d,data\n\tdc.w 9\ny:\tdc.w 1\n"),
+    ok ("vasm-exe", "a bss hunk lists no relocations",
+        "\tsection b,bss\nb:\tdc.l b\n"),
+    ok ("vasm-exe", "text, cseg and dseg name hunks",
+        "\ttext\n\tnop\n\tdseg\n\tdc.w 1\n\tcseg\n\trts\n"),
     ok ("vasm-exe", "movea.l of a label is lea, then PC-relative",
         "\tsection c,code\n\tmovea.l #l,a0\n\tmove.l #l,a1\nl:\tnop\n"),
     // Branches: sized from the word form, then from their own last size.

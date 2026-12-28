@@ -30,6 +30,15 @@ pub(super) enum Base {
     Rel(usize),
     /// Names a symbol that is not defined yet.
     Undefined,
+    /// How far a label in another section is from one in the section reading
+    /// it. Known once the sections are placed, which only an Atari ST program
+    /// does before it loads. vasm calls it PC-relative, and has no arithmetic
+    /// for it: `far - here + 2` is [`Complex`](Self::Complex).
+    ///
+    /// Where a field does want a place, vasm reads the distance as one: the
+    /// far label's section, offset by how far the field is from the near one.
+    /// The section carried here is the far label's.
+    Distance(usize),
     /// Anything else, such as the sum of two labels: not absolute, and not an
     /// offset into one section either.
     Complex,
@@ -55,6 +64,10 @@ pub(super) struct Syms {
     equs: BTreeMap<String, Equ>,
     /// Per section: is it an `org` section, whose labels are absolute?
     absolute: Vec<bool>,
+    /// Where each section starts. Zero unless the file fixes their distances.
+    bases: Vec<i64>,
+    /// The section a relocated `*` is read in; see [`Self::star_section`].
+    star: Option<usize>,
 }
 
 impl Syms {
@@ -63,6 +76,8 @@ impl Syms {
         Self {
             labels: BTreeMap::new(),
             equs: BTreeMap::new(),
+            bases: vec![0; absolute.len()],
+            star: None,
             absolute,
         }
     }
@@ -162,6 +177,58 @@ impl Syms {
         }
     }
 
+    /// Move every symbol to where its section starts, once their places are
+    /// settled.
+    pub(super) fn load_at(&mut self, bases: &[i64]) {
+        self.bases = bases.to_vec();
+        for label in self.labels.values_mut() {
+            label.pc += bases[label.sec];
+        }
+        for equ in self.equs.values_mut() {
+            equ.star += bases[equ.sec];
+        }
+    }
+
+    /// Say which section last read `*`, once every statement's place is known.
+    ///
+    /// vasm keeps one symbol for `*` and moves it to each section as it reads
+    /// it. A relocation names that symbol, and is written out after every
+    /// section is assembled, so each `dc.l *` in the program points into the
+    /// last section that read `*`, at the offset it had in its own.
+    pub(super) fn star_section(&mut self, sec: Option<usize>) {
+        self.star = sec;
+    }
+
+    /// The section a longword holding `e` is relocated by, when `e` is one
+    /// label or `*` and an offset.
+    pub(super) fn relocated_by(&self, e: &Expr, sec: usize) -> Option<usize> {
+        match self.base(e, sec) {
+            Base::Rel(_) if self.moved_star(e, sec).is_some() => self.star,
+            Base::Rel(target) => Some(target),
+            _ => None,
+        }
+    }
+
+    /// How far vasm's shared `*` is out for a relocated `e` read in `sec`, if
+    /// `e` rests on it and another section read it last.
+    pub(super) fn moved_star(&self, e: &Expr, sec: usize) -> Option<i64> {
+        let star = self.star.filter(|star| *star != sec)?;
+        self.rests_on_star(e, sec)
+            .then(|| self.bases[star] - self.bases[sec])
+    }
+
+    /// Whether the relocatable part of `e` is `*` itself.
+    fn rests_on_star(&self, e: &Expr, sec: usize) -> bool {
+        match e {
+            Expr::Pc => !self.is_absolute(sec),
+            Expr::Bin(BinOp::Add | BinOp::Sub, l, r) => match self.base(l, sec) {
+                Base::Rel(_) => self.rests_on_star(l, sec),
+                _ => self.rests_on_star(r, sec),
+            },
+            _ => false,
+        }
+    }
+
     /// The value of a symbol, if it has one yet.
     pub(super) fn value(&self, name: &str) -> Option<i64> {
         self.value_at(name, 0)
@@ -211,7 +278,10 @@ impl Syms {
                     if depth >= EQU_DEPTH {
                         Base::Undefined
                     } else {
-                        self.base_at(&equ.expr, equ.sec, depth + 1)
+                        match self.base_at(&equ.expr, equ.sec, depth + 1) {
+                            Base::Distance(_) => Base::Complex,
+                            base => base,
+                        }
                     }
                 } else {
                     Base::Undefined
@@ -238,6 +308,7 @@ impl Syms {
                     | (BinOp::Add, Base::Abs, Base::Rel(s)) => Base::Rel(s),
                     (BinOp::Sub, Base::Rel(s), Base::Abs) => Base::Rel(s),
                     (BinOp::Sub, Base::Rel(a), Base::Rel(b)) if a == b => Base::Abs,
+                    (BinOp::Sub, Base::Rel(a), Base::Rel(b)) if b == sec => Base::Distance(a),
                     _ => Base::Complex,
                 }
             }
@@ -315,6 +386,10 @@ mod tests {
         );
         assert_eq!(
             syms.base(&bin(BinOp::Sub, sym("b"), sym("d")), 1),
+            Base::Distance(0)
+        );
+        assert_eq!(
+            syms.base(&bin(BinOp::Sub, sym("d"), sym("b")), 1),
             Base::Complex
         );
         assert_eq!(

@@ -230,6 +230,10 @@ pub fn assemble_probe(dialect: &str, body: &str) -> Option<Result<Vec<u8>, Strin
         "vasm" => asm198x::assemble_vasm_no_opt(body),
         "vasm-bin" => asm198x::assemble_vasm(body),
         "vasm-exe" => asm198x::assemble_vasm_exe(body),
+        "vasm-tos" => {
+            let files = asm198x::source::MemoryLoader::new();
+            asm198x::assemble_vasm_tos_files(body, "main.s", &files).map_err(|e| e.error)
+        }
         "ca65" => ca65_flat(body),
         "ca65-816" => asm198x::assemble_ca65_816(body),
         "rgbasm" | "rgbasm-banked" => asm198x::assemble_rgbasm(body),
@@ -256,7 +260,7 @@ pub fn format_probe(dialect: &str, body: &str) -> Option<Result<String, String>>
         "sjasmplus" => asm198x::format_sjasmplus(body),
         "z80n" => asm198x::format_sjasmplus_next(body),
         "lwasm" => asm198x::format_lwasm(body),
-        "vasm" | "vasm-bin" | "vasm-exe" => asm198x::format_vasm(body),
+        "vasm" | "vasm-bin" | "vasm-exe" | "vasm-tos" => asm198x::format_vasm(body),
         "ca65-816" => asm198x::format_ca65_816(body),
         "rgbasm" => asm198x::format_rgbasm(body),
         _ => return None,
