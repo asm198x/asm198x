@@ -5,9 +5,9 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.122`
-- **Corpus hash:** `937f5f656c3b76bebcffe62ab0dc24d17d7d8e7e02314789717fb43281518f11`
+- **Corpus hash:** `6e4cbef0342da610aed4df9c0514b0d7d4bba9b5952f83ea54a39854141b6b32`
 - **Pinned curriculum:** `e626033b23f3170c8ea9024fa800d7d6306d18f2` (2026-12-03)
-- **CPUs:** 33, holding 24799 verdict(s)
+- **CPUs:** 33, holding 24805 verdict(s)
 
 ## 1802
 
@@ -266,8 +266,8 @@ Form coverage: **798/798** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 798, fuzz 300, mutant 300, pattern 589, probe 248 |
-| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 798, fuzz 200, mutant 300, probe 205 |
+| `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 798, fuzz 300, mutant 300, pattern 589, probe 252 |
+| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 798, fuzz 200, mutant 300, probe 206 |
 
 No tracked divergences.
 
@@ -296,7 +296,7 @@ No tracked divergences.
 | arbiter | version | verdicts |
 |---|---|---|
 | `pasmo` | PasmoNext v0.1.3 (PC) (C) 2004-2005 Julian Albo | form 31, mutant 154 |
-| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 31, fuzz 200, mutant 154, probe 10 |
+| `sjasmplus` | SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus) | form 31, fuzz 200, mutant 154, probe 11 |
 
 No tracked divergences.
 

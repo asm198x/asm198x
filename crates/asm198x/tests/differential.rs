@@ -600,6 +600,11 @@ const PROBES: &[Probe] = &[
     ok ("pasmonext", "defs negative count fills 65535 bytes", " defs -1,$a5\n"),
     ok ("pasmonext", "defs positive count fills 65535 bytes", " defs 65535,$a5\n"),
     ok ("pasmonext", "defs counts normalize before layout", " org $8000\n ds -65535,$a5\nafter: defs 65536\n defs -65536\n defs 131072\n ds 65537,$3c\n dw after,$\n"),
+    // #1327: PasmoNext refuses the undocumented I/O spellings SjASMPlus takes.
+    ok ("pasmonext", "in f,(c) is refused", " in f,(c)\n"),
+    ok ("pasmonext", "in (c) is refused", " in (c)\n"),
+    ok ("pasmonext", "inf emits no opcode", " inf\n"),
+    ok ("pasmonext", "out (c),0 is refused", " out (c),0\n"),
     ok ("pasmonext", "defs prior label and default fill", " org $8000\nstart: db 1\n defs $-start,7\n defs $8004-$\n"),
     ok ("pasmonext", "if taken",             " if 1\n nop\n endif\n ret\n"),
     ok ("pasmonext", "if not taken",         " if 0\n nop\n endif\n ret\n"),
@@ -1174,6 +1179,7 @@ const PROBES: &[Probe] = &[
     // Lang198x's path becoming the default.
     ok ("sjasmplus", "out (c),0 is ED 71", " out (c),0\n out (c),256\n"),
     ok ("sjasmplus", "out (c),1 is refused", " out (c),1\n"),
+    ok ("sjasmplus", "flags-only input is ED 70", " in f,(c)\n in (c)\n inf\n"),
     ok ("sjasmplus", "org outside 16 bits is cut", " org $10000\n nop\n org -1\n nop\n"),
     ok ("sjasmplus", "abs and u16", " db abs -5, abs(-5), 1+abs -5\n dw u16 -1, u16(-1)\n dd abs $80000000\n"),
     ok ("sjasmplus", "an operator word with no break after it is a label", " db low-5\n"),
@@ -1950,6 +1956,7 @@ const PROBES: &[Probe] = &[
         ".macro m1 v\n .byte v\n.endmacro\n m1 \"hi\"\n"),
 
     // ---- z80n (Spectrum Next extension ISA), sjasmplus reference -------------
+    ok ("z80n", "undocumented I/O is ED 70 and ED 71", " in f,(c)\n in (c)\n inf\n out (c),0\n"),
     ok ("z80n", "swapnib / mirror",      " swapnib\n mirror a\n"),
     ok ("z80n", "barrel shifts",         " bsla de,b\n bsrl de,b\n brlc de,b\n"),
     ok ("z80n", "add rr,a / add rr,nn",  " add hl,a\n add de,a\n add hl,$1234\n"),
