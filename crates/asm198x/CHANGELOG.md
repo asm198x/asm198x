@@ -11,11 +11,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(vasm)* write Atari ST programs with --tos
+- **Atari ST programs** with `--tos`, or `assemble_vasm_tos_files`. The file is
+  relocatable, so TOS can load it anywhere, and it matches
+  `vasmm68k_mot -Ftos -nosym`. Every section of a type joins one text, data or
+  bss segment, and PC-relative code can reach all three. Asm198x also warns
+  about addresses TOS cannot fix up, which vasm writes without comment
+  ([#1368](https://github.com/asm198x/asm198x/pull/1368)).
+- **`text`, `cseg` and `dseg`** open a code or data section in the vasm
+  dialect, as vasm's do ([#1368](https://github.com/asm198x/asm198x/pull/1368)).
 
 ### Fixed
 
-- *(vasm)* read quoted text as vasm does
+- **Quoted text in the vasm dialect** follows vasm. Single quotes now work
+  for text, as in `dc.b 'Hello',0`. A doubled quote stands for one, and a
+  backslash is an ordinary character. Outside a `dc.b`, up to four characters
+  make one number: `dc.w "AB"` used to write two words, and now writes one
+  ([#1368](https://github.com/asm198x/asm198x/pull/1368)).
+- **Amiga executables** now match vasm in three rare cases: a `dc.l *` when
+  several sections use `*`, a `dcb.l` of the distance between two sections, and
+  an address stored in a bss section. Data in a bss section now gets a warning,
+  because the program will not hold it
+  ([#1368](https://github.com/asm198x/asm198x/pull/1368)).
+- **`dc.b` and `dc.w` refuse a value too big for them**, as vasm does. Asm198x
+  used to drop the high bits without saying so
+  ([#1368](https://github.com/asm198x/asm198x/pull/1368)).
 
 ## [0.0.122](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.121...asm198x-v0.0.122) - 2026-12-25
 
