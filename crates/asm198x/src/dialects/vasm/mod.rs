@@ -17,13 +17,14 @@
 //!
 //! See `decisions/syntax-stance.md`.
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use isa::m68k::{self, Size, SizeEnc, Slot, ea};
 
 use super::flat_walk::{self, DirectiveLine, FlatWalk, Resolution, WalkDirective, WalkSemantics};
 use super::macros;
-use super::mos6502::{self, is_ident, split_data_items, split_first_word, string_literal};
+use super::mos6502::{self, is_ident, split_first_word};
 use crate::directives::{Category, Directive, Pattern, lookup};
 use crate::engine::{AsmError, Expr, Warning};
 use crate::listing::{DebugCapture, DebugCaptureMulti};
@@ -2536,6 +2537,10 @@ impl FlatWalk for Walker {
         })
     }
 
+    fn block_code<'a>(&self, raw: &'a str) -> &'a str {
+        split_comment(raw).0
+    }
+
     fn nodes_mut(&mut self) -> &mut Vec<crate::ast::Node> {
         &mut self.nodes
     }
@@ -2818,16 +2823,7 @@ fn split_comment(line: &str) -> (&str, Option<&str>) {
         return ("", Some(line.trim_end()));
     }
     let mut quote = None;
-    let mut escaped = false;
     for (i, ch) in line.char_indices() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        if quote.is_some() && ch == '\\' {
-            escaped = true;
-            continue;
-        }
         if matches!(ch, '\'' | '"') {
             if quote == Some(ch) {
                 quote = None;
@@ -3731,10 +3727,10 @@ fn parse_op(label: &Option<String>, rest: &str, line: usize) -> Result<Stmt, Asm
             // dcb.x count,value — reserve `count` items of `value`. Stage 1:
             // treat as a constant-sized run (value defaults to 0 if omitted).
             "dcb" => parse_dcb(suffix, args, line),
-            "dc" => Ok(Stmt::Dc(
-                data_size(suffix, line)?,
-                parse_data_list(args, line)?,
-            )),
+            "dc" => {
+                let size = data_size(suffix, line)?;
+                Ok(Stmt::Dc(size, parse_data_list(size, args, line)?))
+            }
             "ds" => Ok(Stmt::Ds(data_size(suffix, line)?, parse_value(args, line)?)),
             other => Err(AsmError::new(
                 line,
@@ -4217,6 +4213,7 @@ fn areg(t: &str, line: usize) -> Result<u8, AsmError> {
 // ---------------------------------------------------------------------------
 
 fn parse_value(raw: &str, line: usize) -> Result<Expr, AsmError> {
+    let raw = &quoted_numbers(raw, line)?;
     // vasm has no `<`/`>` byte prefixes; it does have `& | ^ << >>`.
     mos6502::parse_expr(
         raw,
@@ -4254,18 +4251,85 @@ fn parse_number(raw: &str, line: usize) -> Result<i64, AsmError> {
     mos6502::parse_number(raw, line)
 }
 
-fn parse_data_list(rest: &str, line: usize) -> Result<Vec<Expr>, AsmError> {
+/// Read the quoted text `s` starts with: its bytes, and how much of `s` it
+/// takes up. Either quote opens it and the same one closes it; two together
+/// inside stand for one. A backslash is only a backslash.
+fn read_quoted(s: &str, line: usize) -> Result<(Vec<u8>, usize), AsmError> {
+    let bytes = s.as_bytes();
+    let quote = bytes[0];
+    let mut text = Vec::new();
+    let mut i = 1;
+    while let Some(&byte) = bytes.get(i) {
+        i += 1;
+        if byte == quote {
+            if bytes.get(i) != Some(&quote) {
+                return Ok((text, i));
+            }
+            i += 1;
+        }
+        text.push(byte);
+    }
+    Err(AsmError::new(
+        line,
+        format!("missing `{}` at the end of `{s}`", char::from(quote)),
+    ))
+}
+
+/// Write each quoted constant in an expression as the number it stands for:
+/// up to four characters, the last in the low byte.
+fn quoted_numbers(raw: &str, line: usize) -> Result<Cow<'_, str>, AsmError> {
+    let mut out = String::new();
+    let mut rest = raw;
+    while let Some(at) = rest.find(['\'', '"']) {
+        let (text, used) = read_quoted(&rest[at..], line)?;
+        if text.len() > 4 {
+            return Err(AsmError::new(
+                line,
+                format!(
+                    "{} is too long for a number, which holds four characters",
+                    &rest[at..at + used]
+                ),
+            ));
+        }
+        let value = text.iter().fold(0u32, |v, b| v << 8 | u32::from(*b));
+        out.push_str(&rest[..at]);
+        // In brackets, so nothing written against the quote joins the number.
+        out.push_str(&format!("(${value:x})"));
+        rest = &rest[at + used..];
+    }
+    if out.is_empty() {
+        return Ok(Cow::Borrowed(raw));
+    }
+    out.push_str(rest);
+    Ok(Cow::Owned(out))
+}
+
+/// The values a `dc` lists. In a `dc.b`, quoted text is a byte for each
+/// character; one character alone may begin an expression instead.
+fn parse_data_list(size: DataSize, rest: &str, line: usize) -> Result<Vec<Expr>, AsmError> {
     let rest = rest.trim();
     if rest.is_empty() {
         return Err(AsmError::new(line, "`dc` needs a value"));
     }
     let mut out = Vec::new();
-    for piece in split_data_items(rest) {
-        if let Some(text) = string_literal(piece) {
-            out.extend(text.bytes().map(|b| Expr::Num(i64::from(b))));
-        } else {
-            out.push(parse_value(piece, line)?);
+    for piece in split_operands(rest) {
+        if size.bytes() == 1 && piece.starts_with(['\'', '"']) {
+            let (text, used) = read_quoted(piece, line)?;
+            if text.len() != 1 {
+                if used < piece.len() {
+                    return Err(AsmError::new(
+                        line,
+                        format!(
+                            "unexpected `{}` after quoted text",
+                            piece[used..].trim_start()
+                        ),
+                    ));
+                }
+                out.extend(text.iter().map(|b| Expr::Num(i64::from(*b))));
+                continue;
+            }
         }
+        out.push(parse_value(piece, line)?);
     }
     Ok(out)
 }
@@ -4276,13 +4340,10 @@ fn split_operands(args: &str) -> Vec<&str> {
     let mut depth: i32 = 0;
     let mut start = 0;
     let mut quote = None;
-    let mut chars = args.char_indices();
-    while let Some((i, ch)) = chars.next() {
+    for (i, ch) in args.char_indices() {
         if let Some(delimiter) = quote {
             if ch == delimiter {
                 quote = None;
-            } else if delimiter == '"' && ch == '\\' {
-                chars.next();
             }
             continue;
         }

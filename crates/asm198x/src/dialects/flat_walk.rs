@@ -222,10 +222,18 @@ pub(crate) trait FlatWalk {
     /// reference has no conditionals — the same posture, and the same reason,
     /// as `Z80Syntax::cond_keyword`.
     ///
-    /// `code` is the line with its comment already stripped.
+    /// `code` is the line as [`block_code`](Self::block_code) leaves it.
     fn block_keyword(&self, code: &str) -> Option<BlockKw> {
         let _ = code;
         None
+    }
+
+    /// A line with its comment removed, for recognising a block and keeping its head.
+    ///
+    /// The default cuts at the first `;`. A dialect that allows one in a condition's quoted
+    /// text applies its own comment rule.
+    fn block_code<'a>(&self, raw: &'a str) -> &'a str {
+        strip_block_comment(raw)
     }
 
     /// Split an optional label from a block-opening line after
@@ -391,7 +399,7 @@ fn walk_block<W: FlatWalk>(
 
         // Structure first, so a block keyword never reaches the line parser —
         // which would refuse it as an unknown directive.
-        let code = strip_block_comment(raw);
+        let code = w.block_code(raw);
         if let Some(kw) = w.block_keyword(code) {
             let head = code.trim().to_string();
             match kw {
