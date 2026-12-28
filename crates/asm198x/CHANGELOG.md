@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.123](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.122...asm198x-v0.0.123) - 2026-12-28
+
+### Added
+
+- *(vasm)* write Atari ST programs with --tos
+
+### Fixed
+
+- *(vasm)* read quoted text as vasm does
+
 ## [0.0.122](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.121...asm198x-v0.0.122) - 2026-12-25
 
 ### Fixed
