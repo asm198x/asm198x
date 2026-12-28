@@ -88,7 +88,9 @@ pub(super) fn serialize_hunkexe(sections: &[SecOut]) -> Vec<u8> {
         // entries as vasm in a different order. A loader applies them all
         // whatever the order, so this is invisible at runtime and fatal to
         // byte-identity, which is the claim being made.
-        if !s.relocs.is_empty() {
+        // A BSS hunk holds no longwords to fix up, so it lists none, whatever
+        // the source tried to put there.
+        if !s.relocs.is_empty() && s.kind != HunkKind::Bss {
             push_u32(&mut out, 0x3ec);
             for target in 0..sections.len() {
                 let offs: Vec<u32> = s

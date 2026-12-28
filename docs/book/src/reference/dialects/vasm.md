@@ -38,9 +38,9 @@ Amiga 68000, vasm Motorola syntax.
 | `print_value` | `printv` |  |
 | `repeat` | `rept`, `endr` |  |
 | `section` | `section` |  |
-| `section_shorthand` | `code`, `code_c`, `code_f`, `data`, `data_c`, `data_f`, `bss`, `bss_c`, `bss_f` |  |
+| `section_shorthand` | `code`, `code_c`, `code_f`, `text`, `cseg`, `data`, `data_c`, `data_f`, `dseg`, `bss`, `bss_c`, `bss_f` |  |
 | `set` | `set` |  |
-| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `blk`, `cargs`, `comment`, `cpu32`, `cseg`, `db`, `debug`, `dl`, `dr`, `dseg`, `dw`, `dx`, `einline`, `endb`, `endm`, `erem`, `far`, `fpu`, `if1`, `if2`, `ifmacrod`, `ifmacrond`, `ifp1`, `image`, `incdir`, `initnear`, `inline`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `machine`, `mask2`, `mexit`, `module`, `near`, `odd`, `offset`, `opt`, `popsection`, `pushsection`, `rem`, `rorg`, `sdreg`, `text` | Recognised, and not implemented |
+| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `blk`, `cargs`, `comment`, `cpu32`, `db`, `debug`, `dl`, `dr`, `dw`, `dx`, `einline`, `endb`, `endm`, `erem`, `far`, `fpu`, `if1`, `if2`, `ifmacrod`, `ifmacrond`, `ifp1`, `image`, `incdir`, `initnear`, `inline`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `machine`, `mask2`, `mexit`, `module`, `near`, `odd`, `offset`, `opt`, `popsection`, `pushsection`, `rem`, `rorg`, `sdreg` | Recognised, and not implemented |
 | `visibility` | `xdef`, `public`, `global`, `export`, `entry`, `weak`, `extrn`, `xref`, `import`, `nref` |  |
 
 Instruction mnemonics are not listed here — they come from the instruction-set spec and have their own reference.

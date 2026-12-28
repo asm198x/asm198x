@@ -83,6 +83,7 @@ may not be needed:
 | `--sna` | A 48K Spectrum snapshot — needs `end <addr>` for the entry point |
 | `--gb-rom` | A padded Game Boy cartridge ROM with finalised header checksums; add `--tiny` if you link with `rgblink -t` |
 | `--exe` | An Amiga hunk executable |
+| `--tos` | A relocatable Atari ST program |
 
 Without one of these you get the flat binary, which is what your existing
 packaging step is presumably already fed.

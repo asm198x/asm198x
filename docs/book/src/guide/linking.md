@@ -98,6 +98,41 @@ The debug sidecar follows the same logic: symbols are recorded as
 `(section, offset)` with no base address, because there is no address to record
 until something loads the file.
 
+## Atari ST: one program, three segments
+
+`--tos` writes a program the ST's desktop can run:
+
+```sh
+asm198x --dialect vasm --tos hello.s -o hello.prg
+```
+
+[`examples/atari-st/hello.s`](https://github.com/asm198x/asm198x/blob/main/examples/atari-st/hello.s)
+is a small one to try. The file matches `vasmm68k_mot -Ftos -nosym`: a header,
+the text and data, and a list of the addresses to fix up. It runs on any 68000
+ST, under any version of TOS, since the file format has not changed. The
+instructions are 68000 only.
+
+Like a hunk executable, the program carries no load address. TOS puts it where
+there is room and fixes up each 32-bit address in the list. Three things differ
+from the Amiga:
+
+- **There are only three segments: text, data and bss.** Every `section` of a
+  type joins the same one, whatever its name. An untyped `section text` takes
+  its type from its name. Amiga memory types such as `data_c` are ignored.
+- **The segments load one after another**, so the distances between them are
+  known. PC-relative code can reach a label in any segment, and `dc.w
+  label-here` can store a distance when `here` is in the same segment as the
+  `dc`.
+- **The file name matters.** The desktop runs `.PRG` as a GEM program, `.TOS`
+  as a text one and `.TTP` as a text one that asks for parameters. Without
+  `-o`, you get `.prg`.
+
+`org` is an error here, because TOS chooses the address.
+
+TOS cannot fix up an address at the very start of the text, at an odd address,
+or an unlucky odd distance after the last one. vasm writes those programs
+without comment. Asm198x writes the same bytes and warns you.
+
 ## What `--prg` and `--sna` are not
 
 Those two are containers, not link steps. A `.prg` is the flat binary with a
@@ -108,7 +143,7 @@ why it needs an `end` directive to say where execution starts.
 Neither resolves a reference or moves a byte relative to another: your code
 assembles to the same bytes with the flag as without it. The distinction matters
 when you are deciding which flag to reach for — `--prg` and `--sna` wrap what
-you already have, `--exe` and the ca65 path build something you did not.
+you already have, `--exe`, `--tos` and the ca65 path build something you did not.
 
 ## Debug artifacts on the linked paths
 

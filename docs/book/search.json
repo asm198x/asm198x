@@ -158,6 +158,12 @@
       "slug": "guide/linking"
     },
     {
+      "context": "--tos writes a program the ST's desktop can run:",
+      "heading": "Atari ST: one program, three segments",
+      "page": "When assembling is not the last step",
+      "slug": "guide/linking"
+    },
+    {
       "context": "Those two are containers, not link steps. A .prg is the flat binary with a",
       "heading": "What --prg and --sna are not",
       "page": "When assembling is not the last step",

@@ -14,6 +14,8 @@
 //! - [`assemble_exe`] — `-Fhunkexe -kick1hunks`: the multi-section hunk
 //!   executable (header, code/data/bss hunks, reloc32 tables), matching the
 //!   loadable image and omitting vasm's debug symbol table.
+//! - [`assemble_tos_multi`] — `-Ftos -nosym`: the Atari ST's relocatable
+//!   program file ([`tos`]).
 //!
 //! See `decisions/syntax-stance.md`.
 
@@ -37,6 +39,7 @@ mod hunk;
 mod live;
 use hunk::{HunkKind, MemFlag, Reloc, SecOut, serialize_hunkexe};
 mod optimize;
+mod tos;
 use optimize::Concrete;
 mod resolve;
 use resolve::{Base, Syms};
@@ -274,6 +277,28 @@ pub(crate) fn assemble_exe_multi_on(
         assemble_core(&program, true, Output::Hunks, &mut warnings, Some(&pricing))?;
     check_budgets_multi(map, &capture, true)?;
     Ok((serialize_hunkexe(&sections), warnings, capture))
+}
+
+/// Assemble a **multi-file** 68000 program to an Atari ST program file: as
+/// [`assemble_warned_multi`], written as `vasmm68k_mot -Ftos -nosym` does.
+///
+/// # Errors
+/// As [`assemble_warned_multi`].
+pub(crate) fn assemble_tos_multi(
+    map: &mut SourceMap,
+    loader: &dyn SourceLoader,
+) -> Result<(Vec<u8>, Vec<Warning>, DebugCaptureMulti), AsmError> {
+    let mut warnings = Vec::new();
+    let (segments, capture) = assemble_core(
+        &parse_program_multi(map, loader)?,
+        true,
+        Output::Tos,
+        &mut warnings,
+        None,
+    )?;
+    check_budgets_multi(map, &capture, false)?;
+    let bytes = tos::serialize(&segments, &capture, &mut warnings);
+    Ok((bytes, warnings, capture))
 }
 
 /// How a machine prices the 68000's bus cycles, and where each routine's
@@ -587,11 +612,13 @@ pub(crate) fn requested_output(program: &crate::ast::Program) -> Option<String> 
 
 /// Which file a program is assembled to. It decides what code before any
 /// `section` is: in a flat binary, vasm's implicit `org 0` section, whose
-/// labels are absolute; in a hunk executable, a relocatable code hunk.
+/// labels are absolute; in a hunk executable, a relocatable code hunk; in an
+/// Atari ST program, the text segment.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Output {
     Flat,
     Hunks,
+    Tos,
 }
 
 /// The passes vasm makes before it resizes only one instruction a pass
@@ -652,6 +679,13 @@ fn assemble_core(
     let mut sec_idx: Vec<usize> = Vec::with_capacity(stmts.len());
     let mut cur: Option<usize> = None;
     let mut has_origin = false;
+    if output == Output::Tos {
+        // Every section of a kind is one segment, whatever its name.
+        for (name, kind) in tos::SEGMENTS {
+            sec_meta.push((name.to_string(), kind, MemFlag::Any));
+            absolute.push(false);
+        }
+    }
     for (i, s) in stmts.iter().enumerate() {
         if matches!(s.kind, Stmt::Org(_)) {
             if output != Output::Flat
@@ -672,7 +706,22 @@ fn assemble_core(
             sec_meta.push(("code".to_string(), HunkKind::Code, MemFlag::Any));
             absolute.push(true);
             cur = Some(0);
-        } else if let Stmt::Section(name, kind, flag) = &s.kind {
+        } else if let (Stmt::Section(name, kind, _, typed), Output::Tos) = (&s.kind, output) {
+            let kind = if *typed {
+                *kind
+            } else {
+                tos::named_type(name).ok_or_else(|| {
+                    stamp(
+                        AsmError::new(
+                            s.line,
+                            format!("illegal section type: `{name}` is not text, data or bss"),
+                        ),
+                        s,
+                    )
+                })?
+            };
+            cur = Some(tos::segment(kind) as usize);
+        } else if let Stmt::Section(name, kind, flag, _) = &s.kind {
             if has_origin {
                 return Err(stamp(
                     AsmError::new(s.line, "`section` after `org` is unsupported"),
@@ -687,7 +736,7 @@ fn assemble_core(
                 named_sections.insert(key, index);
                 Some(index)
             });
-        } else if cur.is_none() && opens_default_section(s) {
+        } else if output != Output::Tos && cur.is_none() && opens_default_section(s) {
             sec_meta.push(("code".to_string(), HunkKind::Code, MemFlag::Any));
             absolute.push(output == Output::Flat);
             cur = Some(0);
@@ -788,13 +837,37 @@ fn assemble_core(
         }
     }
 
+    // An ST program's segments load one after another, so from here on every
+    // address in it counts from the start of the text.
+    let mut bases = vec![0i64; nsec];
+    if output == Output::Tos {
+        for sec in 1..nsec {
+            let mut end = 0;
+            for &i in &by_section[sec - 1] {
+                let s = &stmts[i];
+                if let Some((pad, _)) =
+                    s.kind.pad_at(end, &syms, s.line).map_err(|e| stamp(e, s))?
+                {
+                    end += pad;
+                }
+                end += sizes.atom[i];
+            }
+            bases[sec] = tos::padded(bases[sec - 1] + end);
+        }
+        syms.load_at(&bases);
+    }
+    if output != Output::Flat {
+        syms.star_section(last_to_read_star(&stmts, &sec_idx));
+    }
+
     // Emit each section's bytes and relocations.
     let mut out: Vec<SecOut> = sec_meta
         .iter()
-        .map(|(_, kind, flag)| SecOut {
+        .zip(&bases)
+        .map(|((_, kind, flag), base)| SecOut {
             kind: *kind,
             flag: *flag,
-            base: 0,
+            base: *base,
             bytes: Vec::new(),
             relocs: Vec::new(),
         })
@@ -825,7 +898,12 @@ fn assemble_core(
         }
         if let Some((pad, fill)) = s
             .kind
-            .pad_at(buf.base + buf.bytes.len() as i64, &syms, s.line)
+            .pad_at(
+                // A segment's own start is its alignment boundary.
+                buf.bytes.len() as i64 + if output == Output::Tos { 0 } else { buf.base },
+                &syms,
+                s.line,
+            )
             .map_err(stamp)?
         {
             fill.append(buf, pad, s.label.is_some());
@@ -833,6 +911,7 @@ fn assemble_core(
         // Span start is measured *after* the align pad: the hidden pad bytes
         // are fill, not this statement's emission (the padding rule — no span).
         let span_start = buf.bytes.len();
+        let relocs_before = buf.relocs.len();
         match &s.kind {
             Stmt::Empty
             | Stmt::End
@@ -886,59 +965,87 @@ fn assemble_core(
                     // fixes it up — the same as an absolute address in an
                     // instruction. Data tables of pointers into another hunk
                     // (e.g. flock's `vehtab: dc.l tractx …`) rely on this.
+                    let mut moved = 0;
                     if size.bytes() == 4
-                        && let Base::Rel(target) = syms.base(e, sec)
+                        && let Some(target) = syms.relocated_by(e, sec)
                     {
-                        buf.relocs.push((buf.bytes.len() as u32, target));
-                    } else if output == Output::Hunks {
-                        check_hunk_relocation(
-                            e,
-                            &syms,
-                            sec,
-                            size.bytes() as u32 * 8,
-                            false,
-                            s.line,
-                        )
-                        .map_err(stamp)?;
+                        moved = syms.moved_star(e, sec).unwrap_or(0);
+                        buf.relocs
+                            .push((buf.base as u32 + buf.bytes.len() as u32, target));
+                    } else {
+                        let here = buf.base + buf.bytes.len() as i64;
+                        output
+                            .check_field(
+                                e,
+                                &syms,
+                                sec,
+                                (size.bytes() as u32 * 8, Field::Value),
+                                here,
+                                s.line,
+                            )
+                            .map_err(stamp)?;
                     }
                     // `*` is each item's own address: `dc.w *,*` is two
                     // different words.
                     let here = buf.base + buf.bytes.len() as i64;
-                    push_sized(
-                        &mut buf.bytes,
-                        eval(e, &syms, here, s.line).map_err(stamp)?,
-                        *size,
-                    );
+                    let value = eval(e, &syms, here, s.line).map_err(stamp)? + moved;
+                    let bits = size.bytes() * 8;
+                    if bits < 32 && !(-(1 << (bits - 1))..1 << bits).contains(&value) {
+                        return Err(stamp(AsmError::new(
+                            s.line,
+                            format!("{value} is out of range for {bits}-bit data"),
+                        )));
+                    }
+                    push_sized(&mut buf.bytes, value, *size);
                 }
             }
             Stmt::Ds(size, count) => {
+                if output != Output::Flat
+                    && matches!(
+                        syms.base(count, sec),
+                        Base::Rel(_) | Base::Distance(_) | Base::Complex
+                    )
+                {
+                    return Err(stamp(AsmError::new(
+                        s.line,
+                        "expression must be constant: a `ds` count cannot depend on where a section loads",
+                    )));
+                }
                 let n = count_of(count, &syms, s.line).map_err(stamp)?;
                 buf.bytes.resize(buf.bytes.len() + n * size.bytes(), 0);
             }
             Stmt::Dcb(size, count, value) => {
                 let n = count_of(count, &syms, s.line).map_err(stamp)?;
                 // One value for every copy, so `*` is where the first lands.
-                let v =
-                    eval(value, &syms, buf.base + buf.bytes.len() as i64, s.line).map_err(stamp)?;
+                let here = buf.base + buf.bytes.len() as i64;
+                let mut v = eval(value, &syms, here, s.line).map_err(stamp)?;
                 // Each copy of a relocatable longword is relocated, as one
                 // `dc.l` is. vasm lists them last copy first.
-                if size.bytes() == 4
-                    && let Base::Rel(target) = syms.base(value, sec)
+                let base = syms.base(value, sec);
+                if size.bytes() == 4 && output != Output::Flat && matches!(base, Base::Distance(_))
                 {
-                    let start = buf.bytes.len() as u32;
+                    v += here;
+                    warnings.push(distance_read_as_place(s));
+                }
+                if size.bytes() == 4
+                    && let Base::Rel(target) | Base::Distance(target) = base
+                {
+                    let start = buf.base as u32 + buf.bytes.len() as u32;
                     for k in (0..n as u32).rev() {
                         buf.relocs.push((start + 4 * k, target));
                     }
-                } else if output == Output::Hunks {
-                    check_hunk_relocation(
-                        value,
-                        &syms,
-                        sec,
-                        size.bytes() as u32 * 8,
-                        false,
-                        s.line,
-                    )
-                    .map_err(stamp)?;
+                } else {
+                    output
+                        .check_field(
+                            value,
+                            &syms,
+                            sec,
+                            // vasm takes no byte or word distance here.
+                            (size.bytes() as u32 * 8, Field::Constant),
+                            here,
+                            s.line,
+                        )
+                        .map_err(stamp)?;
                 }
                 for _ in 0..n {
                     push_sized(&mut buf.bytes, v, *size);
@@ -1032,7 +1139,29 @@ fn assemble_core(
                 }
             }
         }
+        if output != Output::Flat
+            && out[sec].relocs[relocs_before..]
+                .iter()
+                .any(|(_, target)| *target != sec)
+            && s.kind.fields().any(|e| syms.moved_star(e, sec).is_some())
+        {
+            warnings.push(
+                Warning::new(
+                    s.line,
+                    "vasm takes a relocated `*` from the last section to use one, so this \
+                     address is in another section: use a label instead",
+                )
+                .in_file(s.file),
+            );
+        }
         let emitted = out[sec].bytes.len() - span_start;
+        if output == Output::Tos
+            && out[sec].kind == HunkKind::Bss
+            && emitted > 0
+            && !matches!(s.kind, Stmt::Ds(..))
+        {
+            warnings.push(Warning::new(s.line, "initialized data in bss").in_file(s.file));
+        }
         if emitted > 0 {
             dbg_lines.push((
                 s.file,
@@ -1103,6 +1232,35 @@ fn assemble_core(
             lines: dbg_lines,
         },
     ))
+}
+
+/// The section vasm leaves its one `*` symbol in. It assembles section by
+/// section, in the order the source opened them, and moves the symbol for each
+/// `*` in a `dc`, an instruction or an `assert`. One in a `ds`, a `dcb` or an
+/// `equ` is a label of its own.
+fn last_to_read_star(stmts: &[Line], sec_idx: &[usize]) -> Option<usize> {
+    let mut opened: Vec<usize> = Vec::new();
+    let mut read: BTreeSet<usize> = BTreeSet::new();
+    for (s, &sec) in stmts.iter().zip(sec_idx) {
+        if !opened.contains(&sec) && !matches!(s.kind, Stmt::Empty | Stmt::Equ(..) | Stmt::Set(..))
+        {
+            opened.push(sec);
+        }
+        if s.kind.fields().any(reads_location) {
+            read.insert(sec);
+        }
+    }
+    opened.into_iter().rev().find(|sec| read.contains(sec))
+}
+
+/// What to say when vasm reads `far - near` as a place rather than a distance.
+fn distance_read_as_place(s: &Line) -> Warning {
+    Warning::new(
+        s.line,
+        "vasm reads this distance between sections as an address, so the program will not \
+         hold the distance: name the label on its own",
+    )
+    .in_file(s.file)
 }
 
 /// Walk one section again and again until it settles, as vasm's
@@ -1469,9 +1627,10 @@ fn encode(
     // is used only to order them; see the reordering below.
     let mut relocs: Vec<(usize, Reloc)> = Vec::new();
     let mut branch: Option<i64> = None;
-    let check_reloc = |e: &Expr, bits: u32, pc_relative: bool| match output {
-        Output::Hunks => check_hunk_relocation(e, syms, cur_sec, bits, pc_relative, line),
-        Output::Flat => Ok(()),
+    // Whether the branch leaves its segment, for which vasm checks less.
+    let mut far = false;
+    let check_reloc = |e: &Expr, bits: u32, field: Field| {
+        output.check_field(e, syms, cur_sec, (bits, field), here, line)
     };
     // MOVEM reverses its register mask when the effective address predecrements.
     let predec = operands
@@ -1503,7 +1662,7 @@ fn encode(
                 word |= u16::from(*reg) << shift;
             }
             (Slot::Quick8, Opnd::Imm(e)) => {
-                check_reloc(e, 8, false)?;
+                check_reloc(e, 8, Field::Constant)?;
                 let v = signed_operand(eval(e, syms, here, line)?);
                 check_operand(v, -128, 255, line)?;
                 if v > 127 {
@@ -1519,19 +1678,19 @@ fn encode(
                     reg, disp: Some(e), ..
                 },
             ) => {
-                check_reloc(e, 16, false)?;
+                check_reloc(e, 16, Field::Value)?;
                 word |= u16::from(*reg);
                 let v = eval(e, syms, here, line)?;
                 ext.extend_from_slice(&(v as i16).to_be_bytes());
             }
             (Slot::Vec4, Opnd::Imm(e)) => {
-                check_reloc(e, 4, false)?;
+                check_reloc(e, 4, Field::Constant)?;
                 let v = signed_operand(eval(e, syms, here, line)?);
                 check_operand(v, 0, 15, line)?;
                 word |= v as u16;
             }
             (Slot::Quick3 { shift }, Opnd::Imm(e)) => {
-                check_reloc(e, 3, false)?;
+                check_reloc(e, 3, Field::Constant)?;
                 let v = signed_operand(eval(e, syms, here, line)?);
                 check_operand(v, 1, 8, line)?;
                 word |= ((v as u16) & 7) << shift;
@@ -1542,7 +1701,7 @@ fn encode(
                     "BTST" | "BCHG" | "BCLR" | "BSET" | "STOP" => {
                         let v = signed_operand(v);
                         let hi = if mnemonic == "STOP" { 65535 } else { 255 };
-                        check_reloc(e, if mnemonic == "STOP" { 16 } else { 8 }, false)?;
+                        check_reloc(e, if mnemonic == "STOP" { 16 } else { 8 }, Field::Constant)?;
                         check_operand(v, 0, hi, line)?;
                         ext.extend_from_slice(&(v as u16).to_be_bytes());
                     }
@@ -1552,7 +1711,7 @@ fn encode(
                         } else {
                             Size::W
                         };
-                        check_reloc(e, size_bits_wide(size), false)?;
+                        check_reloc(e, size_bits_wide(size), Field::Value)?;
                         emit_immediate(&mut ext, v, size, line)?;
                     }
                 }
@@ -1562,28 +1721,30 @@ fn encode(
                 // The immediate of `addi`/`subi`/`cmpi`/`andi`/`ori`/`eori`
                 // holding a relocatable address is relocated like the `#label`
                 // of an effective address (`resolve_ea`).
-                check_reloc(e, size_bits_wide(sz), false)?;
+                check_reloc(e, size_bits_wide(sz), Field::Value)?;
                 if matches!(sz, Size::L)
                     && let Some(target_sec) = relocation(e, syms, cur_sec)
                 {
                     relocs.push((index, ((here + 2 + ext.len() as i64) as u32, target_sec)));
                 }
-                emit_immediate(&mut ext, v, sz, line)?;
+                emit_immediate(&mut ext, relocated_value(e, syms, cur_sec, v), sz, line)?;
             }
             // Already emitted, ahead of the loop, so that it lands
             // immediately after the opcode word.
             (Slot::RegList, _) => {}
             (Slot::Ea { shift, dest, .. }, _) => {
                 match op {
-                    Opnd::Imm(e) => check_reloc(e, size_bits_wide(sz), false)?,
-                    Opnd::Abs(e) | Opnd::AbsL(e) => check_reloc(e, 32, false)?,
-                    Opnd::AbsW(e) => check_reloc(e, 16, false)?,
+                    Opnd::Imm(e) => check_reloc(e, size_bits_wide(sz), Field::Value)?,
+                    Opnd::Abs(e) | Opnd::AbsL(e) => check_reloc(e, 32, Field::Value)?,
+                    Opnd::AbsW(e) => check_reloc(e, 16, Field::Value)?,
                     Opnd::Mem {
                         mode,
                         disp: Some(e),
                         ..
-                    } => check_reloc(e, 16, *mode == 7)?,
-                    Opnd::Idx { disp, bit, .. } => check_reloc(disp, 8, *bit == ea::PCX)?,
+                    } => check_reloc(e, 16, Field::pc_relative(*mode == 7))?,
+                    Opnd::Idx { disp, bit, .. } => {
+                        check_reloc(disp, 8, Field::pc_relative(*bit == ea::PCX))?
+                    }
                     _ => {}
                 }
                 // PC-relative displacement, when chosen, is measured from this
@@ -1600,8 +1761,11 @@ fn encode(
             }
             (Slot::BranchW | Slot::DispW, Opnd::Abs(e)) => {
                 let short = matches!(slot, Slot::BranchW) && matches!(size, Some(Size::B));
-                check_reloc(e, if short { 8 } else { 16 }, true)?;
-                branch = Some(eval(e, syms, here, line)?)
+                check_reloc(e, if short { 8 } else { 16 }, Field::PcRelative)?;
+                let v = eval(e, syms, here, line)?;
+                branch = Some(reached(e, syms, cur_sec, v, here));
+                far = output == Output::Tos
+                    && matches!(syms.base(e, cur_sec), Base::Rel(sec) if sec != cur_sec);
             }
             // `match_form` guarantees shapes fit, so other pairings can't occur.
             _ => return Err(AsmError::new(line, "internal: operand/slot mismatch")),
@@ -1633,7 +1797,13 @@ fn encode(
                 AsmError::new(line, format!("short branch out of range ({disp} bytes)"))
                     .with_code(crate::contract::Code::BranchOutOfRange)
             })?;
-            if d == 0 {
+            if d == 0 && far {
+                warnings.push(Warning::new(
+                    line,
+                    "vasm writes this short branch to the next instruction as half of a word \
+                     branch, which takes the next word as its distance: use `.w`",
+                ));
+            } else if d == 0 {
                 // A zero low byte is the word-form marker; vasm rejects `.s` here.
                 return Err(AsmError::new(
                     line,
@@ -1757,7 +1927,11 @@ fn resolve_ea(
                 // displacement: the displacement is `target - pc` (vasm treats a
                 // constant the same way as a label). An `d16(An)` displacement is
                 // always literal.
-                let d = if *mode == 7 { raw - pc_ext } else { raw };
+                let d = if *mode == 7 {
+                    reached(e, syms, cur_sec, raw, here) - pc_ext
+                } else {
+                    raw
+                };
                 let d16 = i16::try_from(d)
                     .map_err(|_| AsmError::new(line, format!("displacement {d} out of range")))?;
                 ext.extend_from_slice(&d16.to_be_bytes());
@@ -1775,7 +1949,11 @@ fn resolve_ea(
             // `d8(PC,Xn)` names the *target*, exactly as `d16(PC)` does above:
             // what is stored is `target - pc`. Only the base-register form
             // takes its displacement literally.
-            let d = if *bit == ea::PCX { raw - pc_ext } else { raw };
+            let d = if *bit == ea::PCX {
+                reached(disp, syms, cur_sec, raw, here) - pc_ext
+            } else {
+                raw
+            };
             let d8 = i8::try_from(d)
                 .map_err(|_| AsmError::new(line, format!("index displacement {d} out of range")))?;
             // Brief extension word: D/A bit, index register, size, then the
@@ -1798,7 +1976,9 @@ fn resolve_ea(
             let v = eval(e, syms, here, line)?;
             (
                 field(7, 1),
-                (v as u32).to_be_bytes().to_vec(),
+                (relocated_value(e, syms, cur_sec, v) as u32)
+                    .to_be_bytes()
+                    .to_vec(),
                 relocation(e, syms, cur_sec),
             )
         }
@@ -1811,6 +1991,11 @@ fn resolve_ea(
         Opnd::Imm(e) => {
             let v = eval(e, syms, here, line)?;
             let mut words = Vec::new();
+            let v = if matches!(sz, Size::L) {
+                relocated_value(e, syms, cur_sec, v)
+            } else {
+                v
+            };
             emit_immediate(&mut words, v, sz, line)?;
             // A long immediate holding a relocatable address (`move.l #label,…`)
             // stores the in-hunk offset and gets relocated at load time.
@@ -1872,6 +2057,91 @@ fn size_bits_wide(size: Size) -> u32 {
     }
 }
 
+/// What an instruction or a `dc` does with an expression.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Field {
+    /// Holds its value.
+    Value,
+    /// Holds how far it is from the field itself.
+    PcRelative,
+    /// Needs a number the assembler already knows, such as a `moveq` operand.
+    Constant,
+}
+
+impl Field {
+    fn pc_relative(yes: bool) -> Self {
+        if yes { Field::PcRelative } else { Field::Value }
+    }
+}
+
+impl Output {
+    /// Check that this kind of file can carry `e` in a field `bits` wide at
+    /// `here`. A flat binary has fixed addresses, so it always can.
+    fn check_field(
+        self,
+        e: &Expr,
+        syms: &Syms,
+        cur_sec: usize,
+        (bits, field): (u32, Field),
+        here: i64,
+        line: usize,
+    ) -> Result<(), AsmError> {
+        match self {
+            Output::Flat => Ok(()),
+            Output::Hunks => {
+                let pc_relative = field == Field::PcRelative;
+                check_hunk_relocation(e, syms, cur_sec, bits, pc_relative, line)
+            }
+            Output::Tos => check_tos_field(e, syms, cur_sec, (bits, field), here, line),
+        }
+    }
+}
+
+/// Check a field of an Atari ST program. TOS adds the program's address to
+/// longwords, and nothing else. The segments keep their distances, though, so
+/// a PC-relative field may reach any of them, and `label - here` may be stored
+/// when `here` is in the segment that stores it.
+fn check_tos_field(
+    e: &Expr,
+    syms: &Syms,
+    cur_sec: usize,
+    (bits, field): (u32, Field),
+    here: i64,
+    line: usize,
+) -> Result<(), AsmError> {
+    let a = if bits == 8 { "an" } else { "a" };
+    match syms.base(e, cur_sec) {
+        Base::Rel(_) if field != Field::PcRelative && bits < 32 => Err(AsmError::new(
+            line,
+            format!(
+                "{a} {bits}-bit field cannot hold a relocatable address: TOS relocates only 32-bit values"
+            ),
+        )),
+        Base::Distance(_) if field == Field::PcRelative => Ok(()),
+        Base::Distance(_) if field == Field::Value => {
+            let distance = eval(e, syms, here, line)?;
+            let limit = 1i64 << (bits - 1);
+            if (-limit..limit).contains(&distance) {
+                Ok(())
+            } else {
+                Err(AsmError::new(
+                    line,
+                    format!("a distance of {distance} bytes does not fit into {bits} bits"),
+                ))
+            }
+        }
+        Base::Distance(_) => Err(AsmError::new(
+            line,
+            "absolute value expected: a distance between segments cannot be used here",
+        )),
+        Base::Complex => Err(AsmError::new(
+            line,
+            "illegal relocation: a TOS program needs an absolute value, a label plus an offset, or a label minus one in this segment",
+        )),
+        _ => Ok(()),
+    }
+}
+
 /// Check whether the hunk loader can represent a field's relocation.
 /// HUNK_RELOC32 adds a single section base to a longword, so expressions
 /// such as a shifted or masked label cannot be represented at any width.
@@ -1887,7 +2157,7 @@ fn check_hunk_relocation(
 ) -> Result<(), AsmError> {
     let a = if bits == 8 { "an" } else { "a" };
     match syms.base(e, cur_sec) {
-        Base::Complex => Err(AsmError::new(
+        Base::Complex | Base::Distance(_) => Err(AsmError::new(
             line,
             "illegal relocation: a hunk executable needs an absolute value or a single section plus an offset",
         )),
@@ -1910,9 +2180,20 @@ fn check_hunk_relocation(
 /// The section a 32-bit value is relocated into: the one its label is in,
 /// unless it is absolute.
 fn relocation(e: &Expr, syms: &Syms, cur_sec: usize) -> Option<usize> {
+    syms.relocated_by(e, cur_sec)
+}
+
+/// A relocated `e`'s value, as vasm writes it (see [`Syms::moved_star`]).
+fn relocated_value(e: &Expr, syms: &Syms, cur_sec: usize, v: i64) -> i64 {
+    v + syms.moved_star(e, cur_sec).unwrap_or(0)
+}
+
+/// The place a PC-relative field reaches: `e`'s value, or for a distance
+/// between segments, the place that far from the field's statement.
+fn reached(e: &Expr, syms: &Syms, cur_sec: usize, v: i64, here: i64) -> i64 {
     match syms.base(e, cur_sec) {
-        Base::Rel(sec) => Some(sec),
-        _ => None,
+        Base::Distance(_) => v + here,
+        _ => v,
     }
 }
 
@@ -2101,7 +2382,8 @@ enum Stmt {
     Set(String, Expr),
     Even,
     /// `section name,attr` — selects the named hunk, creating it on first use.
-    Section(String, HunkKind, MemFlag),
+    /// The last field is whether the source gave a type.
+    Section(String, HunkKind, MemFlag, bool),
     Org(Expr),
     /// `echo "text"[,value]` — print, emit nothing, carry on. Values render in
     /// decimal here; each reference has its own radix.
@@ -2196,6 +2478,25 @@ enum PadFill {
     Zero,
     /// A same-line label owns the zero-filled part up to the boundary.
     Cnop { to_boundary: i64 },
+}
+
+impl Stmt {
+    /// The expressions a statement stores or checks as it is assembled.
+    fn fields(&self) -> impl Iterator<Item = &Expr> {
+        let (items, operands, check): (&[Expr], &[Opnd], _) = match self {
+            Stmt::Dc(_, items) => (items, &[], None),
+            Stmt::Insn { operands, .. } => (&[], operands, None),
+            Stmt::Assert(condition, _) => (&[], &[], Some(condition)),
+            _ => (&[], &[], None),
+        };
+        let operands = operands.iter().filter_map(|operand| match operand {
+            Opnd::Imm(e) | Opnd::Abs(e) | Opnd::AbsW(e) | Opnd::AbsL(e) => Some(e),
+            Opnd::Mem { disp, .. } => disp.as_ref(),
+            Opnd::Idx { disp, .. } => Some(disp),
+            _ => None,
+        });
+        items.iter().chain(operands).chain(check)
+    }
 }
 
 impl PadFill {
@@ -3394,7 +3695,8 @@ pub const DIRECTIVES: &[Directive] = &[
     Directive {
         id: "section_shorthand",
         pattern: Pattern::Exact(&[
-            "code", "code_c", "code_f", "data", "data_c", "data_f", "bss", "bss_c", "bss_f",
+            "code", "code_c", "code_f", "text", "cseg", "data", "data_c", "data_f", "dseg", "bss",
+            "bss_c", "bss_f",
         ]),
         category: Category::Operation,
     },
@@ -3510,12 +3812,10 @@ pub const DIRECTIVES: &[Directive] = &[
             "cargs",
             "comment",
             "cpu32",
-            "cseg",
             "db",
             "debug",
             "dl",
             "dr",
-            "dseg",
             "dw",
             "dx",
             "einline",
@@ -3553,7 +3853,6 @@ pub const DIRECTIVES: &[Directive] = &[
             "rem",
             "rorg",
             "sdreg",
-            "text",
         ]),
         category: Category::KnownUnsupported,
     },
@@ -3669,7 +3968,16 @@ fn parse_op(label: &Option<String>, rest: &str, line: usize) -> Result<Stmt, Asm
                 Ok(Stmt::Offset(op, lower, value))
             }
             "section" => Ok(parse_section(args, line)),
-            "section_shorthand" => Ok(section_from_attr(&lower, &lower)),
+            "section_shorthand" => {
+                // `text` and the Devpac `cseg`/`dseg` are the plain `code` and
+                // `data` under other names, down to the section they open.
+                let word = match lower.as_str() {
+                    "text" | "cseg" => "code",
+                    "dseg" => "data",
+                    word => word,
+                };
+                Ok(section_from_attr(word, word))
+            }
             "align" => parse_align(args, line),
             "org" => Ok(Stmt::Org(parse_value(args, line)?)),
             "cnop" => parse_cnop(args, line),
@@ -3860,7 +4168,7 @@ fn section_from_attr(name: &str, attr: &str) -> Stmt {
     } else {
         MemFlag::Any
     };
-    Stmt::Section(name.to_string(), kind, flag)
+    Stmt::Section(name.to_string(), kind, flag, !attr.trim().is_empty())
 }
 
 fn parse_dcb(sz: &str, args: &str, line: usize) -> Result<Stmt, AsmError> {

@@ -739,6 +739,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let mut dialect: Option<&str> = None;
     let mut target: Option<&str> = None;
     let mut exe = false;
+    let mut tos = false;
     let mut sna = false;
     let mut prg = false;
     let mut gb_rom = false;
@@ -893,6 +894,7 @@ fn run(args: &[String]) -> Result<String, String> {
                 return Err("`--fmt` is now a subcommand: `asm198x fmt <input.asm>`".into());
             }
             "--exe" | "--hunkexe" => exe = true,
+            "--tos" => tos = true,
             "--sna" => sna = true,
             "--prg" => prg = true,
             "--gb-rom" => gb_rom = true,
@@ -947,7 +949,7 @@ fn run(args: &[String]) -> Result<String, String> {
         for (present, option) in [
             (output.is_some(), "-o/--output"),
             (
-                exe || sna || prg || tape.is_some() || gb_rom || tiny,
+                exe || tos || sna || prg || tape.is_some() || gb_rom || tiny,
                 "container output",
             ),
             (linker_config.is_some(), "-C"),
@@ -967,7 +969,7 @@ fn run(args: &[String]) -> Result<String, String> {
     if sym_format != asm198x::SymbolFormat::Native && sym.is_none() {
         return Err("`--sym-format` requires `--sym[=path]`".into());
     }
-    if format && (exe || sna || prg || tape.is_some() || gb_rom || tiny) {
+    if format && (exe || tos || sna || prg || tape.is_some() || gb_rom || tiny) {
         return Err("container output options apply to assembly, not `fmt`".into());
     }
     if format && linker_config.is_some() {
@@ -1207,6 +1209,14 @@ fn run(args: &[String]) -> Result<String, String> {
     {
         return Err("`--sna` is only for the Spectrum Z80 dialects (pasmonext/sjasmplus)".into());
     }
+    if tos && !matches!(assembler, Assembler::Vasm) {
+        return Err("`--tos` is only for the 68000 dialect (vasm)".into());
+    }
+    if tos && exe {
+        return Err(
+            "`--exe` writes an Amiga program and `--tos` an Atari ST one: choose one".into(),
+        );
+    }
     if prg && !matches!(assembler, Assembler::Acme) {
         return Err("`--prg` is only for the C64 dialect (acme)".into());
     }
@@ -1298,7 +1308,7 @@ fn run(args: &[String]) -> Result<String, String> {
             &source,
             &raw,
             &include_dirs,
-            exe,
+            (exe, tos),
             (sna, prg, tape),
             output.as_deref(),
             source_writes,
@@ -1312,7 +1322,8 @@ fn run(args: &[String]) -> Result<String, String> {
     }
 
     // vasm (68000): a flat big-endian code image, or an Amiga hunk executable
-    // with `--exe` (the curriculum's `-Fhunkexe` target) — via the
+    // with `--exe` (the curriculum's `-Fhunkexe` target), or an Atari ST
+    // program with `--tos` — via the
     // include-capable entries (language-surface U6), so `include`/`incbin`
     // resolve against the input's directory + the `-I` dirs and a failure
     // renders with the real file table and the include-graph notes. With a
@@ -1333,6 +1344,10 @@ fn run(args: &[String]) -> Result<String, String> {
                 "asm198x: note: 68000 cycle figures include the wait states of an {}",
                 machine.configuration
             );
+            (image, debug_requested.then_some(info))
+        } else if tos {
+            let (image, info) = asm198x::assemble_vasm_tos_files_debug(&source, input, &loader)
+                .map_err(|e| render_multi_error(input, &e))?;
             (image, debug_requested.then_some(info))
         } else if exe && debug_requested {
             let (image, info) = asm198x::assemble_vasm_exe_files_debug(&source, input, &loader)
@@ -1364,14 +1379,20 @@ fn run(args: &[String]) -> Result<String, String> {
                 .map_or(input, String::as_str);
             eprintln!("asm198x: {file}: {w}");
         }
-        // vasm's convention: the executable drops the source extension. A
+        // vasm's convention: the executable drops the source extension. An
+        // Atari ST program keeps one, because the desktop runs a file by it. A
         // source may name the file itself with `output`, and the flag still
         // wins — `decisions/source-named-output-files.md`, the same three
         // rules ACME's `!to` follows.
         let out_path = match (&output, &result.requested_output) {
             (None, Some(req)) if source_writes.enabled => source_named_path(input, &req.path)?,
-            _ => output
-                .unwrap_or_else(|| Path::new(input).with_extension(if exe { "" } else { "bin" })),
+            _ => output.unwrap_or_else(|| {
+                Path::new(input).with_extension(match (exe, tos) {
+                    (true, _) => "",
+                    (_, true) => "prg",
+                    _ => "bin",
+                })
+            }),
         };
         preflight_outputs(
             input,
@@ -2441,6 +2462,10 @@ fn usage() -> String {
      \x20            (Spectrum Z80 only; the `bas` spellings — --tapbas/--tzxbas —\n\
      \x20             put an auto-run BASIC loader in front, which needs `end <addr>`\n\
      \x20             for its RANDOMIZE USR line)\n\
+     Amiga program: asm198x --dialect vasm --exe <input> [-o <out>]\n\
+     Atari ST program: asm198x --dialect vasm --tos <input> [-o <out.prg>]\n\
+     \x20            (sections of a type become one text, data or bss segment;\n\
+     \x20             TOS loads the program anywhere and fixes up its addresses)\n\
      C64 program: asm198x --dialect acme --prg <input> [-o <out.prg>]\n\
      \x20            (prepends the 2-byte load address)\n\
      Game Boy ROM: asm198x --dialect rgbasm --gb-rom [--tiny] <input> [-o <out.gb>]\n\
@@ -2600,7 +2625,7 @@ fn emit_json(
     source: &str,
     raw: &[u8],
     include_dirs: &[PathBuf],
-    exe: bool,
+    (exe, tos): (bool, bool),
     (sna, prg, tape): (bool, bool, Option<(asm198x::TapeFormat, bool)>),
     output: Option<&Path>,
     source_writes: SourceWrites<'_>,
@@ -2658,6 +2683,15 @@ fn emit_json(
                         }
                     })
             }
+            _ if tos => asm198x::assemble_vasm_tos_files_debug(source, input, &loader)
+                .map_err(|e| capture_failure(&mut failure_files, e))
+                .map(|linked| {
+                    if debug_requested {
+                        capture(linked)
+                    } else {
+                        linked.0
+                    }
+                }),
             (true, true) => asm198x::assemble_vasm_exe_files_debug(source, input, &loader)
                 .map_err(|e| capture_failure(&mut failure_files, e))
                 .map(&mut capture),

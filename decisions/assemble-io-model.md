@@ -122,6 +122,8 @@ The validatability tiers above apply to whatever Asm198x writes.
 **Per-platform output targets** (the menu, not a commitment to build all at once):
 
 - **Amiga** — hunk exe ✅ (done), flat `.bin`. `.adf` is a **filesystem volume** — out (disk authoring, per the scope line above). Bootblock-takeover software has no hunk-exe deliverable; there, Asm198x still emits the bootblock + payload (raw/hunk) and the bootable `.adf` is assembled by the disk-authoring tool.
+- **Atari ST** — GEMDOS program ✅ (`--tos`: `.prg`, `.tos`, `.ttp`), flat `.bin`.
+  `.st` and `.msa` are **filesystem volumes** — out (disk authoring).
 - **NES** — `.nes` ✅ (done, bounded ld65 config).
 - **C64** — `.prg` (the only assembler-native format; ACME does only plain/cbm/apple). `.crt` is a *different target class* (cartridge ROM, not a RAM program) — deferred unless cartridge dev appears. `.d64`/`.t64` are filesystem volumes and the C64 `.tap` is a low-level cassette image — none is assembler-native; all out (Build198x).
 - **Spectrum** — sequence by tier: **`.sna` + `.tap` + `.tzx`** first (reference-backed; tapes also carry the authentic `LOAD` experience), then **`.z80`** (the universally loadable snapshot; emulator-load-validated), with `.szx` / `+3DOS` / `.nex` as later additions when a need is concrete. `.trd` (TR-DOS) comes only from SjASMPlus's `EMPTYTRD` and `SAVETRD`; `.mdr` (Microdrive) is a filesystem volume no supported dialect writes — out.
