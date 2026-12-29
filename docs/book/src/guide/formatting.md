@@ -97,3 +97,7 @@ remember.
 `--cpu` applies, for a dialect that serves more than one target. The debug
 artifacts do not: `--debug`, `--sym` and `--listing` describe an assembly, so
 combining them with `fmt` is an error rather than a silent no-op.
+
+For ACME source, `fmt` reads a little less of the language than the assembler
+does. It refuses `else if`, and a loop whose block starts on the line of its `{`
+and goes on after it. A file that it refuses is left as it is.

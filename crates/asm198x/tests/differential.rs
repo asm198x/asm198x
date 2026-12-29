@@ -65,14 +65,16 @@ const fn ok(dialect: &'static str, note: &'static str, body: &'static str) -> Pr
 // **The ledger.** A `gap` marks a form the reference accepts and we refuse.
 // The 1.0 bar's item 4 (`decisions/v1-scope.md`) is met only while there are
 // none, a state to be kept rather than a milestone to be passed: the next gap
-// anyone measures gets a marker, and closing it takes the marker out. The open
-// ones are ACME's, in `differential/acme_language.rs` (#1388).
+// anyone measures gets a marker, and closing it takes the marker out.
 //
 // Closed in order: the U4d/#26 batch (acme `!pet`/`!align`/`!zone`/`!set`,
 // ca65 `.dword`/`.dbyt`/`.asciiz`, sjasmplus `byte`, lwasm
 // `fill`/`zmb`/`fqb`), then #67's conditional forms, then the two that were
 // never conditional syntax — `:` as a statement separator (#98) and
-// forward-symbol conditions (#99) — then #205 and #128.
+// forward-symbol conditions (#99) — then #205 and #128, then the ones
+// ACME's older reader had (#1388).
+// Unused while the ledger is empty, and kept for the next gap measured.
+#[allow(dead_code)]
 const fn gap(dialect: &'static str, note: &'static str, body: &'static str, issue: u32) -> Probe {
     Probe {
         dialect,
@@ -4210,10 +4212,8 @@ fn the_formatter_reads_what_the_assembler_reads() {
 
 /// Sources this crate assembles and will not format (#130).
 ///
-/// **Empty**, and that is the point: every dialect now formats everything it
-/// assembles. It stays because an empty ledger is the strictest form of the
-/// test above — with no rows, *any* source that assembles and will not format
-/// is reported.
+/// A dialect with no row here formats everything it assembles: *any* source of
+/// its that assembles and will not format is reported.
 ///
 /// Each row was `(dialect, the reason its formatter gives)`, both halves
 /// matched so that a listed dialect failing for a *different* reason was still
@@ -4221,7 +4221,18 @@ fn the_formatter_reads_what_the_assembler_reads() {
 /// its macros were, and a definition reached a walk that could only read code.
 /// Deleting a row is how a fix is recorded, and the test fails if a row
 /// outlives the problem.
-const FORMATTER_GAPS: &[(&str, &str)] = &[];
+///
+/// ACME's rows are for its formatter, which still reads source with the older
+/// parser that the assembler has left. They go when it moves to
+/// `lang198x-acme` too.
+const FORMATTER_GAPS: &[(&str, &str)] = &[
+    ("acme", "expected `else {` after conditional"),
+    ("acme", "conditional needs `{`"),
+    ("acme", "after the loop's `{`"),
+    ("acme", "after the `!for` block's `{`"),
+    ("acme", "unterminated `!zone` block"),
+    ("acme", "garbage data at end of statement"),
+];
 
 /// Sources this crate assembles, and formats, and then cannot assemble.
 ///

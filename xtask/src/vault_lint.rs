@@ -186,6 +186,11 @@ fn missing_global(message: &str) -> Option<&str> {
             message
                 .strip_prefix("Symbol '")?
                 .strip_suffix("' is undefined")
+        })
+        .or_else(|| {
+            message
+                .strip_prefix('`')?
+                .strip_suffix("` has no value yet")
         })?;
     let (first, rest) = name.as_bytes().split_first()?;
     ((first.is_ascii_alphabetic() || *first == b'_')

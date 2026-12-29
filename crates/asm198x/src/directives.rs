@@ -339,7 +339,7 @@ pub fn surfaces() -> Vec<DialectSurface> {
         },
         DialectSurface {
             dialect: "acme",
-            directives: dialects::acme::DIRECTIVES.to_vec(),
+            directives: compose(dialects::acme::DIRECTIVES, dialects::acme_walk::DIRECTIVES),
         },
         DialectSurface {
             dialect: "lwasm",

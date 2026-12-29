@@ -1433,7 +1433,7 @@ fn assemble_once(
                             let end = r.base + r.bytes.len() as i64 / addr_unit;
                             target >= r.base && target < end
                         }) || (target >= origin && target < cur);
-                        if overlaps && !wraps_address_space {
+                        if overlaps && !wraps_address_space && dialect.warns_of_overlaps() {
                             warnings.push(
                                 Warning::new(
                                     s.line,

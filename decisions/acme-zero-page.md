@@ -1,6 +1,16 @@
 # Decision: ACME sizes zero page from a tracked location counter
 
-**Status:** Active. Binding for the ACME front-end.
+**Status:** Superseded for assembly, 2026-12-29. It still describes the reader that
+the formatter and the converter use.
+
+Assembly now reads ACME through
+[`lang198x-acme`](https://github.com/lang198x/acme), which reads the program
+again until every symbol has a value, as ACME does, and chooses each width
+itself. `dialects/acme_walk.rs` takes the bytes it settles on and must not size
+an operand again: a second opinion could only be a wrong one. What follows about
+ACME's rules is still true, apart from the two places where it says that we
+refuse what ACME widens on the 65816. The rest goes when the formatter and the
+converter move too.
 
 **Date:** 2026-08-23.
 

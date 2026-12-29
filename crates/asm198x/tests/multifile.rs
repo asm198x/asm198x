@@ -1270,7 +1270,7 @@ fn acme_macro_after_source_is_not_visible_inside_that_source() {
                !macro later .v {\n        !byte .v\n}\n";
     let e = assemble_acme_files(src, "main.a", &loader).expect_err("not defined yet");
     assert!(
-        e.error.message.contains("cannot parse") || e.error.message.contains("unknown"),
+        e.error.message.contains("no macro with this name"),
         "ACME's undefined-macro posture: {}",
         e.error.message
     );
@@ -1454,7 +1454,7 @@ fn acme_bin_negative_size_is_an_error() {
     let src = "* = $1000\n        !bin \"data.bin\", -2\n";
     let e = assemble_acme_files(src, "main.a", &loader).expect_err("negative size");
     assert!(
-        e.error.message.contains("negative"),
+        e.error.message.contains("less than 0 bytes"),
         "names the problem: {}",
         e.error.message
     );
@@ -1469,10 +1469,16 @@ fn acme_malformed_directive_arguments_are_rejected() {
         .text("body.a", "        lda #7\n")
         .binary("data.bin", asset());
     for (src, needle) in [
-        ("* = $1000\n        !src body.a\n", "quoted"),
-        ("* = $1000\n        !bin data.bin\n", "quoted"),
-        ("* = $1000\n        !src \"body.a\", 2\n", "one file name"),
-        ("* = $1000\n        !bin \"data.bin\", 2, 1, 9\n", "at most"),
+        ("* = $1000\n        !src body.a\n", "has to be a string"),
+        ("* = $1000\n        !bin data.bin\n", "has to be a string"),
+        (
+            "* = $1000\n        !src \"body.a\", 2\n",
+            "end of the statement",
+        ),
+        (
+            "* = $1000\n        !bin \"data.bin\", 2, 1, 9\n",
+            "end of the statement",
+        ),
     ] {
         let e = assemble_acme_files(src, "main.a", &loader).expect_err(src);
         assert!(
@@ -1554,7 +1560,7 @@ fn acme_zone_state_threads_through_the_include_boundary() {
                         \x20       bne .x\n";
     let e = assemble_acme_files(out_of_scope, "main.a", &loader).expect_err("out of scope");
     assert!(
-        e.error.message.contains("undefined"),
+        e.error.message.contains("has no value yet"),
         "probe zb2 posture: {}",
         e.error.message
     );
@@ -1635,23 +1641,26 @@ fn acme_missing_targets_report_at_the_directive_span() {
     assert_eq!(e.error.span.as_ref().map(|s| s.line), Some(2));
 }
 
-/// A self-include is a cycle diagnostic listing the chain (diagnostics may
-/// exceed the reference's depth-overflow posture, KTD5).
+/// A file that includes itself runs into ACME's limit. A chain is not refused
+/// on sight, because a condition can end it.
 #[test]
-fn acme_self_include_reports_the_cycle() {
+fn acme_self_include_stops_at_the_limit() {
     let src = "* = $1000\n        !src \"main.a\"\n";
     let loader = MemoryLoader::new().text("main.a", src);
-    let e = assemble_acme_files(src, "main.a", &loader).expect_err("cycle");
+    let e = assemble_acme_files(src, "main.a", &loader).expect_err("no end");
     assert!(
-        e.error.message.contains("include cycle"),
-        "names the cycle: {}",
+        e.error.message.contains("Only 64 files"),
+        "names the limit: {}",
         e.error.message
     );
-    assert!(
-        e.error.message.contains("main.a -> main.a"),
-        "lists the chain: {}",
-        e.error.message
+
+    let src = "* = $1000\n!set n = 0\n!src \"part.a\"\n";
+    let loader = MemoryLoader::new().text(
+        "part.a",
+        "!byte n\n!set n = n + 1\n!if n < 3 { !src \"part.a\" }\n",
     );
+    let r = assemble_acme_files(src, "main.a", &loader).expect("the condition ends it");
+    assert_eq!(r.bytes, [0, 1, 2]);
 }
 
 /// The single-source entry points still mean "one file": a `!src` or `!bin`

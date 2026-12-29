@@ -29,6 +29,7 @@ dependencies = [
  "format198x-tzx",
  "isa198x",
  "isa198x-disasm",
+ "lang198x-acme",
  "lang198x-ca65",
  "lang198x-z80-asm",
  "machine198x",
@@ -319,6 +320,15 @@ dependencies = [
  "futures-util",
  "tokio",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "lang198x-acme"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b364226d46892f9b367a8a9234c7c6ef93eefea9a241010a350c08fe338c65c6"
+dependencies = [
+ "lang198x-syntax",
 ]
 
 [[package]]

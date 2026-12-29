@@ -3272,7 +3272,7 @@ mod tests {
         let err = asm("!cpu 65816\nrtl\n!cpu 6502\nafter rtl")
             .expect_err("switched back")
             .to_string();
-        assert!(err.contains("unknown instruction `RTL`"), "{err}");
+        assert!(err.contains("The 6502 does not have `rtl`"), "{err}");
 
         for cpu in ["6510", "nmos6502"] {
             assert_eq!(
@@ -3285,7 +3285,7 @@ mod tests {
         let err = asm("!cpu 6510\nlax $10\n!cpu 6502\nafter lax $10")
             .expect_err("6510 switched back")
             .to_string();
-        assert!(err.contains("unknown instruction `LAX`"), "{err}");
+        assert!(err.contains("The 6502 does not have `lax`"), "{err}");
 
         assert_eq!(
             asm("!cpu 65c02\nlda $12\nlda ($12)\nbit $12\nbit $12,x\ninc\nbra done\ndone: nop")
@@ -3298,7 +3298,7 @@ mod tests {
         let err = asm("!cpu 65c02\nphx\n!cpu 6502\nafter phx")
             .expect_err("65c02 switched back")
             .to_string();
-        assert!(err.contains("unknown instruction `PHX`"), "{err}");
+        assert!(err.contains("The 6502 does not have `phx`"), "{err}");
 
         assert_eq!(
             asm(
@@ -3319,7 +3319,7 @@ mod tests {
         let err = asm("!cpu r65c02\nafter wai")
             .expect_err("WAI is WDC-only")
             .to_string();
-        assert!(err.contains("unknown instruction `WAI`"), "{err}");
+        assert!(err.contains("does not have `wai`"), "{err}");
 
         assert_eq!(
             asm(
@@ -3334,11 +3334,11 @@ mod tests {
         let err = asm("!cpu c64dtv2\n anc #$12")
             .expect_err("ANC is not in ACME's C64DTV2 set")
             .to_string();
-        assert!(err.contains("unknown instruction"), "{err}");
+        assert!(err.contains("does not have `"), "{err}");
         let err = asm("!cpu c64dtv2\nsac #$12\n!cpu 6502\nafter sac #$12")
             .expect_err("C64DTV2 switched back")
             .to_string();
-        assert!(err.contains("unknown instruction `SAC`"), "{err}");
+        assert!(err.contains("does not have `sac`"), "{err}");
 
         assert_eq!(
             asm("!cpu 65ce02\ncle\nldz #$12\nlda ($34),z\nsta ($56,sp),y\nphw #$1234\nlbne far\nasr $78,x\nfar:\naug\n!cpu 4502\nmap\neom")
@@ -3352,7 +3352,7 @@ mod tests {
         let err = asm("!cpu 65ce02\n lda ($12)")
             .expect_err("65CE02 replaces plain indirect with Z-indexed indirect")
             .to_string();
-        assert!(err.contains("no `LDA` form"), "{err}");
+        assert!(err.contains("does not have this form of `lda`"), "{err}");
     }
 
     #[test]
@@ -3416,7 +3416,7 @@ mod tests {
     fn an_unknown_processor_is_the_references_refusal() {
         for cpu in ["6504", "6507", "z80", "8080", "wibble"] {
             let err = asm(&format!("!cpu {cpu}\nnop")).expect_err(cpu).to_string();
-            assert!(err.contains("unknown processor"), "{cpu}: {err}");
+            assert!(err.contains("ACME has no such processor"), "{cpu}: {err}");
         }
         asm("!cpu\nnop").expect_err("no string given");
     }
@@ -3449,7 +3449,9 @@ mod tests {
             crate::OutputFormat::Cbm
         );
         assert!(
-            r.warnings.iter().any(|w| w.message.contains("defaulting")),
+            r.warnings
+                .iter()
+                .any(|w| w.message.contains("should also say which format")),
             "no warning: {:?}",
             r.warnings
         );
@@ -3463,21 +3465,13 @@ mod tests {
             crate::assemble_acme("*=$1000\n!to \"a.bin\", plain\n!to \"b.bin\", plain\nlda #1\n")
                 .expect("twice");
         assert_eq!(r.requested_output.expect("requested").path, "a.bin");
-        assert!(
-            r.warnings
-                .iter()
-                .any(|w| w.message.contains("already chosen"))
-        );
+        assert!(r.warnings.iter().any(|w| w.message.contains("already")));
 
         let r =
             crate::assemble_acme("*=$1000\nlda #1\n!symbollist \"a.txt\"\n!symbollist \"b.txt\"\n")
                 .expect("twice");
         assert_eq!(r.requested_symbols.as_deref(), Some("a.txt"));
-        assert!(
-            r.warnings
-                .iter()
-                .any(|w| w.message.contains("already chosen"))
-        );
+        assert!(r.warnings.iter().any(|w| w.message.contains("already")));
     }
 
     /// The operand shapes ACME refuses.
@@ -3562,7 +3556,7 @@ mod tests {
         let err = asm("!while 1 {\n!byte 0\n}")
             .expect_err("endless")
             .to_string();
-        assert!(err.contains("nothing in the body moves it"), "{err}");
+        assert!(err.contains("Does a loop ever end?"), "{err}");
     }
 
     /// Loops nest, and interleave with conditionals both ways round.
@@ -3780,12 +3774,11 @@ mod tests {
     fn only_the_named_encodings_are_taken() {
         asm("!ct wibble\n!text \"a\"").expect_err("unknown encoding");
         asm("!ct\n!text \"a\"").expect_err("no string given");
-        // A table read from a file is a real ACME feature and is refused by
-        // name here rather than mistaken for one of the three.
+        // A table read from a file needs something to load the file with.
         let err = asm("!ct \"table.bin\"\n!text \"a\"")
             .expect_err("table file")
             .to_string();
-        assert!(err.contains("not implemented"), "{err}");
+        assert!(err.contains("multi-file entry point"), "{err}");
     }
 
     /// `!xor` masks what its scope writes — including the opcode, which is
@@ -4114,7 +4107,7 @@ mod tests {
         assert!(
             out.warnings
                 .iter()
-                .any(|warning| warning.message.contains("later bytes overwrite"))
+                .any(|warning| warning.message.contains("inside another part"))
         );
     }
 
@@ -4252,12 +4245,12 @@ mod tests {
     fn hex_reports_an_odd_count_before_a_bad_character() {
         for odd in ["!hex 0f1", "!hex 0 f", "!hex 0f1g2d", "!hex 0f 1"] {
             let err = asm(odd).expect_err(odd).to_string();
-            assert!(err.contains("pairs"), "{odd}: {err}");
+            assert!(err.contains("Each byte needs two digits"), "{odd}: {err}");
         }
         for junk in ["!hex 0fgg1e", "!hex $0f", "!hex 0f,1e"] {
             let err = asm(junk).expect_err(junk).to_string();
             assert!(
-                !err.contains("pairs"),
+                !err.contains("Each byte needs two digits"),
                 "{junk} is even, not unpaired: {err}"
             );
         }
@@ -4278,7 +4271,7 @@ mod tests {
             let err = asm(&format!("\t{spelling}\n")).expect_err(spelling);
             let message = err.to_string();
             assert!(
-                message.contains("obsolete"),
+                message.contains("ACME 0.97 has "),
                 "{spelling} does not quote ACME's own answer: {message}"
             );
             assert!(
@@ -4337,7 +4330,7 @@ mod tests {
     fn emitting_without_an_origin_is_an_error() {
         // ACME rejects code or data before `*=` ("Program counter undefined").
         let err = assemble_acme(" lda #1\n").expect_err("no origin");
-        assert!(err.message.contains("program counter undefined"));
+        assert!(err.message.contains("`*=`"));
         // A symbol definition alone (no emission) is fine.
         assert!(assemble_acme("border = $d020\n").is_ok());
     }
@@ -4401,7 +4394,10 @@ mod tests {
     /// ACME's "Number out of range" for `src`, assembled at `*= $1000`.
     fn out_of_range(src: &str) {
         let e = asm(&format!("*= $1000\n{src}")).expect_err(src).to_string();
-        assert!(e.contains("number out of range"), "`{src}`: {e}");
+        assert!(
+            e.contains("cannot take them") || e.contains("does not fit in 8 bits"),
+            "`{src}`: {e}"
+        );
     }
 
     /// The rows of the plan's table: a force that used to be lost as soon as
@@ -4651,12 +4647,10 @@ mod tests {
         ] {
             out_of_range(src);
         }
-        // ACME widens this to `af 70 00 00` after the fact; the walk has
-        // already sized it, and says the gap is ours rather than guess.
-        let e = asm("*= $1000\n!cpu 65816\n lda NR\nNR=$000070")
-            .expect_err("a late 24-bit force on the 65816")
-            .to_string();
-        assert!(e.contains("the gap is ours"), "{e}");
+        assert_eq!(
+            at_1000("!cpu 65816\n lda NR\nNR=$000070"),
+            [0xAF, 0x70, 0x00, 0x00]
+        );
     }
 
     /// ACME's "CPU does not support this postfix for this mnemonic" for
@@ -4664,7 +4658,7 @@ mod tests {
     /// "Illegal combination of command and postfix".
     fn illegal_postfix(src: &str) {
         let e = asm(&format!("*= $1000\n{src}")).expect_err(src).to_string();
-        assert!(e.contains("does not support this postfix"), "`{src}`: {e}");
+        assert!(e.contains("but not with `+"), "`{src}`: {e}");
     }
 
     /// `+1`, `+2` or `+3` after a mnemonic sets the width outright, ahead of
@@ -4723,7 +4717,7 @@ mod tests {
         // ACME's "Illegal postfix": no width to name.
         for src in [" lda+0 $70", " lda+4 $70", "lda+0 $70"] {
             let e = asm(&format!("*= $1000\n{src}")).expect_err(src).to_string();
-            assert!(e.contains("illegal postfix"), "`{src}`: {e}");
+            assert!(e.contains("no opcode for this form"), "`{src}`: {e}");
         }
         // ACME's "Garbage data at end of statement": nothing to name one for.
         for src in [
@@ -4793,12 +4787,12 @@ mod tests {
             " jmp lbl\nlbl+2 nop",
         ] {
             let e = asm(&format!("*= $1000\n{src}")).expect_err(src).to_string();
-            assert!(e.contains("too late for postfix"), "`{src}`: {e}");
+            assert!(e.contains("This size comes too late"), "`{src}`: {e}");
         }
     }
 
-    /// The 65816 has the long forms `+3` asks for. A 16-bit immediate, which
-    /// `+2` asks for there, ACME assembles and this assembler does not yet.
+    /// The 65816 has the long forms `+3` asks for, and `+2` asks for a 16-bit
+    /// immediate.
     #[test]
     fn the_65816_takes_a_24_bit_postfix() {
         for (src, want) in [
@@ -4807,16 +4801,13 @@ mod tests {
             (" jmp+3 $70", &[0x5C, 0x70, 0x00, 0x00]),
             (" jsr+3 $70", &[0x22, 0x70, 0x00, 0x00]),
             (" lda+1 #$70", &[0xA9, 0x70]),
+            (" lda+2 #$70", &[0xA9, 0x70, 0x00]),
         ] {
             assert_eq!(at_1000(&format!("!cpu 65816\n{src}")), want, "`{src}`");
         }
         for src in [" lda+3 $70,y", " ldx+3 $70", " jmp+3 ($70)", " lda+3 #$70"] {
             illegal_postfix(&format!("!cpu 65816\n{src}"));
         }
-        let e = asm("*= $1000\n!cpu 65816\n lda+2 #$70")
-            .expect_err("a 16-bit immediate")
-            .to_string();
-        assert!(e.contains("the gap is ours"), "{e}");
     }
 
     /// Postfixes survive the formatter, and what it writes assembles to the
@@ -4858,7 +4849,7 @@ mod tests {
         assert_eq!(macro_use.bytes, vec![2]);
 
         let e = asm("!byte 7 % 0").expect_err("zero divisor");
-        assert!(e.to_string().contains("modulo by zero"));
+        assert!(e.to_string().contains("zero"));
     }
 
     /// ACME's other number spellings, measured on 0.97: `!byte &17, 0x1f,
@@ -4995,7 +4986,7 @@ mod tests {
     fn forward_anon_never_matches_its_own_line() {
         let err = asm("*= $1000\n+      jmp +\n").expect_err("strictly forward");
         assert!(
-            err.message.contains("no anonymous label"),
+            err.message.contains("`+` has no value yet"),
             "unexpected: {err}"
         );
     }
@@ -5187,7 +5178,10 @@ mod tests {
     fn zone_globals_do_not_delimit_locals() {
         let err = asm("*= $1000\nfirst   lda #1\n.l      bne .l\nsecond  lda #2\n.l      bne .l\n")
             .expect_err("duplicate in the same zone");
-        assert!(err.message.contains("duplicate"), "got {err}");
+        assert!(
+            err.message.contains("already has another value"),
+            "got {err}"
+        );
         let a = asm("*= $1000\nfirst   lda #1\n        bne .later\nsecond  lda #2\n.later  rts\n")
             .expect("forward ref across a global");
         assert_eq!(a.bytes, vec![0xA9, 0x01, 0xD0, 0x02, 0xA9, 0x02, 0x60]);
@@ -5212,7 +5206,7 @@ mod tests {
         assert_eq!(a.bytes, vec![0xA9, 0x01, 0xA9, 0x02, 0xA9, 0x03]);
         let err = asm("*= $1000\n!zone one\n.x      lda #1\n!zone two\n        lda #2\n!zone one\n        bne .x\n")
             .expect_err("the first zone's .x is gone");
-        assert!(err.message.contains("undefined"), "got {err}");
+        assert!(err.message.contains("has no value yet"), "got {err}");
     }
 
     /// The block form `!zone [title] { … }` resumes the enclosing zone at `}`
@@ -5247,7 +5241,7 @@ mod tests {
         let set =
             asm("*= $1000\n!zone one\n!set .n = 5\n        lda #.n\n!zone two\n        lda #.n\n")
                 .expect_err("!set is zone-scoped");
-        assert!(set.message.contains("undefined"), "got {set}");
+        assert!(set.message.contains("has no value yet"), "got {set}");
         let ifdef = asm("*= $1000\n!zone one\n.flag = 1\n!ifdef .flag {\n        lda #1\n}\n!zone two\n!ifdef .flag {\n        lda #2\n}\n        nop\n")
             .expect("!ifdef is zone-scoped");
         assert_eq!(ifdef.bytes, vec![0xA9, 0x01, 0xEA]);
@@ -5260,7 +5254,10 @@ mod tests {
     fn zone_interacts_with_conditionals_per_the_probes() {
         let untaken = asm("FLAG = 0\n*= $1000\n!zone one\n.x      lda #1\n!if FLAG {\n!zone two\n}\n.x      lda #2\n")
             .expect_err("untaken !zone never runs");
-        assert!(untaken.message.contains("duplicate"), "got {untaken}");
+        assert!(
+            untaken.message.contains("already has another value"),
+            "got {untaken}"
+        );
         let taken = asm("FLAG = 1\n*= $1000\n!zone one\n.x      lda #1\n!if FLAG {\n!zone two\n}\n.x      lda #2\n")
             .expect("taken !zone persists past the `}`");
         assert_eq!(taken.bytes, vec![0xA9, 0x01, 0xA9, 0x02]);
@@ -5282,12 +5279,18 @@ mod tests {
     #[test]
     fn zone_malformed_forms_are_rejected() {
         let junk = asm("*= $1000\n!zone one two\n        nop\n").expect_err("junk title");
-        assert!(junk.message.contains("title"), "got {junk}");
+        assert!(
+            junk.message.contains("Expected the end of the statement"),
+            "got {junk}"
+        );
         let unclosed = asm("*= $1000\n!zone one {\n        nop\n").expect_err("unclosed block");
-        assert!(unclosed.message.contains("unterminated"), "got {unclosed}");
+        assert!(unclosed.message.contains("has no `}`"), "got {unclosed}");
         let cross = asm("*= $1000\n!zone one\n.loop   lda #1\n!zone two\n        jmp one.loop\n")
             .expect_err("no cross-zone references");
-        assert!(cross.message.contains("undefined"), "got {cross}");
+        assert!(
+            cross.message.contains("Expected the end of the statement"),
+            "got {cross}"
+        );
     }
 
     #[test]
@@ -5404,7 +5407,7 @@ mod tests {
         );
         let err = asm("!macro ldav .v {\n\tlda #.v\n}\n+ldav 5, 9\n")
             .expect_err("no two-argument ldav exists");
-        assert!(err.message.contains("ldav"), "{err:?}");
+        assert!(err.message.contains("no macro with this name"), "{err:?}");
         asm("!macro ldav .v, .w {\n\tlda #.v\n}\n+ldav 5\n")
             .expect_err("no one-argument ldav exists");
     }

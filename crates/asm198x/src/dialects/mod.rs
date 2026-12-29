@@ -5,6 +5,7 @@
 //! here — not touching the engine.
 
 pub(crate) mod acme;
+pub(crate) mod acme_walk;
 pub(crate) mod asl;
 pub(crate) mod ca65;
 pub(crate) mod ca65_layout;
