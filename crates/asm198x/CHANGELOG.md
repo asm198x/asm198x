@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.124](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.123...asm198x-v0.0.124) - 2026-12-29
+
+### Added
+
+- share one processor's labels with another's program
+
+### Fixed
+
+- *(asl)* refuse a change of processor instead of encoding the wrong one
+- *(vasm)* end operands at whitespace by default
+
 ## [0.0.123](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.122...asm198x-v0.0.123) - 2026-12-28
 
 ### Added
