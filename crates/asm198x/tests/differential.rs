@@ -30,6 +30,8 @@
 use std::fs;
 use std::path::Path;
 
+#[path = "differential/acme_language.rs"]
+mod acme_language;
 mod support;
 
 use std::process::Command;
@@ -63,16 +65,14 @@ const fn ok(dialect: &'static str, note: &'static str, body: &'static str) -> Pr
 // **The ledger.** A `gap` marks a form the reference accepts and we refuse.
 // The 1.0 bar's item 4 (`decisions/v1-scope.md`) is met only while there are
 // none, a state to be kept rather than a milestone to be passed: the next gap
-// anyone measures gets a marker, and closing it takes the marker out. None
-// is open now.
+// anyone measures gets a marker, and closing it takes the marker out. The open
+// ones are ACME's, in `differential/acme_language.rs` (#1388).
 //
 // Closed in order: the U4d/#26 batch (acme `!pet`/`!align`/`!zone`/`!set`,
 // ca65 `.dword`/`.dbyt`/`.asciiz`, sjasmplus `byte`, lwasm
 // `fill`/`zmb`/`fqb`), then #67's conditional forms, then the two that were
 // never conditional syntax — `:` as a statement separator (#98) and
 // forward-symbol conditions (#99) — then #205 and #128.
-// Unused while the ledger is empty, and kept for the next gap measured.
-#[allow(dead_code)]
 const fn gap(dialect: &'static str, note: &'static str, body: &'static str, issue: u32) -> Probe {
     Probe {
         dialect,
@@ -341,6 +341,11 @@ fn probe_cpu(dialect: &str) -> &'static str {
         "rgbasm" | "rgbasm-banked" => "SM83",
         other => panic!("no corpus CPU for dialect `{other}`"),
     }
+}
+
+/// Every probe: [`PROBES`], and the ones for the whole of ACME's language.
+fn probes() -> impl Iterator<Item = &'static Probe> {
+    PROBES.iter().chain(acme_language::PROBES)
 }
 
 /// The probe corpus: a spread of forms each dialect handles today (regression
@@ -2568,7 +2573,7 @@ fn source_matches_reference() {
     let mut now_rejected: Vec<String> = Vec::new();
     let mut recorder = support::verdicts::Recorder::new();
 
-    for p in PROBES {
+    for p in probes() {
         let bin = tool(p.dialect);
         if !have(bin) {
             if !skipped_tools.contains(&bin) {
@@ -2653,7 +2658,7 @@ fn source_matches_reference() {
     eprintln!(
         "differential: {checked} reference-accepted snippets checked, \
          {} known gaps still open",
-        PROBES.iter().filter(|p| p.gap.is_some()).count()
+        probes().filter(|p| p.gap.is_some()).count()
     );
 
     assert!(
@@ -4070,7 +4075,7 @@ fn the_formatter_reads_what_the_assembler_reads() {
     let mut lost: Vec<String> = Vec::new();
     let mut checked = 0;
 
-    for probe in PROBES {
+    for probe in probes() {
         // Only bodies we actually assemble. A probe we reject is #93's problem
         // or a recorded gap, and not evidence about the formatter.
         let Some(Ok(before)) = support::verdicts::assemble_probe(probe.dialect, probe.body) else {
