@@ -713,6 +713,10 @@ fn run(args: &[String]) -> Result<String, String> {
         return recovery_cli::run(&args[1..]);
     }
 
+    if args[0] == "share" {
+        return run_share(&args[1..]);
+    }
+
     // Assembling is the default when no subcommand is given, so `asm198x
     // prog.asm` keeps working. That is the overwhelmingly common invocation and
     // the only one external callers use (Code198x's capture harness drives it
@@ -2390,6 +2394,81 @@ fn run_convert(args: &[String]) -> Result<String, String> {
     }
 }
 
+/// The machines `share` accepts, by their `machine198x` slug.
+const SHARED_MEMORY: &[asm198x::machine198x::MemoryViews] =
+    &[asm198x::machine198x::mega_drive::MEMORY_VIEWS];
+
+/// `asm198x share --machine <machine> --to <cpu> [--prefix <text>] <sidecar> [-o <out>]`
+/// (#949): the labels of one CPU's program as source for another CPU's.
+fn run_share(args: &[String]) -> Result<String, String> {
+    let mut machine = None;
+    let mut to = None;
+    let mut prefix = "";
+    let mut input = None;
+    let mut output = None;
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        let mut value = |what: &str| {
+            args.next()
+                .map(String::as_str)
+                .ok_or_else(|| format!("`{arg}` needs {what}"))
+        };
+        match arg.as_str() {
+            "--machine" => machine = Some(value("a machine")?),
+            "--to" => to = Some(value("a CPU")?),
+            "--prefix" => prefix = value("some text")?,
+            "-o" => output = Some(Path::new(value("a path")?)),
+            flag if flag.starts_with('-') => return Err(format!("unknown share flag `{flag}`")),
+            path if input.is_none() => input = Some(path),
+            extra => return Err(format!("unexpected argument `{extra}`")),
+        }
+    }
+    let (Some(machine), Some(to), Some(input)) = (machine, to, input) else {
+        return Err("share needs `--machine <machine> --to <cpu> <program.debug198x>`".into());
+    };
+    let views = SHARED_MEMORY
+        .iter()
+        .find(|v| v.machine == machine)
+        .ok_or_else(|| {
+            let known: Vec<_> = SHARED_MEMORY.iter().map(|v| v.machine).collect();
+            format!(
+                "`share` does not know how the CPUs of `{machine}` share memory; it knows {}",
+                known.join(", ")
+            )
+        })?;
+    let text = std::fs::read_to_string(input).map_err(|e| format!("cannot read {input}: {e}"))?;
+    let info = asm198x::debug198x::DebugInfo::read(&text).map_err(|e| {
+        format!("{input} is not a debug sidecar, which `--debug` writes when assembling: {e}")
+    })?;
+    let shared =
+        asm198x::share_symbols(&info, views, to, prefix).map_err(|e| format!("{input}: {e}"))?;
+    if !shared.out_of_reach.is_empty() {
+        eprintln!(
+            "warning: left out {} label(s) that the {to} has no fixed address for: {}",
+            shared.out_of_reach.len(),
+            shared.out_of_reach.join(", ")
+        );
+    }
+    let destination = match output {
+        Some(path) => {
+            if output_collides(path, Path::new(input))? {
+                return Err("refusing to overwrite the debug sidecar with the labels".into());
+            }
+            std::fs::write(path, &shared.source)
+                .map_err(|e| format!("cannot write {}: {e}", path.display()))?;
+            path.display().to_string()
+        }
+        None => {
+            print!("{}", shared.source);
+            "stdout".into()
+        }
+    };
+    Ok(format!(
+        "shared {} label(s) from {input} with the {to} -> {destination}",
+        shared.shared
+    ))
+}
+
 /// Write the memory map (#499) when `--map` asked for it, with the same
 /// input/image overwrite guards the other artifacts have. Returns the summary
 /// note, empty when the flag is absent.
@@ -2468,6 +2547,9 @@ fn usage() -> String {
      convert:     asm198x convert --from pasmonext --to sjasmplus [--cpu <target>] <input> [-o <out>]\n\
      \x20            (parse-and-re-emit dialect conversion, same CPU; output is\n\
      \x20             written only when both sides assemble byte-identically)\n\
+     share:       asm198x share --machine mega-drive --to 68000 [--prefix z80_] <program.debug198x> [-o <out>]\n\
+     \x20            (one CPU's labels as an include file for another CPU's program,\n\
+     \x20             at the addresses the other CPU sees)\n\
      NES project: asm198x --dialect ca65 -C <project.cfg> <input> [-o <out.nes>]\n\
      \x20            (-C reads a bounded ld65 config; absent, the curriculum\n\
      \x20             NROM layout applies as before)\n\

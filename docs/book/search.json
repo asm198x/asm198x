@@ -653,6 +653,12 @@
       "slug": "reference/cli"
     },
     {
+      "context": "Some machines have two CPUs that share memory but see it at different",
+      "heading": "share — one CPU's labels for another's program",
+      "page": "The command line",
+      "slug": "reference/cli"
+    },
+    {
       "context": "Reads source in one dialect of a CPU and re-emits it in another, through the",
       "heading": "convert — dialect conversion",
       "page": "The command line",

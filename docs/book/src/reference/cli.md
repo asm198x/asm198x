@@ -239,6 +239,40 @@ metadata. Unsupported names and locations are errors, not silently omitted
 symbols. `--sym-format=native` is the default and preserves the original
 symbol table. `--sym=path` overrides the filename for any format.
 
+### `share` — one CPU's labels for another's program
+
+```
+asm198x share --machine mega-drive --to 68000 --prefix z80_ sound.debug198x -o sound.inc
+```
+
+Some machines have two CPUs that share memory but see it at different
+addresses. `share` reads the debug sidecar of one CPU's program and writes an
+include file that defines its labels at the addresses the other CPU sees. A
+Mega Drive sound program's `mailbox`, at `$1F00` to the Z80, becomes:
+
+```
+z80_mailbox	equ	$A01F00
+```
+
+Build the program for the shared memory first, then include both its labels
+and its code in the other one:
+
+```sh
+asm198x --dialect pasmonext --cpu z80 sound.asm -o sound.bin --debug
+asm198x share --machine mega-drive --to 68000 --prefix z80_ sound.debug198x -o sound.inc
+asm198x --dialect vasm game.s -o game.bin
+```
+
+The include file is ordinary source, so other 68000 assemblers can read it too.
+
+- **Machines:** the Mega Drive is the only one so far.
+- **Left out:** constants, because the sidecar doesn't say which are addresses,
+  and local labels.
+- **Out of reach:** a label outside the shared memory gets a warning and is left
+  out. If none of the labels is in shared memory, `share` stops with an error.
+- **Holding the bus:** `share` only gives addresses. On the Mega Drive, the 68000
+  must still hold the Z80's bus before it uses them.
+
 ### `convert` — dialect conversion
 
 ```

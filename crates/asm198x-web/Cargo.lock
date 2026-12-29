@@ -318,9 +318,9 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 
 [[package]]
 name = "machine198x"
-version = "0.1.3"
+version = "0.1.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08214a51097f8cb9aa33f2cd952cf0660c06042a42ac7b640664768d93a181d1"
+checksum = "ee76e7e8e774b5f48c6da8237a9f89e70f5d02df375ad752970700dcda5bfc54"
 
 [[package]]
 name = "memchr"
