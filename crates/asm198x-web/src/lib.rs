@@ -11,7 +11,7 @@
 
 use asm198x::source::MemoryLoader;
 use asm198x::{AssemblyResult, MultiFileError};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use wasm_bindgen::prelude::*;
 
@@ -129,11 +129,30 @@ struct ProjectRequest {
     files: BTreeMap<String, String>,
     #[serde(default)]
     output: String,
+    #[serde(default)]
+    debug198x: bool,
 }
 
-fn result_json(result: Result<AssemblyResult, MultiFileError>) -> Option<String> {
+#[derive(Serialize)]
+struct ProjectWithDebug {
+    #[serde(flatten)]
+    result: AssemblyResult,
+    debug198x: String,
+}
+
+fn result_json(
+    result: Result<AssemblyResult, MultiFileError>,
+    debug: Option<(&str, &str, &str)>,
+) -> Option<String> {
     let json = match result {
-        Ok(result) => serde_json::to_string(&result),
+        Ok(result) => {
+            if let Some((cpu, dialect, root)) = debug {
+                let debug198x = asm198x::debug_info(&result, cpu, dialect, root).to_ndjson();
+                serde_json::to_string(&ProjectWithDebug { result, debug198x })
+            } else {
+                serde_json::to_string(&result)
+            }
+        }
         Err(error) => {
             let files = error.source_map.file_table();
             let mut diagnostic = asm198x::Diagnostic::from(error.error);
@@ -165,25 +184,40 @@ fn addr_unit(dialect: &str) -> u64 {
 #[must_use]
 pub fn assemble(dialect: &str, source: &str) -> Option<String> {
     let entry = entry(dialect)?;
-    result_json(entry(source, ROOT, &MemoryLoader::new()))
+    result_json(entry(source, ROOT, &MemoryLoader::new()), None)
 }
 
 /// Assemble a named in-memory project described by JSON.
 ///
-/// The request is `{ dialect, target?, root, files, output? }`: `files` maps
+/// The request is `{ dialect, target?, root, files, output?, debug198x? }`: `files` maps
 /// paths to source text and must contain `root`; `target` is `z80` or `z80n`
 /// for pasmo/sjasmplus; `output` is `raw` (the default) or `hunk` for vasm.
 /// Includes resolve against the named file set through the library's existing
 /// [`asm198x::source::SourceLoader`] contract. The returned JSON has exactly
-/// the same success/diagnostic shapes as [`assemble`].
+/// the same success/diagnostic shapes as [`assemble`]. Set `debug198x: true`
+/// with the explicit `z80` target to add the matching Debug198x NDJSON string
+/// to the successful result. Diagnostics are unchanged.
 ///
 /// `null` means the request JSON is malformed, the root is absent, or the
-/// dialect/target/output combination is not supported by this build.
+/// dialect, target or requested output is not supported by this build.
 #[wasm_bindgen]
 #[must_use]
 pub fn assemble_project(request: &str) -> Option<String> {
     let request: ProjectRequest = serde_json::from_str(request).ok()?;
     let entry = project_entry(&request.dialect, &request.target, &request.output)?;
+    let debug = if request.debug198x {
+        if !request.target.eq_ignore_ascii_case("z80") {
+            return None;
+        }
+        let dialect = match asm198x::dialect_table::canonical(&request.dialect)? {
+            "pasmo" | "pasmonext" => "pasmonext",
+            "sjasmplus" => "sjasmplus",
+            _ => return None,
+        };
+        Some(("z80", dialect, request.root.as_str()))
+    } else {
+        None
+    };
     let source = request.files.get(&request.root)?.clone();
     let loader = request
         .files
@@ -192,7 +226,7 @@ pub fn assemble_project(request: &str) -> Option<String> {
         .fold(MemoryLoader::new(), |loader, (path, contents)| {
             loader.text(path, contents)
         });
-    result_json(entry(&source, &request.root, &loader))
+    result_json(entry(&source, &request.root, &loader), debug)
 }
 
 /// Assemble `source` in `dialect` and hand back a 48K `.sna` snapshot.

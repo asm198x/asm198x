@@ -62,6 +62,11 @@ const result = JSON.parse(assemble_project(JSON.stringify({
 })));
 ```
 
+For a plain Z80 project, supply `target: 'z80'` and `debug198x: true` to
+receive a `result.debug198x` string alongside the assembled image. It is the
+same NDJSON sidecar the CLI writes with `--debug`, including the recorded
+source filenames. Assembly failures still return the diagnostics array.
+
 The file map is text: source includes are supported, while binary `incbin`
 payloads remain outside this surface. A locally built bundle containing vasm
 also accepts `output: 'hunk'`; it is not an option in the published Z80 package.
