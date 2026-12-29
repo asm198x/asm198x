@@ -26,8 +26,9 @@ Asm198x now covers a broad 8-bit and 16-bit CPU surface through source-compatibl
 Representative validated front doors:
 
 - **6502 / acme** — `*=`, `!byte`/`!word`/`!fill`/`!text`/`!scr`, `name = value`,
-  anonymous `-`/`+` labels, conditional assembly (`!if`/`!ifdef`/`!ifndef`),
-  hex-width-aware addressing. The whole C64 curriculum (80 units) assembles
+  anonymous `-`/`+` labels, macros, loops, decimals, lists and functions such as
+  `sin()`, read by
+  [`lang198x-acme`](https://crates.io/crates/lang198x-acme). The whole C64 curriculum (80 units) assembles
   byte-identical to `acme -f cbm`.
 - **6502 / ca65** — `.segment`/`.byte`/`.word`/`.res`, `@cheap` locals, plus a
   **bounded ld65-style linker** for the standard NROM config, so it emits a

@@ -301,6 +301,7 @@ fn assemble_flat(
             *z80n,
             options.timestamp,
         ),
+        Assembler::Acme => asm198x::assemble_acme_bytes(raw, input, loader),
         Assembler::Rgbasm => {
             asm198x::assemble_rgbasm_files_with(source, input, loader, &options.rgblink)
         }
@@ -1118,12 +1119,12 @@ fn run(args: &[String]) -> Result<String, String> {
         ));
     }
 
-    // ca65 and SjASMPlus read source as bytes, so assembling it takes a file in any
+    // ACME, ca65 and SjASMPlus read source as bytes, so assembling it takes a file in any
     // 8-bit character set, shown as UTF-8 when it is; every other path
     // reads UTF-8 text.
     let reads_bytes = matches!(
         assembler,
-        Assembler::Ca65 { .. } | Assembler::Sjasmplus { .. }
+        Assembler::Acme | Assembler::Ca65 { .. } | Assembler::Sjasmplus { .. }
     ) && !format;
     let raw = std::fs::read(input)
         .map_err(|e| format!("cannot read {input}: {e}"))

@@ -655,7 +655,7 @@ sidecars before writing. This includes existing hard links and symbolic links.
 Repeated artifact names are written in source order, as in the reference.
 
 
-<!-- sample: acme, file: fill.a, refuses: does not fit in a byte -->
+<!-- sample: acme, file: fill.a, refuses: The number does not fit in 8 bits -->
 ```asm
 * = $c000
         !byte $1234
@@ -677,7 +677,7 @@ payload is one line on the wire; it is shown indented here:
     },
     "code": "AssemblyError",
     "severity": "Error",
-    "message": "value 4660 does not fit in a byte",
+    "message": "The number does not fit in 8 bits",
     "fix": null
   }
 ]

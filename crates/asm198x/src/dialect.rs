@@ -216,6 +216,12 @@ pub(crate) trait Dialect {
         false
     }
 
+    /// Whether the engine warns of an `org` into bytes already placed. A
+    /// front end that has done so itself answers no.
+    fn warns_of_overlaps(&self) -> bool {
+        true
+    }
+
     /// Whether a later address run overwrites bytes already placed there.
     /// Meaningful only with [`Self::org_starts_address_run`]. ACME warns and
     /// lets the later region win; section/linker dialects refuse overlaps.

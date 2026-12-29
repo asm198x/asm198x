@@ -8,41 +8,44 @@ C64 6502, ACME syntax.
 
 ## Directives
 
-34 directives, 58 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+37 directives, 76 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
 | `addr` | `!addr`, `!address` |  |
 | `align` | `!align` |  |
-| `bytes` | `!byte`, `!by`, `!8` |  |
+| `bytes` | `!byte`, `!byt`, `!by`, `!8`, `!08` |  |
 | `conditional` | `!if`, `!ifdef`, `!ifndef` |  |
 | `convtab` | `!ct`, `!convtab` |  |
 | `cpu` | `!cpu` |  |
-| `diagnose` | `!error`, `!serious`, `!warn` |  |
+| `diagnose` | `!error`, `!serious`, `!warn`, `!info`, `!debug` |  |
 | `eof` | `!eof`, `!endoffile` |  |
 | `fill` | `!fill`, `!fi` |  |
-| `hex` | `!hex` |  |
+| `hex` | `!hex`, `!h` |  |
 | `incbin` | `!bin`, `!binary` |  |
 | `include` | `!src`, `!source` |  |
 | `initmem` | `!initmem` |  |
+| `leave` | `!break`, `!continue`, `!return` |  |
 | `loop` | `!while`, `!do` |  |
 | `macro` | `!macro` |  |
-| `obsolete-cbm` | `!cbm` | Refused, as the reference refuses it — retired in ACME 0.97, which answers `"!cbm" is obsolete; use "!ct pet" instead` |
-| `obsolete-realpc` | `!realpc` | Refused, as the reference refuses it — retired in ACME 0.97, which answers `"!pseudopc/!realpc" is obsolete; use "!pseudopc {}" instead` |
-| `obsolete-subzone` | `!subzone`, `!sz` | Refused, as the reference refuses it — retired in ACME 0.97, which answers `"!subzone {}" is obsolete; use "!zone {}" instead` |
+| `nowarn` | `!nowarn` |  |
+| `obsolete-cbm` | `!cbm` | Refused, as the reference refuses it — ACME 0.97 has `!ct pet` in place of this |
+| `obsolete-realpc` | `!realpc` | Refused, as the reference refuses it — ACME 0.97 has no `!realpc`, because `!pseudopc` needs a block |
+| `obsolete-subzone` | `!subzone`, `!sz` | Refused, as the reference refuses it — ACME 0.97 has `!zone` in place of this |
 | `output-file` | `!to` |  |
+| `output-range` | `!outfilestart`, `!outfilestop`, `!outfilelimit` |  |
 | `pet` | `!pet` |  |
 | `pseudopc` | `!pseudopc` |  |
 | `raw` | `!raw` |  |
-| `register-width` | `!as`, `!rs` |  |
+| `register-width` | `!as`, `!al`, `!rs`, `!rl` |  |
 | `repeat` | `!for` |  |
 | `scr` | `!scr` |  |
 | `scrxor` | `!scrxor` |  |
 | `set` | `!set` |  |
-| `sized` | `!be16`, `!be24`, `!be32`, `!le16`, `!le24`, `!le32` |  |
+| `sized` | `!24`, `!32`, `!be16`, `!be24`, `!be32`, `!le16`, `!le24`, `!le32` |  |
 | `skip` | `!skip` |  |
-| `symbol-list` | `!symbollist` |  |
-| `text` | `!text`, `!tx` |  |
+| `symbol-list` | `!symbollist`, `!sl` |  |
+| `text` | `!text`, `!txt`, `!tx` |  |
 | `words` | `!word`, `!wo`, `!16` |  |
 | `xor` | `!xor` |  |
 | `zone` | `!zone`, `!zn` |  |

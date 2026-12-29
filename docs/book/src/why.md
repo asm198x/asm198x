@@ -62,9 +62,9 @@ Every one matches the reference tool.
 **So is the pattern library.** 2047 pattern-library sources across 30 machines,
 each built by its own machine's reference tool. Every one matches.
 
-**Where we differ is published.** 2 tracked differences across 211 recorded
-cases, and [the list](divergences.md) says what each one is. A tracked
-difference that silently stops being a difference fails the build.
+**Where we differ is published.** 1 tracked difference across 1 recorded case,
+and [the list](divergences.md) says what each one is. A tracked difference that
+silently stops being a difference fails the build.
 <!-- /generated -->
 
 That last one is the argument. Parity is a claim you would have to believe; a

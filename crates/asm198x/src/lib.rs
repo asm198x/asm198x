@@ -135,7 +135,7 @@ pub use tape::{TapeFormat, tape};
 /// Returns an [`AsmError`] (with source line) on any parse, range, or
 /// symbol-resolution failure.
 pub fn assemble_acme(source: &str) -> Result<AssemblyResult, AsmError> {
-    engine::assemble(source, &dialects::Acme).map(AssemblyResult::from)
+    engine::assemble(source, &dialects::acme_walk::AcmeWalk).map(AssemblyResult::from)
 }
 
 /// Assemble a **multi-file** ACME program (language-surface U4): `source` is
@@ -148,7 +148,7 @@ pub fn assemble_acme(source: &str) -> Result<AssemblyResult, AsmError> {
 /// never loads (KTD1), and acme's probe-pinned `!bin "file"[, size[, skip]]`
 /// window semantics (zero-padding past EOF) apply byte-identically. On
 /// success, [`AssemblyResult::files`] holds the `FileId`→path table. The
-/// single-source [`assemble_acme`] is unchanged and rejects both directives.
+/// single-source [`assemble_acme`] rejects both directives.
 ///
 /// # Errors
 /// A [`MultiFileError`] carrying the failure *and* the source map (file
@@ -159,7 +159,29 @@ pub fn assemble_acme_files(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
-    assemble_files(&dialects::Acme, source, input_path, loader)
+    assemble_acme_bytes(source.as_bytes(), input_path, loader)
+}
+
+/// [`assemble_acme_files`] for a program read from `bytes`, as ACME reads
+/// source: as bytes, which need not be UTF-8. A string holds the bytes it was
+/// written with, and included files are read as bytes too. Messages and
+/// listings show a file as UTF-8 when it is.
+///
+/// # Errors
+/// As [`assemble_acme_files`].
+pub fn assemble_acme_bytes(
+    bytes: &[u8],
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+) -> Result<AssemblyResult, MultiFileError> {
+    let dialect = dialects::acme_walk::AcmeWalk;
+    let map = source_map_from_bytes(&dialect, input_path, bytes.to_vec()).map_err(|error| {
+        MultiFileError {
+            error,
+            source_map: Box::new(source::SourceMap::from_bytes(input_path, bytes.to_vec())),
+        }
+    })?;
+    assemble_mapped_files(&dialect, map, loader)
 }
 
 /// Assemble ca65-syntax 6502 source for the NES and link it into a `.nes` ROM

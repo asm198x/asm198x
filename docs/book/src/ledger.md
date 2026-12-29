@@ -5,7 +5,7 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.128`
-- **Corpus hash:** `931c61180bab6c8d777a3435143510e803f96c8b30d22e45f4ad45de1aa46018`
+- **Corpus hash:** `7179f9d61d4d3e18cbdf776aead76840c9dad043a7c4acf34eae2139b153e951`
 - **Pinned curriculum:** `e626033b23f3170c8ea9024fa800d7d6306d18f2` (2026-12-03)
 - **CPUs:** 33, holding 25243 verdict(s)
 
@@ -56,7 +56,6 @@ Form coverage: **151/151** (100.0%)
 
 Tracked divergences — differences we know about and check:
 
-- `issue-1388` — 210 case(s)
 - `sprintf-raw-flags` — 1 case(s)
 
 ## 6502DTV

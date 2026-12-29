@@ -22,7 +22,7 @@ Hardware facts come from the project's private reference library, which is never
 | Crate | Role |
 |---|---|
 | [`isa198x`](https://github.com/isa198x/isa198x) | Neutral dependency supplying the executable instruction-set specs and spec-driven disassemblers used by Asm198x and Emu198x. |
-| [`asm198x-ir`](https://github.com/asm198x/ir) | The front-end/back-end boundary: the semantic AST, the statement stream dialects produce, spans, source loading and diagnostics. Its own repository and version; `asm198x` and both Lang198x front ends require the same release from crates.io. |
+| [`asm198x-ir`](https://github.com/asm198x/ir) | The front-end/back-end boundary: the semantic AST, the statement stream dialects produce, spans, source loading and diagnostics. Its own repository and version; `asm198x` and the Lang198x front ends that use it require the same release from crates.io. |
 | [`crates/asm198x`](crates/asm198x) | Assembler library, dialect front-ends, shared engine, formatter, diagnostics contract, and `asm198x` CLI. |
 | [`crates/asm198x-web`](crates/asm198x-web) | `wasm-bindgen` shell over the library for the browser playground (#493). Excluded from the workspace; CI's `web` job builds and tests it. |
 

@@ -206,7 +206,7 @@ machine has. It is a decision about the target, not about the assembler.
 `lda` takes one byte. Give it two and the assembler says so, naming the line
 and the column the value starts at:
 
-<!-- sample: acme, file: fill.a, refuses: value 4660 does not fit in a byte -->
+<!-- sample: acme, file: fill.a, refuses: The number does not fit in 8 bits -->
 ```asm
 * = $c000
         lda #$1234
@@ -215,7 +215,7 @@ and the column the value starts at:
 
 <!-- output: fill.a, output -->
 ```text
-asm198x: fill.a:2:13: error: value 4660 does not fit in a byte
+asm198x: fill.a:2:13: error: The number does not fit in 8 bits
 ```
 
 The address is `$c000`, so `lda #$1234` is not ambiguous — it is a byte-sized

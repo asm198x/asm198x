@@ -157,10 +157,10 @@ fn the_command_line_reads_ca65_files_as_bytes() {
     assert_eq!(std::fs::read(&out).expect("image"), b"caf\xe9");
 
     let refused = Command::new(env!("CARGO_BIN_EXE_asm198x"))
-        .args(["--dialect", "acme"])
+        .args(["--dialect", "lwasm"])
         .arg(&source)
         .arg("-o")
-        .arg(dir.join("acme.bin"))
+        .arg(dir.join("lwasm.bin"))
         .output()
         .expect("CLI");
     assert!(!refused.status.success());

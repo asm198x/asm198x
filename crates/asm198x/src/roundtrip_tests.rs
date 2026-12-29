@@ -1365,7 +1365,7 @@ fn round_trips_6502_through_acme() {
                 lda ($20),y\n\
                 lda ($20,x)\n\
                 jmp ($1234)\n\
-                asl a\n\
+                asl\n\
                 dex\n\
                 bne loop\n\
                 rts\n";
