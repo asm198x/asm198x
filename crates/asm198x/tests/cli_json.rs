@@ -773,7 +773,9 @@ fn json_source_names_reject_escaping_paths_but_cli_overrides_them() {
     for directive in ["!to", "!symbollist"] {
         for named in [
             "../escaped.out".to_owned(),
-            escaped.to_string_lossy().into_owned(),
+            // ACME reads a backslash in a string as an escape, so a Windows path
+            // has two for each.
+            escaped.to_string_lossy().replace('\\', r"\\"),
         ] {
             std::fs::write(&src, format!("{directive} \"{named}\"\n*=$8000\nrts\n"))
                 .expect("source");
