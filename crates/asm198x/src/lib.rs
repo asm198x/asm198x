@@ -66,6 +66,7 @@ mod recover;
 #[cfg(test)]
 mod roundtrip_tests;
 mod scopes;
+mod share_symbols;
 mod sjasm_symbols;
 mod sna;
 mod symbol_export;
@@ -99,6 +100,7 @@ pub use listing::{
     ListingFile, debug_info, render_listing, render_listing_files, render_listing_json, render_map,
     render_sym,
 };
+pub use share_symbols::{SharedSymbols, share_symbols};
 pub use span::{ExpansionFrame, FileId, Span};
 pub use symbol_export::{SymbolExportError, SymbolFormat, render_symbol_export};
 // Re-exported so consumers of `Assembly.debug` need not depend on debug198x
