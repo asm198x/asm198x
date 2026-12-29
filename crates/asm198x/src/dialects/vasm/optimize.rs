@@ -18,7 +18,7 @@
 //! condition aliases, `adda`/`suba`/`cmpa`, and the immediate instructions an
 //! immediate into memory selects.
 
-use isa::m68k::{self, EaModes, Size, Slot, ea};
+use isa::m68k::{self, EaModes, Form, Size, SizeEnc, Slot, ea};
 
 use super::resolve::{Base, Syms};
 use super::{
@@ -302,6 +302,30 @@ fn two(first: Concrete, second: Concrete) -> Optimized {
     }
 }
 
+/// Whether a 68000 has `mnemonic` at `size` for these operands. The encoder
+/// has nowhere to put a size the form lacks, so without this `mulu.l` would
+/// assemble as `mulu.w`.
+fn takes_size(mnemonic: &str, form: &Form, operands: &[Opnd], size: Size) -> bool {
+    if super::ignores_size(mnemonic) {
+        return true;
+    }
+    // Nothing reads or writes a byte of an address register.
+    if size == Size::B && operands.iter().any(|op| matches!(op, Opnd::AReg(_))) {
+        return false;
+    }
+    let only = match (form.size, operands) {
+        (SizeEnc::Std6 | SizeEnc::Move, _) => return true,
+        (SizeEnc::WL { .. }, _) => return size != Size::B,
+        // The size the table gives these four is the one in memory.
+        (_, [_, Opnd::DReg(_)]) if matches!(mnemonic, "BTST" | "BCHG" | "BCLR" | "BSET") => Size::L,
+        (_, [Opnd::Usp, _] | [_, Opnd::Usp]) => Size::L,
+        (_, [Opnd::Imm(_), Opnd::Ccr]) if mnemonic != "MOVE" => Size::B,
+        _ if mnemonic == "EXG" => Size::L,
+        (SizeEnc::Fixed(only), _) => only,
+    };
+    size == only
+}
+
 /// [`optimize`]'s rules, with the warning vasm gives for a translation it had
 /// to make.
 #[allow(clippy::too_many_lines)]
@@ -316,6 +340,21 @@ fn rules(
 ) -> Result<(Optimized, Option<&'static str>), AsmError> {
     let mnemonic = spelled(mnemonic, operands);
     let source_form = form_of(mnemonic, operands, env.line)?;
+    if let Some(written) = size
+        && !takes_size(mnemonic, source_form, operands, written)
+    {
+        return Err(AsmError::new(
+            env.line,
+            format!(
+                "`{mnemonic}` has no `.{}` form for those operands on a 68000",
+                match written {
+                    Size::B => 'b',
+                    Size::W => 'w',
+                    Size::L => 'l',
+                }
+            ),
+        ));
+    }
     if !env.optimize {
         return Ok((one(concrete(mnemonic, size, operands.to_vec())), None));
     }

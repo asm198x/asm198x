@@ -3832,6 +3832,69 @@ mod named_registers_and_macro_exits {
 }
 
 #[cfg(test)]
+mod instruction_sizes {
+    use crate::assemble_vasm;
+
+    /// An instruction, its operands, and the sizes vasm 2.0f allows.
+    const SIZES: &[(&str, &str, &str)] = &[
+        ("mulu", "d0,d1", "w"),
+        ("divs", "(a0),d1", "w"),
+        ("chk", "d0,d1", "w"),
+        ("lea", "(a0),a1", "l"),
+        ("pea", "(a0)", "l"),
+        ("exg", "d0,a1", "l"),
+        ("swap", "d0", "w"),
+        ("ext", "d0", "wl"),
+        ("moveq", "#1,d0", "l"),
+        ("abcd", "d0,d1", "b"),
+        ("tas", "(a0)", "b"),
+        ("st", "d0", "b"),
+        ("link", "a0,#4", "w"),
+        ("dbra", "d0,x", "w"),
+        ("btst", "#1,d0", "l"),
+        ("btst", "#1,(a0)", "b"),
+        ("bset", "d0,d1", "l"),
+        ("bset", "d0,(a0)", "b"),
+        ("lsl", "#1,d0", "bwl"),
+        ("lsl", "(a0)", "w"),
+        ("move", "d0,d1", "bwl"),
+        ("move", "d0,a1", "wl"),
+        ("move", "a0,(a1)", "wl"),
+        ("move", "d0,ccr", "w"),
+        ("move", "sr,d0", "w"),
+        ("move", "a0,usp", "l"),
+        ("movea", "d0,a1", "wl"),
+        ("add", "d0,a1", "wl"),
+        ("add", "a0,d1", "wl"),
+        ("addq", "#1,a0", "wl"),
+        ("cmpa", "d0,a1", "wl"),
+        ("andi", "#1,ccr", "b"),
+        ("or", "#1,sr", "w"),
+        ("movem", "d0-d1,(a1)", "wl"),
+        ("movep", "d0,4(a1)", "wl"),
+        ("bra", "x", "bwls"),
+        ("beq", "x", "bwls"),
+        ("jmp", "(a0)", "bwls"),
+        ("unlk", "a0", "bwls"),
+        ("rts", "", "bwls"),
+    ];
+
+    #[test]
+    fn only_the_sizes_a_68000_has_are_accepted() {
+        for (mnemonic, operands, sizes) in SIZES {
+            for size in ["", ".b", ".w", ".l", ".s"] {
+                let source = format!(" {mnemonic}{size} {operands}\n nop\nx: nop\n");
+                assert_eq!(
+                    assemble_vasm(&source).is_ok(),
+                    size.is_empty() || sizes.contains(&size[1..]),
+                    "{mnemonic}{size} {operands}"
+                );
+            }
+        }
+    }
+}
+
+#[cfg(test)]
 mod operand_ranges {
     #[test]
     fn operand_boundaries_match_vasm_2_0f() {
@@ -4621,6 +4684,13 @@ fn parse_op(
             format!("`{mnemonic}` does not support that size"),
         ));
     }
+    // `.s` is a branch's short distance, not another name for a byte.
+    if word.to_ascii_lowercase().ends_with(".s") && !ignores_size(&mnemonic) {
+        return Err(AsmError::new(
+            line,
+            format!("`{mnemonic}` has no `.s` form: only a branch can be short"),
+        ));
+    }
     let mut trailing_immediate_suffix = false;
     // vasm reads nothing after an instruction that takes no operands, so what
     // follows is a comment: `rts back to the caller`.
@@ -4788,6 +4858,19 @@ fn data_size(suffix: &str, line: usize) -> Result<DataSize, AsmError> {
         "l" => Ok(DataSize::L),
         other => Err(AsmError::new(line, format!("bad data size `.{other}`"))),
     }
+}
+
+/// Whether vasm lets `mnemonic` carry any size: a branch, whose size is its
+/// distance's, and an instruction with nothing to have a size.
+fn ignores_size(mnemonic: &str) -> bool {
+    matches!(
+        mnemonic,
+        "BHS" | "BLO" | "JMP" | "JSR" | "STOP" | "TRAP" | "UNLK"
+    ) || m68k::SET.instruction(mnemonic).is_some_and(|insn| {
+        insn.forms
+            .iter()
+            .all(|form| matches!(form.operands, [] | [Slot::BranchW]))
+    })
 }
 
 fn split_size(word: &str, line: usize) -> Result<(String, Option<Size>), AsmError> {
