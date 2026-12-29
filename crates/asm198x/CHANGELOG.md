@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.127](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.126...asm198x-v0.0.127) - 2026-12-29
+
+### Fixed
+
+- *(vasm)* do 68000 arithmetic in signed 32 bits, as vasm does
+- *(z80)* take the fixes in lang198x-z80-asm 0.3.76
+
 ## [0.0.126](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.125...asm198x-v0.0.126) - 2026-12-29
 
 ### Changed
