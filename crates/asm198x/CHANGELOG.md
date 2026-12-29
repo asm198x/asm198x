@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.126](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.125...asm198x-v0.0.126) - 2026-12-29
+
+### Added
+
+- stop share when a program is too big for the memory it shares
+
+### Fixed
+
+- *(vasm)* match boolean expressions and directive validation
+
 ## [0.0.125](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.124...asm198x-v0.0.125) - 2026-12-29
 
 ### Fixed
