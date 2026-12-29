@@ -270,6 +270,8 @@ The include file is ordinary source, so other 68000 assemblers can read it too.
   and local labels.
 - **Out of reach:** a label outside the shared memory gets a warning and is left
   out. If none of the labels is in shared memory, `share` stops with an error.
+- **Too big:** the program's own bytes must all lie in the shared memory, 8 KB on
+  the Mega Drive. If any don't, `share` stops and names the source line.
 - **Holding the bus:** `share` only gives addresses. On the Mega Drive, the 68000
   must still hold the Z80's bus before it uses them.
 
