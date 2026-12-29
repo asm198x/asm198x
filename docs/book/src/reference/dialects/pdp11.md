@@ -8,7 +8,7 @@ DEC PDP-11.
 
 ## Directives
 
-21 directives, 36 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+22 directives, 36 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
@@ -16,11 +16,12 @@ DEC PDP-11.
 | `assume` | `assume` | Recognised, and not implemented |
 | `bytes` | `byte`, `db`, `dc.b` |  |
 | `charset` | `charset` |  |
+| `cpu` | `cpu` |  |
 | `diagnostic` | `message`, `warning` | Accepted and discarded — it changes no bytes |
 | `enum` | `enum` |  |
 | `expect` | `expect`, `endexpect` | Recognised, and not implemented |
 | `function` | `function` | Recognised, and not implemented |
-| `ignored` | `cpu`, `end`, `title`, `page`, `aseg`, `listing` | Accepted and discarded — it changes no bytes |
+| `ignored` | `end`, `title`, `page`, `aseg`, `listing` | Accepted and discarded — it changes no bytes |
 | `incbin` | `binclude` |  |
 | `include` | `include` |  |
 | `listing-radix` | `outradix` | Accepted and discarded — it changes no bytes |

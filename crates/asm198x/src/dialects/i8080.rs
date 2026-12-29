@@ -118,6 +118,10 @@ pub(crate) fn parse_program_multi(
 struct Chip;
 
 impl AslChip for Chip {
+    fn processors(&self) -> &'static [&'static str] {
+        &["8080", "8085", "8085UNDOC", "V30EMU"]
+    }
+
     fn split_comment<'a>(&self, line: &'a str) -> (&'a str, Option<&'a str>) {
         split_comment(line)
     }
@@ -246,7 +250,7 @@ pub const DIRECTIVES: &[Directive] = &[
     },
     Directive {
         id: "ignored",
-        pattern: Pattern::Exact(&["cpu", "end", "title", "page", "aseg", "listing"]),
+        pattern: Pattern::Exact(&["end", "title", "page", "aseg", "listing"]),
         category: Category::Ignored,
     },
 ];

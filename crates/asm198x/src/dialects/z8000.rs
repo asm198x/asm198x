@@ -138,6 +138,15 @@ struct Chip {
 }
 
 impl AslChip for Chip {
+    fn processors(&self) -> &'static [&'static str] {
+        // Segmented and unsegmented parts encode an address differently.
+        if self.seg {
+            &["Z8001", "Z8003"]
+        } else {
+            &["Z8002", "Z8004"]
+        }
+    }
+
     fn split_comment<'a>(&self, line: &'a str) -> (&'a str, Option<&'a str>) {
         split_comment(line)
     }
@@ -252,7 +261,7 @@ pub const DIRECTIVES: &[Directive] = &[
     },
     Directive {
         id: "ignored",
-        pattern: Pattern::Exact(&["cpu", "end", "title", "page", "aseg", "listing", "supmode"]),
+        pattern: Pattern::Exact(&["end", "title", "page", "aseg", "listing", "supmode"]),
         category: Category::Ignored,
     },
 ];
