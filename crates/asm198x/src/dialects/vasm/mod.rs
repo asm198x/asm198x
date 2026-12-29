@@ -197,7 +197,7 @@ pub(crate) fn assemble(source: &str) -> Result<Vec<u8>, AsmError> {
 pub(crate) fn assemble_warned(source: &str) -> Result<(Vec<u8>, Vec<Warning>), AsmError> {
     let mut warnings = Vec::new();
     let (sections, capture) = assemble_core(
-        &parse_program(source, macros::Expand::Yes)?,
+        &live::read_source(source, &mut warnings)?,
         true,
         Output::Flat,
         &mut warnings,
@@ -220,9 +220,10 @@ pub(crate) fn assemble_warned(source: &str) -> Result<(Vec<u8>, Vec<Warning>), A
 pub(crate) fn assemble_warned_multi(
     map: &mut SourceMap,
     loader: &dyn SourceLoader,
+    spaces: bool,
 ) -> Result<FlatMulti, AsmError> {
     let mut warnings = Vec::new();
-    let program = parse_program_multi(map, loader)?;
+    let program = live::read_files(map, loader, spaces, &mut warnings)?;
     // Read before assembling: it is a request about where the bytes go, not a
     // fact about what they are.
     let named = requested_output(&program);
@@ -242,10 +243,11 @@ pub(crate) fn assemble_warned_multi(
 pub(crate) fn assemble_exe_multi(
     map: &mut SourceMap,
     loader: &dyn SourceLoader,
+    spaces: bool,
 ) -> Result<(Vec<u8>, Vec<Warning>, DebugCaptureMulti), AsmError> {
     let mut warnings = Vec::new();
     let (sections, capture) = assemble_core(
-        &parse_program_multi(map, loader)?,
+        &live::read_files(map, loader, spaces, &mut warnings)?,
         true,
         Output::Hunks,
         &mut warnings,
@@ -266,9 +268,10 @@ pub(crate) fn assemble_exe_multi_on(
     map: &mut SourceMap,
     loader: &dyn SourceLoader,
     machine: &'static machine198x::MemoryTiming,
+    spaces: bool,
 ) -> Result<(Vec<u8>, Vec<Warning>, DebugCaptureMulti), AsmError> {
     let mut warnings = Vec::new();
-    let program = parse_program_multi(map, loader)?;
+    let program = live::read_files(map, loader, spaces, &mut warnings)?;
     let pricing = Pricing {
         machine,
         data: crate::cycles::data_assertions(&map_sources(map)),
@@ -287,10 +290,11 @@ pub(crate) fn assemble_exe_multi_on(
 pub(crate) fn assemble_tos_multi(
     map: &mut SourceMap,
     loader: &dyn SourceLoader,
+    spaces: bool,
 ) -> Result<(Vec<u8>, Vec<Warning>, DebugCaptureMulti), AsmError> {
     let mut warnings = Vec::new();
     let (segments, capture) = assemble_core(
-        &parse_program_multi(map, loader)?,
+        &live::read_files(map, loader, spaces, &mut warnings)?,
         true,
         Output::Tos,
         &mut warnings,
@@ -491,7 +495,7 @@ fn check_budgets_multi(
 pub(crate) fn assemble_with(source: &str, optimize: bool) -> Result<Vec<u8>, AsmError> {
     let mut warnings = Vec::new();
     let (sections, capture) = assemble_core(
-        &parse_program(source, macros::Expand::Yes)?,
+        &live::read_source(source, &mut warnings)?,
         optimize,
         Output::Flat,
         &mut warnings,
@@ -536,7 +540,7 @@ pub(crate) fn assemble_exe(source: &str) -> Result<Vec<u8>, AsmError> {
     // flat path via `assemble_warned`); the bytes are unaffected either way.
     let mut warnings = Vec::new();
     let (sections, capture) = assemble_core(
-        &parse_program(source, macros::Expand::Yes)?,
+        &live::read_source(source, &mut warnings)?,
         true,
         Output::Hunks,
         &mut warnings,
@@ -556,7 +560,7 @@ pub(crate) fn assemble_warned_with_debug(
 ) -> Result<(Vec<u8>, Vec<Warning>, DebugCapture), AsmError> {
     let mut warnings = Vec::new();
     let (sections, mut capture) = assemble_core(
-        &parse_program(source, macros::Expand::Yes)?,
+        &live::read_source(source, &mut warnings)?,
         true,
         Output::Flat,
         &mut warnings,
@@ -579,7 +583,7 @@ pub(crate) fn assemble_warned_with_debug(
 pub(crate) fn assemble_exe_with_debug(source: &str) -> Result<(Vec<u8>, DebugCapture), AsmError> {
     let mut warnings = Vec::new();
     let (sections, capture) = assemble_core(
-        &parse_program(source, macros::Expand::Yes)?,
+        &live::read_source(source, &mut warnings)?,
         true,
         Output::Hunks,
         &mut warnings,
@@ -2604,54 +2608,26 @@ struct Line {
 /// Single-source: an `include`/`incbin` stays an **unresolved** item (KTD1) —
 /// `--fmt` renders the directive verbatim without opening the target, and the
 /// assembly projection rejects it with a pointer to the multi-file entry.
-pub(crate) fn parse_program(
-    source: &str,
-    mode: macros::Expand,
-) -> Result<crate::ast::Program, AsmError> {
-    if mode == macros::Expand::Yes {
-        return live::read_source(source);
-    }
-    // The formatter's parse: the shared cursor groups `if`/`rept` blocks and
-    // keeps every branch, macro and include as written (KTD1).
-    let mut w = Walker::default();
+pub(crate) fn parse_format(source: &str, spaces: bool) -> Result<crate::ast::Program, AsmError> {
+    // The shared cursor groups if/rept blocks and keeps every branch, macro
+    // and include as written (KTD1).
+    let mut w = Walker {
+        spaces,
+        ..Walker::default()
+    };
     flat_walk::walk_source_expanded(&mut w, source, FileId(0))?;
     Ok(w.finish(source.lines().count() as u32))
 }
 
-/// Parse a multi-file 68000 program (language-surface U6, KTD1): the
-/// **interleaved walk** over the source map, resolving `include`/`incbin`
-/// lazily through `loader` under vasm's probe-pinned semantics
-/// ([`VASM_SEMANTICS`] — root-anchored resolution, the zero/negative-length
-/// "rest of file" incbin sentinel with silent truncation). Everything the
-/// parse accumulates crosses include boundaries in both directions, exactly
-/// as vasm's textual splice does (probe-pinned): the `.local` scope's current
-/// global (a global defined inside an include rescopes the includer's later
-/// locals), the parse-time constant folds feeding `incbin` offsets, and — via
-/// the projection reading the spliced node order — the active `section` (a
-/// switch inside an include persists into the includer). `equ` constants
-/// defined in an include feed the includer's later instruction selection
-/// (`addq`/`lea`/`moveq`) through the ordinary layout passes, which see the
-/// spliced statement stream whole.
-///
-/// # Errors
-/// Any per-line parse failure (stamped with the file it occurred in), a
-/// missing target, an include cycle, a bad `incbin` window, or the depth
-/// backstop — all at the directive's span.
-pub(crate) fn parse_program_multi(
-    map: &mut SourceMap,
-    loader: &dyn SourceLoader,
-) -> Result<crate::ast::Program, AsmError> {
-    live::read_files(map, loader)
-}
-
-/// The per-line parse walk shared by [`parse_program`] (single source) and
-/// [`parse_program_multi`] (the include-capable walk). The environment — the
+/// The per-line parse walk shared by formatting and assembly. The environment — the
 /// enclosing global label a leading-`.` local qualifies against, the
 /// parse-time constant folds `incbin` offset/length arguments consult, and
 /// pending comment trivia — lives here, so in the multi-file walk it threads
 /// *through* include boundaries in both directions (KTD1, probe-pinned).
 #[derive(Default)]
 struct Walker {
+    spaces: bool,
+    warnings: Vec<Warning>,
     /// The enclosing global label — a leading-`.` local qualifies against it,
     /// the same scoping vasm's `qualify_local_labels` applies (R4).
     scope: String,
@@ -2769,6 +2745,24 @@ impl Counters {
 }
 
 impl Walker {
+    fn read_operand_field<'a>(&mut self, operation: &'a str, line: usize, file: FileId) -> &'a str {
+        let (code, ignored) = operand_field(operation, self.spaces);
+        // Words following an operand are often deliberate comments. Warn when
+        // the discarded text starts like an expression or another operand.
+        if ignored.starts_with([
+            ',', '+', '-', '*', '/', '%', '=', '<', '>', '&', '|', '^', '(', '!',
+        ]) {
+            self.warnings.push(
+                Warning::new(
+                    line,
+                    "operand text ignored after whitespace; use -spaces to keep it",
+                )
+                .in_file(file),
+            );
+        }
+        code
+    }
+
     /// Flush comments after the last node (a trailing block or comment-only
     /// file) as a label-less, op-less node so the formatter keeps them.
     fn finish(mut self, last_line: u32) -> crate::ast::Program {
@@ -2880,7 +2874,10 @@ impl FlatWalk for Walker {
         {
             use crate::dialects::macros::MacroSyntax as _;
             let text = code.trim();
-            let opened = VasmMacros.header(text);
+            let syntax = VasmMacros {
+                spaces: self.spaces,
+            };
+            let opened = syntax.header(text);
             if self.in_macro
                 || opened.is_some()
                 || self
@@ -2890,7 +2887,7 @@ impl FlatWalk for Walker {
                 if let Some((name, _)) = opened {
                     self.macro_names.insert(name);
                     self.in_macro = true;
-                } else if VasmMacros.is_end(text) {
+                } else if syntax.is_end(text) {
                     self.in_macro = false;
                 }
                 self.nodes.push(Node {
@@ -2938,7 +2935,8 @@ impl FlatWalk for Walker {
         // must not be opened by the parse (KTD1 — `--fmt` succeeds with a
         // missing target), so hand them back for the driver to resolve (or
         // keep unresolved, in the single-source parse).
-        if let Some(kind) = self.walk_directive(rest, line)? {
+        let operation = self.read_operand_field(rest, line, file);
+        if let Some(kind) = self.walk_directive(operation, line)? {
             return Ok(Some(DirectiveLine {
                 kind,
                 label: symbol,
@@ -2956,7 +2954,7 @@ impl FlatWalk for Walker {
         // now-current scope, then store it in the node as the family-owned native
         // payload (the assembler reads it back). An `equ`/`=` reports
         // `inline_label`, so emit keeps its label on the operation's line.
-        let mut stmt = parse_op(&label, rest, line)?;
+        let mut stmt = parse_op(&label, operation, line)?;
         qualify_stmt(&mut stmt, &self.scope);
         // Keep the folds needed for an incbin window during the include walk.
         // Projection recomputes the bindings in the selected statement stream.
@@ -3138,6 +3136,43 @@ fn split_comment(line: &str) -> (&str, Option<&str>) {
         }
     }
     (line, None)
+}
+
+/// vasm 2.0f stops the operand list at unquoted whitespace, except after a
+/// comma separating operands. A comma inside an address does not qualify.
+/// Retain the uncut operation on the AST node for the formatter.
+fn operand_field(operation: &str, spaces: bool) -> (&str, &str) {
+    let operation = operation.trim_end();
+    let (_, args) = split_first_word(operation);
+    if spaces || args.is_empty() {
+        return (operation, "");
+    }
+    let mut quote = None;
+    let mut depth = 0usize;
+    let mut after_comma = false;
+    for (i, ch) in args.char_indices() {
+        if let Some(delimiter) = quote {
+            if ch == delimiter {
+                quote = None;
+            }
+            continue;
+        }
+        if ch.is_ascii_whitespace() {
+            if after_comma {
+                continue;
+            }
+            let offset = operation.len() - args.len() + i;
+            return (&operation[..offset], args[i..].trim_start());
+        }
+        match ch {
+            '\'' | '"' => quote = Some(ch),
+            '(' => depth += 1,
+            ')' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        after_comma = ch == ',' && depth == 0;
+    }
+    (operation, "")
 }
 
 #[cfg(test)]
@@ -3422,7 +3457,7 @@ mod end_directive {
 /// label, so the same `.loop` can recur under different routines: each local
 /// definition and reference is rewritten to `<global>.<local>`, a key no ordinary
 /// identifier collides with. Definition and reference share the global scope
-/// current at their line, so they always agree. [`parse_program`] applies this to
+/// current at their line, so they always agree. The reader applies this to
 /// each statement inline (the labels themselves are resolved as symbols are
 /// built), so the tree carries fully-qualified statements.
 /// Substitute `REPTN` for this pass's value in every expression a statement
@@ -4689,7 +4724,9 @@ fn split_operands(args: &str) -> Vec<&str> {
 // ---------------------------------------------------------------------------
 
 /// vasm's macro grammar.
-struct VasmMacros;
+struct VasmMacros {
+    spaces: bool,
+}
 
 impl macros::MacroSyntax for VasmMacros {
     /// `name macro` or ` macro name` — vasm takes both.
@@ -4811,7 +4848,7 @@ impl macros::MacroSyntax for VasmMacros {
                     while chars.next_if(|c| c.is_whitespace()).is_some() {}
                     at_start = true;
                 }
-                c if c.is_whitespace() => break,
+                c if c.is_whitespace() && !self.spaces => break,
                 _ => {
                     match c {
                         '(' => depth += 1,
@@ -5144,7 +5181,7 @@ mod output_directive {
     fn output_names_the_file_and_the_first_one_stands() {
         let named = |src: &str| {
             super::requested_output(
-                &super::parse_program(src, crate::dialects::macros::Expand::Yes).expect("parses"),
+                &super::live::read_source(src, &mut Vec::new()).expect("parses"),
             )
         };
         assert_eq!(

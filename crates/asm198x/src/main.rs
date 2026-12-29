@@ -740,6 +740,7 @@ fn run(args: &[String]) -> Result<String, String> {
     let mut target: Option<&str> = None;
     let mut exe = false;
     let mut tos = false;
+    let mut vasm_spaces = false;
     let mut sna = false;
     let mut prg = false;
     let mut gb_rom = false;
@@ -895,6 +896,7 @@ fn run(args: &[String]) -> Result<String, String> {
             }
             "--exe" | "--hunkexe" => exe = true,
             "--tos" => tos = true,
+            "-spaces" | "--spaces" => vasm_spaces = true,
             "--sna" => sna = true,
             "--prg" => prg = true,
             "--gb-rom" => gb_rom = true,
@@ -1019,6 +1021,9 @@ fn run(args: &[String]) -> Result<String, String> {
         .any(|name| name.eq_ignore_ascii_case("pasmo"))
     {
         warn_legacy_pasmo("--dialect");
+    }
+    if vasm_spaces && (disassemble || !matches!(assembler, Assembler::Vasm)) {
+        return Err("`--spaces` is an assembly or formatting option for the vasm dialect".into());
     }
     if disassemble {
         let origin_text = origin.unwrap_or("0");
@@ -1272,7 +1277,7 @@ fn run(args: &[String]) -> Result<String, String> {
             Assembler::Rgbasm => asm198x::format_rgbasm(&source),
             Assembler::Lwasm => asm198x::format_lwasm(&source),
             Assembler::Acme => asm198x::format_acme(&source),
-            Assembler::Vasm => asm198x::format_vasm(&source),
+            Assembler::Vasm => asm198x::format_vasm_with_spaces(&source, vasm_spaces),
             Assembler::Ca65 {
                 cpu: lang198x_ca65::Cpu::Mos6502,
             } => asm198x::format_ca65(&source),
@@ -1308,7 +1313,7 @@ fn run(args: &[String]) -> Result<String, String> {
             &source,
             &raw,
             &include_dirs,
-            (exe, tos),
+            (exe, tos, vasm_spaces),
             (sna, prg, tape),
             output.as_deref(),
             source_writes,
@@ -1334,42 +1339,22 @@ fn run(args: &[String]) -> Result<String, String> {
         let fs = fs_loader(assembler, input, &include_dirs);
         let loader = RecordingLoader::new(&fs);
         let debug_requested = debug.is_some() || sym.is_some();
-        let (result, info) = if let Some(machine) = machine {
-            let (image, info) =
-                asm198x::assemble_vasm_exe_files_on(&source, input, &loader, machine)
-                    .map_err(|e| render_multi_error(input, &e))?;
-            // The figures rest on an assumption about the machine's DMA, so
-            // every assembly says which.
+        let (result, info) = asm198x::assemble_vasm_files_with(
+            &source,
+            input,
+            &loader,
+            vasm_output(exe, tos, machine),
+            vasm_spaces,
+        )
+        .map_err(|e| render_multi_error(input, &e))?;
+        let info = debug_requested.then_some(info);
+        if let Some(machine) = machine {
+            // The figures rest on a machine DMA assumption, so say which.
             eprintln!(
                 "asm198x: note: 68000 cycle figures include the wait states of an {}",
                 machine.configuration
             );
-            (image, debug_requested.then_some(info))
-        } else if tos {
-            let (image, info) = asm198x::assemble_vasm_tos_files_debug(&source, input, &loader)
-                .map_err(|e| render_multi_error(input, &e))?;
-            (image, debug_requested.then_some(info))
-        } else if exe && debug_requested {
-            let (image, info) = asm198x::assemble_vasm_exe_files_debug(&source, input, &loader)
-                .map_err(|e| render_multi_error(input, &e))?;
-            (image, Some(info))
-        } else if exe {
-            (
-                asm198x::assemble_vasm_exe_files(&source, input, &loader)
-                    .map_err(|e| render_multi_error(input, &e))?,
-                None,
-            )
-        } else if debug_requested {
-            let (result, info) = asm198x::assemble_vasm_warned_files_debug(&source, input, &loader)
-                .map_err(|e| render_multi_error(input, &e))?;
-            (result, Some(info))
-        } else {
-            (
-                asm198x::assemble_vasm_warned_files(&source, input, &loader)
-                    .map_err(|e| render_multi_error(input, &e))?,
-                None,
-            )
-        };
+        }
         for w in &result.warnings {
             // A warning inside an included file names that file (the
             // multi-file table).
@@ -2466,6 +2451,7 @@ fn usage() -> String {
      Atari ST program: asm198x --dialect vasm --tos <input> [-o <out.prg>]\n\
      \x20            (sections of a type become one text, data or bss segment;\n\
      \x20             TOS loads the program anywhere and fixes up its addresses)\n\
+     \x20            (vasm --spaces, or -spaces, allows whitespace inside operands)\n\
      C64 program: asm198x --dialect acme --prg <input> [-o <out.prg>]\n\
      \x20            (prepends the 2-byte load address)\n\
      Game Boy ROM: asm198x --dialect rgbasm --gb-rom [--tiny] <input> [-o <out.gb>]\n\
@@ -2612,6 +2598,20 @@ fn emit_json_failure(message: String) -> Result<String, String> {
     Err(String::new())
 }
 
+fn vasm_output(
+    exe: bool,
+    tos: bool,
+    machine: Option<&'static asm198x::machine198x::MemoryTiming>,
+) -> asm198x::VasmOutput {
+    if exe {
+        asm198x::VasmOutput::Hunk(machine)
+    } else if tos {
+        asm198x::VasmOutput::Tos
+    } else {
+        asm198x::VasmOutput::Flat
+    }
+}
+
 /// Emit the assembly result (or its diagnostics) as JSON on stdout — the
 /// `--message-format=json` path (U4, R3). Byte output to `-o` still happens; only
 /// the reporting format changes. The shape is CPU-agnostic (R8): every dialect's
@@ -2625,7 +2625,7 @@ fn emit_json(
     source: &str,
     raw: &[u8],
     include_dirs: &[PathBuf],
-    (exe, tos): (bool, bool),
+    (exe, tos, vasm_spaces): (bool, bool, bool),
     (sna, prg, tape): (bool, bool, Option<(asm198x::TapeFormat, bool)>),
     output: Option<&Path>,
     source_writes: SourceWrites<'_>,
@@ -2670,39 +2670,21 @@ fn emit_json(
         // vasm goes through its include-capable entries (U6); a failure
         // carries the file table so the diagnostic's span can name an
         // included file.
-        Assembler::Vasm => match (exe, debug_requested) {
-            (_, debug_requested) if machine.is_some() => {
-                let machine = machine.expect("guarded by the arm");
-                asm198x::assemble_vasm_exe_files_on(source, input, &loader, machine)
-                    .map_err(|e| capture_failure(&mut failure_files, e))
-                    .map(|linked| {
-                        if debug_requested {
-                            capture(linked)
-                        } else {
-                            linked.0
-                        }
-                    })
+        Assembler::Vasm => asm198x::assemble_vasm_files_with(
+            source,
+            input,
+            &loader,
+            vasm_output(exe, tos, machine),
+            vasm_spaces,
+        )
+        .map_err(|e| capture_failure(&mut failure_files, e))
+        .map(|linked| {
+            if debug_requested {
+                capture(linked)
+            } else {
+                linked.0
             }
-            _ if tos => asm198x::assemble_vasm_tos_files_debug(source, input, &loader)
-                .map_err(|e| capture_failure(&mut failure_files, e))
-                .map(|linked| {
-                    if debug_requested {
-                        capture(linked)
-                    } else {
-                        linked.0
-                    }
-                }),
-            (true, true) => asm198x::assemble_vasm_exe_files_debug(source, input, &loader)
-                .map_err(|e| capture_failure(&mut failure_files, e))
-                .map(&mut capture),
-            (true, false) => asm198x::assemble_vasm_exe_files(source, input, &loader)
-                .map_err(|e| capture_failure(&mut failure_files, e)),
-            (false, true) => asm198x::assemble_vasm_warned_files_debug(source, input, &loader)
-                .map_err(|e| capture_failure(&mut failure_files, e))
-                .map(&mut capture),
-            (false, false) => asm198x::assemble_vasm_warned_files(source, input, &loader)
-                .map_err(|e| capture_failure(&mut failure_files, e)),
-        },
+        }),
         // ca65 goes through its include-capable entries too (U5); a failure
         // carries the file table so the diagnostic's span can name an
         // included file.

@@ -29,6 +29,9 @@ pub(crate) trait LiveSource {
     type Macros: MacroSyntax;
 
     const MACROS: Self::Macros;
+    fn macro_syntax(&self) -> Self::Macros {
+        Self::MACROS
+    }
     const SEMANTICS: WalkSemantics;
     /// Whether an include or a macro's body may open a conditional that the
     /// text after it closes, or close one from before it.
@@ -245,7 +248,7 @@ impl<D: LiveSource> Reader<'_, D> {
                     return Ok(true);
                 }
                 next = close + 1;
-            } else if let Some(definition) = D::MACROS.collect(&texts, at) {
+            } else if let Some(definition) = self.dialect.macro_syntax().collect(&texts, at) {
                 let definition = definition
                     .and_then(|d| {
                         if !D::MACROS_REPLACED && self.macros.defines(&d.name) {
@@ -288,7 +291,9 @@ impl<D: LiveSource> Reader<'_, D> {
 
     fn calls(&self, line: &str) -> bool {
         matches!(
-            macros::macro_line(&D::MACROS, line, &|name| self.macros.defines(name)),
+            macros::macro_line(&self.dialect.macro_syntax(), line, &|name| self
+                .macros
+                .defines(name)),
             MacroLine::Invokes
         )
     }
@@ -409,7 +414,13 @@ impl<D: LiveSource> Reader<'_, D> {
                 ),
             ));
         }
-        let expanded = macros::expand_one_at(&D::MACROS, &call.text, file, at, &mut self.macros)?;
+        let expanded = macros::expand_one_at(
+            &self.dialect.macro_syntax(),
+            &call.text,
+            file,
+            at,
+            &mut self.macros,
+        )?;
         Ok(expanded
             .text
             .lines()

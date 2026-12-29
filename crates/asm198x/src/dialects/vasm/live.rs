@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use super::project::{REPTN, fold_vasm_condition};
 use super::{
-    Stmt, VASM_SEMANTICS, VasmMacros, Walker, bake_reptn, eval, parse_value, split_comment,
-    split_first_word,
+    Stmt, VASM_SEMANTICS, VasmMacros, Walker, Warning, bake_reptn, eval, operand_field,
+    parse_value, split_comment, split_first_word,
 };
 use crate::ast::{Item, Program};
 use crate::dialects::flat_walk::WalkSemantics;
@@ -25,9 +25,10 @@ pub(super) struct Vasm {
 }
 
 /// Read one source, leaving its includes unresolved.
-pub(super) fn read_source(source: &str) -> Result<Program, AsmError> {
+pub(super) fn read_source(source: &str, warnings: &mut Vec<Warning>) -> Result<Program, AsmError> {
     let mut vasm = Vasm::default();
     live::read_source(&mut vasm, source)?;
+    warnings.append(&mut vasm.w.warnings);
     Ok(vasm.w.finish(source.lines().count() as u32))
 }
 
@@ -35,9 +36,13 @@ pub(super) fn read_source(source: &str) -> Result<Program, AsmError> {
 pub(super) fn read_files(
     map: &mut SourceMap,
     loader: &dyn SourceLoader,
+    spaces: bool,
+    warnings: &mut Vec<Warning>,
 ) -> Result<Program, AsmError> {
     let mut vasm = Vasm::default();
+    vasm.w.spaces = spaces;
     live::read_files(&mut vasm, map, loader)?;
+    warnings.append(&mut vasm.w.warnings);
     let root = map.contents(crate::span::FileId(0)).unwrap_or_default();
     let last = root.lines().count() as u32;
     Ok(vasm.w.finish(last))
@@ -59,11 +64,17 @@ impl LiveSource for Vasm {
     type Walk = Walker;
     type Macros = VasmMacros;
 
-    const MACROS: VasmMacros = VasmMacros;
+    const MACROS: VasmMacros = VasmMacros { spaces: false };
     const SEMANTICS: WalkSemantics = VASM_SEMANTICS;
     const CONDITIONALS_CROSS: bool = true;
     const MACROS_REPLACED: bool = true;
     const MACROS_IN_REPETITIONS: bool = false;
+
+    fn macro_syntax(&self) -> VasmMacros {
+        VasmMacros {
+            spaces: self.w.spaces,
+        }
+    }
 
     fn walk(&mut self) -> &mut Walker {
         &mut self.w
@@ -74,6 +85,7 @@ impl LiveSource for Vasm {
     }
 
     fn condition(&mut self, head: &str, at: &Span) -> Result<bool, AsmError> {
+        let head = self.w.read_operand_field(head, at.line as usize, at.file);
         let (word, args) = split_first_word(head);
         if let Some(name) = args.split_whitespace().next()
             && self.labels.contains(name)
@@ -91,8 +103,11 @@ impl LiveSource for Vasm {
     /// where ca65 answers `Range error`. Measured, not assumed.
     fn repetitions(&mut self, head: &str, line: usize) -> Result<i64, AsmError> {
         self.set_counter();
-        parse_value(split_first_word(head).1.trim(), line)
-            .and_then(|count| eval(&count, &self.w.consts, 0, line))
+        parse_value(
+            split_first_word(operand_field(head, self.w.spaces).0).1,
+            line,
+        )
+        .and_then(|count| eval(&count, &self.w.consts, 0, line))
     }
 
     fn begin_pass(&mut self, pass: i64) {

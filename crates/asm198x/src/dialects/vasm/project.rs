@@ -17,8 +17,8 @@ use super::{
 
 /// Project the semantic [`Program`](crate::ast::Program) into the assembler's
 /// statement stream — the multi-pass driver runs on an owned `Vec<Line>`. Each
-/// node's qualified label and native [`Stmt`] payload (built and qualified in
-/// [`parse_program`]) are read straight back out of the tree; nothing is
+/// node's qualified label and native [`Stmt`] payload (built and qualified by
+/// the reader) are read straight back out of the tree; nothing is
 /// re-parsed. A resolved `incbin` payload (the multi-file walk's lowering)
 /// becomes [`Stmt::Raw`]; a label-only node becomes an empty statement
 /// carrying its label; the comment-only flush node (no label, no item)
