@@ -9,13 +9,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.126](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.125...asm198x-v0.0.126) - 2026-12-29
 
-### Added
+### Changed
 
-- stop share when a program is too big for the memory it shares
+- **`asm198x share` stops when a program is too big** for the memory it shares,
+  8 KB on the Mega Drive, and names the source line that goes past the end
+  ([#1380](https://github.com/asm198x/asm198x/pull/1380)).
 
 ### Fixed
 
-- *(vasm)* match boolean expressions and directive validation
+- **vasm expressions and directives.** `~`, `||` and `&&` now follow vasm's
+  rules. Invalid section types and `cnop` operands that depend on layout now
+  produce errors ([#1379](https://github.com/asm198x/asm198x/pull/1379)).
 
 ## [0.0.125](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.124...asm198x-v0.0.125) - 2026-12-29
 
