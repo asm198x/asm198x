@@ -9,10 +9,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.127](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.126...asm198x-v0.0.127) - 2026-12-29
 
+### Changed
+
+- **`<>` is refused in 68000 source**, because vasm refuses it. Write `!=`
+  ([#1387](https://github.com/asm198x/asm198x/pull/1387)).
+
 ### Fixed
 
-- *(vasm)* do 68000 arithmetic in signed 32 bits, as vasm does
-- *(z80)* take the fixes in lang198x-z80-asm 0.3.76
+- **PasmoNext source with something left over after an operand,** in `add hl,a` and the ZX
+  Spectrum Next's `push` with a number, now assembles with a warning, as in PasmoNext 0.1.3. It
+  comes with `lang198x-z80-asm` 0.3.76
+  ([#1385](https://github.com/asm198x/asm198x/pull/1385)).
+- **68000 arithmetic is signed and 32 bits wide**, as it is in vasm.
+  `$ffffffff>>4`, `$80000000/32` and `$80000000<4` silently gave different
+  values before. `dc.b $ffffffff` and `org -4096` are now accepted, and code
+  placed above `$80000000` gets the short jumps and branches vasm gives it
+  ([#1387](https://github.com/asm198x/asm198x/pull/1387)).
+- **`=` and `!=` bind looser than `<` and `>`** in 68000 source, so `9=6<3`
+  means `9=(6<3)`, as in vasm
+  ([#1387](https://github.com/asm198x/asm198x/pull/1387)).
+- **Remainders in 68000 source**: `13%6` and `13//6`
+  ([#1387](https://github.com/asm198x/asm198x/pull/1387)).
+
+### Performance
+
+- **Large blocks of space in Z80 source,** such as `ds 32768,$FF`, no longer build an
+  expression for every byte
+  ([#1385](https://github.com/asm198x/asm198x/pull/1385)).
 
 ## [0.0.126](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.125...asm198x-v0.0.126) - 2026-12-29
 
