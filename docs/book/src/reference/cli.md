@@ -192,6 +192,7 @@ Added after v0.0.12. Earlier binaries answer none of the three spellings, so if
 | `--cpu`, `--target <name>` | all | CPU target where a dialect serves more than one (`z80`, `z80n`, or any CPU ca65 names); with no `--dialect`, names a chip directly — see *Targets* |
 | `-I <dir>` | asm | Add an include-search directory. Repeatable; **order is search order** |
 | `--equ NAME=VALUE` | asm (pasmonext) | Define a command-line constant before conditional assembly. Repeatable; matches Pasmo's spelling |
+| `--spaces`, `-spaces` | asm, fmt (vasm) | Allow spaces within operands. By default, an unquoted space ends the operand field, except immediately after a separating comma |
 | `--org <addr>` | disasm | Address of the first byte |
 | `--machine <name>` | asm (tms9900, cp1610, vasm) | Add the machine's memory wait states to cycle figures and budgets: `ti-99-4a` with `tms9900`, `intellivision` with `cp1610`, `amiga500` or `amiga500-any-dma` with `vasm --exe` — see *Cycles in the listing* |
 | `--message-format <human\|json>` | asm | `human` (default) or a machine-readable result plus diagnostics on stdout |

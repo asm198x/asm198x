@@ -4363,6 +4363,92 @@ fn cli_assembles_a_vasm_include_via_a_search_dir() {
 }
 
 #[test]
+fn vasm_cli_operand_spaces_match_the_reference() {
+    let dir = temp_tree("vasm-operand-spaces");
+    let main = dir.join("main.s");
+    std::fs::write(
+        &main,
+        r#" include "values.i"
+ dc.w answer
+ dc.w 5 ,6
+ dc.b 'A' + 1
+ dc.b 1, 2
+ if 1 - 1
+ dc.b 7
+ endif
+ rept 1 + 1
+ dc.b 9
+ endr
+emit macro
+ dc.b \1
+ endm
+ emit 1 + 1
+"#,
+    )
+    .expect("write source");
+    std::fs::write(
+        dir.join("values.i"),
+        "answer equ 5 + 1\n dc.b 'A B' ; a comment\n",
+    )
+    .expect("write include");
+    let out = dir.join("output.bin");
+    for (options, expected) in [
+        (&[][..], &b"A B\x00\x05\x00\x05A\x01\x02\x07\x09\x01"[..]),
+        (
+            &["-spaces"][..],
+            &b"A B\x00\x06\x00\x05\x00\x06B\x01\x02\x09\x09\x02"[..],
+        ),
+        (
+            &["--spaces", "--message-format=json"][..],
+            &b"A B\x00\x06\x00\x05\x00\x06B\x01\x02\x09\x09\x02"[..],
+        ),
+    ] {
+        let run = bin()
+            .args(["--dialect", "vasm"])
+            .args(options)
+            .arg(&main)
+            .arg("-o")
+            .arg(&out)
+            .output()
+            .expect("run asm198x");
+        assert!(
+            run.status.success(),
+            "{}\n{}",
+            String::from_utf8_lossy(&run.stderr),
+            String::from_utf8_lossy(&run.stdout)
+        );
+        assert_eq!(std::fs::read(&out).expect("read output"), expected);
+        if options.is_empty() {
+            let diagnostic = String::from_utf8_lossy(&run.stderr);
+            assert!(diagnostic.contains("values.i"), "{diagnostic}");
+            assert!(
+                diagnostic.contains("ignored after whitespace"),
+                "{diagnostic}"
+            );
+        }
+    }
+    std::fs::write(&main, " move.w #5 + 1,d0\n").expect("write instruction");
+    let assemble = |options: &[&str]| {
+        bin()
+            .args(["--dialect", "vasm"])
+            .args(options)
+            .arg(&main)
+            .arg("-o")
+            .arg(&out)
+            .output()
+            .expect("run asm198x")
+    };
+    assert!(!assemble(&[]).status.success());
+    let run = assemble(&["-spaces"]);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(std::fs::read(out).expect("read output"), [0x30, 0x3c, 0, 6]);
+}
+
+#[test]
 fn vasm_cli_searches_working_directory_then_root_source_then_include_dirs() {
     let dir = temp_tree(&format!("vasm-search-{}", std::process::id()));
     for child in ["src/nested", "first", "second"] {

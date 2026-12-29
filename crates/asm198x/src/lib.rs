@@ -560,7 +560,7 @@ pub fn assemble_vasm_warned_files(
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
     let mut map = new_source_map(input_path, source);
-    match dialects::vasm::assemble_warned_multi(&mut map, loader) {
+    match dialects::vasm::assemble_warned_multi(&mut map, loader, false) {
         Ok((bytes, warnings, capture, named)) => {
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = map.file_table();
@@ -593,7 +593,7 @@ pub fn assemble_vasm_exe_files(
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
     let mut map = new_source_map(input_path, source);
-    match dialects::vasm::assemble_exe_multi(&mut map, loader) {
+    match dialects::vasm::assemble_exe_multi(&mut map, loader, false) {
         Ok((bytes, warnings, capture)) => {
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = map.file_table();
@@ -623,26 +623,7 @@ pub fn assemble_vasm_warned_files_debug(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<(AssemblyResult, debug198x::DebugInfo), MultiFileError> {
-    let mut map = new_source_map(input_path, source);
-    match dialects::vasm::assemble_warned_multi(&mut map, loader) {
-        Ok((bytes, warnings, capture, named)) => {
-            let files = map.file_table();
-            let section_debug = capture.section_debug();
-            let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
-            let mut result = AssemblyResult::image_warned(bytes, warnings);
-            result.files = files;
-            result.section_debug = section_debug;
-            result.requested_output = named.map(|path| crate::engine::RequestedOutput {
-                path,
-                format: crate::engine::OutputFormat::Plain,
-            });
-            Ok((result, info))
-        }
-        Err(error) => Err(MultiFileError {
-            error,
-            source_map: Box::new(map),
-        }),
-    }
+    assemble_vasm_files_with(source, input_path, loader, VasmOutput::Flat, false)
 }
 
 /// Assemble a **multi-file** 68000 program to an Atari ST program file
@@ -668,7 +649,7 @@ pub fn assemble_vasm_tos_files(
     loader: &dyn source::SourceLoader,
 ) -> Result<AssemblyResult, MultiFileError> {
     let mut map = new_source_map(input_path, source);
-    match dialects::vasm::assemble_tos_multi(&mut map, loader) {
+    match dialects::vasm::assemble_tos_multi(&mut map, loader, false) {
         Ok((bytes, warnings, capture)) => {
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = map.file_table();
@@ -694,22 +675,7 @@ pub fn assemble_vasm_tos_files_debug(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<(AssemblyResult, debug198x::DebugInfo), MultiFileError> {
-    let mut map = new_source_map(input_path, source);
-    match dialects::vasm::assemble_tos_multi(&mut map, loader) {
-        Ok((bytes, warnings, capture)) => {
-            let files = map.file_table();
-            let section_debug = capture.section_debug();
-            let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
-            let mut result = AssemblyResult::image_warned(bytes, warnings);
-            result.files = files;
-            result.section_debug = section_debug;
-            Ok((result, info))
-        }
-        Err(error) => Err(MultiFileError {
-            error,
-            source_map: Box::new(map),
-        }),
-    }
+    assemble_vasm_files_with(source, input_path, loader, VasmOutput::Tos, false)
 }
 
 /// As [`assemble_vasm_exe_files`], also returning the full
@@ -724,22 +690,7 @@ pub fn assemble_vasm_exe_files_debug(
     input_path: &str,
     loader: &dyn source::SourceLoader,
 ) -> Result<(AssemblyResult, debug198x::DebugInfo), MultiFileError> {
-    let mut map = new_source_map(input_path, source);
-    match dialects::vasm::assemble_exe_multi(&mut map, loader) {
-        Ok((bytes, warnings, capture)) => {
-            let files = map.file_table();
-            let section_debug = capture.section_debug();
-            let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
-            let mut result = AssemblyResult::image_warned(bytes, warnings);
-            result.files = files;
-            result.section_debug = section_debug;
-            Ok((result, info))
-        }
-        Err(error) => Err(MultiFileError {
-            error,
-            source_map: Box::new(map),
-        }),
-    }
+    assemble_vasm_files_with(source, input_path, loader, VasmOutput::Hunk(None), false)
 }
 
 /// As [`assemble_vasm_exe_files_debug`], with every instruction's cycle
@@ -778,15 +729,59 @@ pub fn assemble_vasm_exe_files_on(
     loader: &dyn source::SourceLoader,
     machine: &'static machine198x::MemoryTiming,
 ) -> Result<(AssemblyResult, debug198x::DebugInfo), MultiFileError> {
+    assemble_vasm_files_with(
+        source,
+        input_path,
+        loader,
+        VasmOutput::Hunk(Some(machine)),
+        false,
+    )
+}
+
+/// Output selection at the vasm CLI boundary.
+#[doc(hidden)]
+pub enum VasmOutput {
+    Flat,
+    Hunk(Option<&'static machine198x::MemoryTiming>),
+    Tos,
+}
+
+/// Assemble with the vasm reader's optional spaced-operand mode.
+///
+/// # Errors
+/// As [`assemble_vasm_warned_files_debug`].
+#[doc(hidden)]
+pub fn assemble_vasm_files_with(
+    source: &str,
+    input_path: &str,
+    loader: &dyn source::SourceLoader,
+    output: VasmOutput,
+    spaces: bool,
+) -> Result<(AssemblyResult, debug198x::DebugInfo), MultiFileError> {
+    use dialects::vasm;
     let mut map = new_source_map(input_path, source);
-    match dialects::vasm::assemble_exe_multi_on(&mut map, loader, machine) {
-        Ok((bytes, warnings, capture)) => {
+    let assembled = match output {
+        VasmOutput::Flat => vasm::assemble_warned_multi(&mut map, loader, spaces),
+        VasmOutput::Hunk(machine) => match machine {
+            Some(machine) => vasm::assemble_exe_multi_on(&mut map, loader, machine, spaces),
+            None => vasm::assemble_exe_multi(&mut map, loader, spaces),
+        }
+        .map(|(bytes, warnings, capture)| (bytes, warnings, capture, None)),
+        VasmOutput::Tos => vasm::assemble_tos_multi(&mut map, loader, spaces)
+            .map(|(bytes, warnings, capture)| (bytes, warnings, capture, None)),
+    };
+    match assembled {
+        Ok((bytes, warnings, capture, named)) => {
             let files = map.file_table();
             let section_debug = capture.section_debug();
             let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = files;
             result.section_debug = section_debug;
+            result.requested_output = named.map(|path| crate::engine::RequestedOutput {
+                path,
+                format: crate::engine::OutputFormat::Plain,
+            });
             Ok((result, info))
         }
         Err(error) => Err(MultiFileError {
@@ -806,9 +801,18 @@ pub fn assemble_vasm_exe_files_on(
 /// # Errors
 /// Returns an [`AsmError`] on any parse failure.
 pub fn format_vasm(source: &str) -> Result<String, AsmError> {
+    format_vasm_with_spaces(source, false)
+}
+
+/// Format with the vasm reader's optional spaced-operand mode.
+///
+/// # Errors
+/// As [`format_vasm`].
+#[doc(hidden)]
+pub fn format_vasm_with_spaces(source: &str, spaces: bool) -> Result<String, AsmError> {
     // The formatter must not expand macros — see the dialect's parse.
     Ok(ast::emit(
-        &dialects::vasm::parse_program(source, dialects::macros::Expand::No)?,
+        &dialects::vasm::parse_format(source, spaces)?,
         false,
     ))
 }
