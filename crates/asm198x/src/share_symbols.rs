@@ -34,7 +34,8 @@ pub struct SharedSymbols {
 ///
 /// # Errors
 /// The sidecar's CPU or `to` is not one of the machine's, both are the same,
-/// two labels would get one name, or none of the labels is in shared memory.
+/// two labels would get one name, none of the labels is in shared memory, or
+/// the program is bigger than the shared memory it starts in.
 pub fn share_symbols(
     info: &DebugInfo,
     views: &MemoryViews,
@@ -60,6 +61,25 @@ pub fn share_symbols(
     let (from, to) = (known(from)?, known(to)?);
     if from == to {
         return Err(format!("the program already runs on the {to}"));
+    }
+
+    // The other CPU puts the program in shared memory, so it has to fit there.
+    for line in &info.lines {
+        let base = (info.sections.iter())
+            .find(|s| s.id == line.section && s.space.is_none())
+            .and_then(|s| s.base);
+        let Some(start) = base.and_then(|b| b.checked_add(line.offset)) else {
+            continue;
+        };
+        let shared = |address: u64| {
+            u32::try_from(address).is_ok_and(|a| views.translate(from, to, a).is_some())
+        };
+        if line.length > 0 && !(shared(start) && shared(start + line.length - 1)) {
+            return Err(format!(
+                "{}:{} puts bytes at ${start:X}, outside the memory the {from} shares with the {to}",
+                line.file, line.line
+            ));
+        }
     }
 
     let mut rows = Vec::new();
@@ -181,6 +201,31 @@ mod tests {
             (1, vec!["bank".into()])
         );
         assert!(!shared.source.contains("loop") && !shared.source.contains("COMMAND"));
+    }
+
+    /// A program that runs past the end of the shared memory names the line
+    /// that does it.
+    #[test]
+    fn a_program_too_big_for_the_shared_memory_is_refused() {
+        let with_bytes = |offset, length| {
+            let mut info = info("z80", ",\"base\":0", &[("start", 0)]);
+            info.lines.push(debug198x::LineSpan {
+                file: "sound.asm".into(),
+                line: 7,
+                section: 0,
+                offset,
+                length,
+            });
+            share_symbols(&info, &MEMORY_VIEWS, "68000", "")
+        };
+        assert!(with_bytes(0x1FF0, 0x10).is_ok());
+        for (offset, length) in [(0x1FF0, 0x11), (0x2000, 1), (0x8000, 1)] {
+            let refused = with_bytes(offset, length).expect_err("too big");
+            assert!(
+                refused.starts_with("sound.asm:7 puts bytes at $"),
+                "{refused}"
+            );
+        }
     }
 
     #[test]
