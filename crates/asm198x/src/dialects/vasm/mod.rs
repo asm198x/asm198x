@@ -28,7 +28,7 @@ use super::flat_walk::{self, DirectiveLine, FlatWalk, Resolution, WalkDirective,
 use super::macros;
 use super::mos6502::{self, is_ident, split_first_word};
 use crate::directives::{Category, Directive, Pattern, lookup};
-use crate::engine::{AsmError, Expr, Warning};
+use crate::engine::{AsmError, BinOp, Expr, Warning, eval_binop};
 use crate::listing::{DebugCapture, DebugCaptureMulti};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::FileId;
@@ -94,7 +94,38 @@ fn vasm_incbin_window(
 /// counter) resolving to `here`. A thin PC-aware wrapper over the shared
 /// [`Expr::eval_with`].
 fn eval(e: &Expr, syms: &impl Lookup, here: i64, line: usize) -> Result<i64, AsmError> {
-    e.eval_with(&|s| syms.lookup(s), Some(here), line)
+    evaluate(e, &|s| syms.lookup(s), Some(here), line)
+}
+
+/// [`Expr::eval_with`], in the signed 32-bit arithmetic vasm does for a 68000:
+/// `$ffffffff/2` is 0, because `$ffffffff` is -1, and nothing overflows. A
+/// number or symbol on its own keeps its full value, for the range checks.
+fn evaluate(
+    e: &Expr,
+    resolve: &impl Fn(&str) -> Option<i64>,
+    pc: Option<i64>,
+    line: usize,
+) -> Result<i64, AsmError> {
+    let low = |e: &Expr| evaluate(e, resolve, pc, line).map(|v| v as i32);
+    Ok(match e {
+        Expr::Neg(e) => i64::from(low(e)?.wrapping_neg()),
+        Expr::BitNot(e) => i64::from(!low(e)?),
+        Expr::LogNot(e) => i64::from(low(e)? == 0),
+        Expr::Bin(op, l, r) => {
+            let (a, b) = (low(l)?, low(r)?);
+            i64::from(match op {
+                // Every bit is shifted out, or the sign fills the word. A
+                // negative count is undefined in vasm's C; this is what its
+                // arm64 and x86 builds do.
+                BinOp::Shl if b >= 32 => 0,
+                BinOp::Shl => a.wrapping_shl(b as u32),
+                BinOp::Shr if b >= 32 => a >> 31,
+                BinOp::Shr => a.wrapping_shr(b as u32),
+                _ => eval_binop(*op, i64::from(a), i64::from(b), line)? as i32,
+            })
+        }
+        _ => e.eval_with(resolve, pc, line)?,
+    })
 }
 
 /// A table an expression's symbols are read from: a finished map, or vasm's
@@ -778,6 +809,10 @@ fn assemble_core(
                         s,
                     )
                 })?;
+                // The top of memory may be written as a negative address.
+                if i32::try_from(origin).is_ok() {
+                    origin = i64::from(origin as u32);
+                }
                 if u32::try_from(origin).is_err() {
                     return Err(stamp(
                         AsmError::new(s.line, "`org` address is outside the 32-bit address space"),
@@ -992,7 +1027,8 @@ fn assemble_core(
                     // `*` is each item's own address: `dc.w *,*` is two
                     // different words.
                     let here = buf.base + buf.bytes.len() as i64;
-                    let value = eval(e, &syms, here, s.line).map_err(stamp)? + moved;
+                    let value =
+                        signed_operand(eval(e, &syms, here, s.line).map_err(stamp)?) + moved;
                     let bits = size.bytes() * 8;
                     if bits < 32 && !(-(1 << (bits - 1))..1 << bits).contains(&value) {
                         return Err(stamp(AsmError::new(
@@ -1792,7 +1828,7 @@ fn encode(
 
     if let Some(target) = branch {
         // 68000 branch displacement is relative to PC after the opcode word.
-        let disp = target - (here + 2);
+        let disp = wrap32(target - (here + 2));
         // `.s`/`.b` selects the short form: an 8-bit displacement packed into
         // the opcode word's low byte, no extension word. Anything else (`.w` or
         // a bare branch under `-no-opt`) is the 16-bit word form.
@@ -1932,7 +1968,7 @@ fn resolve_ea(
                 // constant the same way as a label). An `d16(An)` displacement is
                 // always literal.
                 let d = if *mode == 7 {
-                    reached(e, syms, cur_sec, raw, here) - pc_ext
+                    wrap32(reached(e, syms, cur_sec, raw, here) - pc_ext)
                 } else {
                     raw
                 };
@@ -1954,7 +1990,7 @@ fn resolve_ea(
             // what is stored is `target - pc`. Only the base-register form
             // takes its displacement literally.
             let d = if *bit == ea::PCX {
-                reached(disp, syms, cur_sec, raw, here) - pc_ext
+                wrap32(reached(disp, syms, cur_sec, raw, here) - pc_ext)
             } else {
                 raw
             };
@@ -2014,6 +2050,12 @@ fn resolve_ea(
             return Err(AsmError::new(line, "internal: non-EA operand used as EA"));
         }
     })
+}
+
+/// A value as a 32-bit signed number, the width vasm's M68k backend computes
+/// in: `$ffffffff` is -1 and `$ffff8000` is -32768.
+fn wrap32(v: i64) -> i64 {
+    i64::from(v as i32)
 }
 
 /// Interpret a 32-bit literal as vasm's signed address type. Wider integers
@@ -2698,22 +2740,26 @@ impl Counters {
         lookup_const: impl Fn(&str) -> Option<i64>,
         line: usize,
     ) -> Result<Stmt, AsmError> {
-        let value = expr
-            .eval_with(&|s| self.lookup(s).or_else(|| lookup_const(s)), None, line)
-            .map_err(|e| {
-                let operand = if matches!(op, OffsetOp::Reserve(_)) {
-                    "count"
-                } else {
-                    "value"
-                };
-                AsmError::new(
-                    line,
-                    format!(
-                        "`{directive}` needs a {operand} it can work out where it stands: {}",
-                        e.message
-                    ),
-                )
-            })?;
+        let value = evaluate(
+            expr,
+            &|s| self.lookup(s).or_else(|| lookup_const(s)),
+            None,
+            line,
+        )
+        .map_err(|e| {
+            let operand = if matches!(op, OffsetOp::Reserve(_)) {
+                "count"
+            } else {
+                "value"
+            };
+            AsmError::new(
+                line,
+                format!(
+                    "`{directive}` needs a {operand} it can work out where it stands: {}",
+                    e.message
+                ),
+            )
+        })?;
         let overflow = || AsmError::new(line, format!("`{directive}` offset overflows"));
         match op {
             OffsetOp::Reserve(stride) => {
@@ -2980,7 +3026,7 @@ impl FlatWalk for Walker {
             _ => None,
         };
         if let Some(Stmt::Equ(name, e) | Stmt::Set(name, e)) = binding {
-            match e.eval_with(&|s| self.consts.get(s).copied(), None, line) {
+            match evaluate(&e, &|s| self.consts.get(s).copied(), None, line) {
                 Ok(v) => {
                     self.consts.insert(name, v);
                 }
@@ -3084,17 +3130,21 @@ fn incbin_args(
         ));
     }
     let fold = |what: &str, piece: &str| -> Result<i64, AsmError> {
-        parse_value(piece, line)?
-            .eval_with(&|s| consts.get(s).copied(), None, line)
-            .map_err(|e| {
-                AsmError::new(
-                    line,
-                    format!(
-                        "`incbin` {what} must be a constant expression: {}",
-                        e.message
-                    ),
-                )
-            })
+        evaluate(
+            &parse_value(piece, line)?,
+            &|s| consts.get(s).copied(),
+            None,
+            line,
+        )
+        .map_err(|e| {
+            AsmError::new(
+                line,
+                format!(
+                    "`incbin` {what} must be a constant expression: {}",
+                    e.message
+                ),
+            )
+        })
     };
     let offset = fold("offset", pieces[0])?;
     let size = pieces.get(1).map(|p| fold("length", p)).transpose()?;
@@ -3330,6 +3380,21 @@ mod operand_parsing {
             assert!(error.message.contains("division by zero"), "{error}");
         }
         assert!(assemble_vasm(" dc.w ~~1\n").is_err());
+    }
+
+    #[test]
+    fn arithmetic_is_signed_32_bit_as_vasm_has_it() {
+        let source = " dc.l $ffffffff>>4,$80000000/32,$7fffffff+1,1<<32,-1>>64,13%6,-7//3\n\
+                      \x20dc.b $ffffffff=-1,$80000000<4,9=6<3,9!=6>3\n";
+        let mut bytes = Vec::new();
+        for value in [-1i32, -0x400_0000, i32::MIN, 0, -1, 1, -1] {
+            bytes.extend(value.to_be_bytes());
+        }
+        bytes.extend([0xff, 0xff, 0, 0xff]);
+        assert_eq!(assemble_vasm(source).expect("vasm arithmetic").bytes, bytes);
+        for source in [" dc.b 2<>3\n", " dc.b 7%0\n", "a equ 9\n dc.b a%4\n"] {
+            assert!(assemble_vasm(source).is_err(), "{source}");
+        }
     }
 
     #[test]
@@ -4749,7 +4814,7 @@ fn parse_value(raw: &str, line: usize) -> Result<Expr, AsmError> {
             compare: mos6502::Compare {
                 eq: true,
                 eq_eq: true,
-                ne_angle: true,
+                ne_angle: false,
                 ne_bang: true,
                 relational: true,
                 ordered_eq: true,

@@ -22,7 +22,8 @@ use isa::m68k::{self, EaModes, Size, Slot, ea};
 
 use super::resolve::{Base, Syms};
 use super::{
-    Opnd, canonical_condition_alias, immediate_form, match_form, reglist_mask, unknown_or_unmatched,
+    Opnd, canonical_condition_alias, immediate_form, match_form, reglist_mask,
+    unknown_or_unmatched, wrap32,
 };
 use crate::engine::{AsmError, BinOp, Expr, Warning};
 
@@ -71,12 +72,6 @@ fn value(e: &Expr, env: &Env, pc: i64) -> Value {
     let base = env.syms.base(e, env.sec);
     let val = env.syms.eval(e, pc, env.line).map_or(0, wrap32);
     Value { val, base }
-}
-
-/// A value as a 32-bit signed number, the width vasm's M68k backend computes
-/// in: `$ffffffff` is -1 and `$ffff8000` is -32768.
-fn wrap32(v: i64) -> i64 {
-    i64::from(v as i32)
 }
 
 fn fits16(v: i64) -> bool {
@@ -203,7 +198,10 @@ fn optimize_operand(op: &mut Opnd, modes: EaModes, env: &Env, pc: i64) {
             let v = value(e, env, pc);
             if v.base == Base::Abs && fits16(v.val) && modes.allows(ea::AW) {
                 *op = Opnd::AbsW(e.clone());
-            } else if modes.allows(ea::PCD) && same_section(v.base, env) && fits16(v.val - cpc) {
+            } else if modes.allows(ea::PCD)
+                && same_section(v.base, env)
+                && fits16(wrap32(v.val - cpc))
+            {
                 *op = pc_relative(e);
             }
         }
@@ -543,7 +541,7 @@ fn rules(
                 && matches!(target, Opnd::Abs(_) | Opnd::Mem { mode: 7, .. }) =>
         {
             let e = operand_expr(target).cloned().unwrap_or(Expr::Num(0));
-            let diff = val - cpc;
+            let diff = wrap32(val - cpc);
             if last_size == 0 || (diff == 0 && mnemonic == "JMP") {
                 Some(deleted())
             } else if fits16(diff) {
@@ -570,7 +568,7 @@ fn rules(
         && let Some(target) = operand_expr(&ops[0]).cloned()
     {
         let bsr = mnemonic == "BSR";
-        let diff = val - cpc;
+        let diff = wrap32(val - cpc);
         if size.is_none() && pcrelok {
             let decided = match last_size {
                 0 if diff != -2 => Some(Size::B),

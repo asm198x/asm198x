@@ -728,15 +728,20 @@ fn tokenize(
                 }
                 tokens.push(Tok::Sym(chars[start..i].iter().collect()));
             }
+            // vasm spells the remainder `%` or `//`.
+            '/' if vasm && chars.get(i + 1) == Some(&'/') => {
+                tokens.push(Tok::Mod);
+                i += 2;
+            }
             '/' => {
                 tokens.push(Tok::Slash);
                 i += 1;
             }
-            // ACME gives `%` two jobs: a binary-literal prefix where a value
-            // may begin, and modulo after a value. `Caret::Power` identifies
+            // ACME and vasm give `%` two jobs: a binary-literal prefix where a
+            // value may begin, and modulo after a value. `Caret::Power` identifies
             // ACME's expression grammar; ca65 keeps `%` prefix-only and uses
             // `.mod`, while no other shared dialect uses ACME's power ladder.
-            '%' if after_value && opts.caret == Caret::Power => {
+            '%' if after_value && (opts.caret == Caret::Power || vasm) => {
                 tokens.push(Tok::Mod);
                 i += 1;
             }
@@ -982,6 +987,9 @@ fn tokenize(
                     && (chars[i].is_ascii_alphanumeric()
                         || chars[i] == '_'
                         || chars[i] == '.'
+                        // vasm reads `a%4` as one name, so a remainder needs
+                        // `a//4` or `(a)%4`.
+                        || (vasm && chars[i] == '%')
                         // `::` binds into the name; a single `:` does not, so a
                         // trailing one is left for whatever else reads it.
                         || (opts.scoped_names
@@ -1216,12 +1224,33 @@ impl ExprParser<'_> {
     ///
     /// A dialect whose reference answers `$FF` for true gets the comparison
     /// negated here, so `Expr` evaluation stays dialect-agnostic.
+    ///
+    /// vasm puts `=` and `!=` a level looser than `<` and its kin, as C does:
+    /// `9=6<3` is `9=(6<3)`.
     fn compare(&mut self) -> Result<Expr, AsmError> {
-        let mut left = self.ladder()?;
+        if self.vasm {
+            return self.compare_level(Self::relational, |op| matches!(op, BinOp::Eq | BinOp::Ne));
+        }
+        self.compare_level(Self::ladder, |_| true)
+    }
+
+    fn relational(&mut self) -> Result<Expr, AsmError> {
+        self.compare_level(Self::ladder, |op| !matches!(op, BinOp::Eq | BinOp::Ne))
+    }
+
+    fn compare_level(
+        &mut self,
+        tighter: fn(&mut Self) -> Result<Expr, AsmError>,
+        takes: fn(BinOp) -> bool,
+    ) -> Result<Expr, AsmError> {
+        let mut left = tighter(self)?;
         while let Some(Tok::Cmp(op)) = self.tokens.get(self.pos) {
             let op = *op;
+            if !takes(op) {
+                break;
+            }
             self.pos += 1;
-            let right = self.ladder()?;
+            let right = tighter(self)?;
             let cmp = Expr::Bin(op, Box::new(left), Box::new(right));
             left = if self.compare_opts.minus_one {
                 Expr::Neg(Box::new(cmp))

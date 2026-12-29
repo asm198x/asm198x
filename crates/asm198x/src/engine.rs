@@ -34,7 +34,7 @@ pub use asm198x_ir::diagnostic::{AsmError, Warning, WarningKind};
 pub use asm198x_ir::stream::{
     ArtifactFormat, BinOp, DataRange, DeviceSpec, DiagSeverity, Expr, FIX_BITS, NexCommand,
     Operation, OutputFormat, Piece, Place, RequestedOutput, Statement, TapeKind, align_pad,
-    encoded_pieces, form, next_pc,
+    encoded_pieces, eval_binop, form, next_pc,
 };
 
 /// A file a source asked for **besides** the machine code — sjasmplus's

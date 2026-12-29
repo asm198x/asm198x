@@ -8,7 +8,7 @@ single shared implementation would have got wrong.
 
 | dialect | true is | `=` | `==` | `<>` | `!=` | `<` `>` | `<=` `>=` |
 |---|---|---|---|---|---|---|---|
-| vasm | `$FF` | ✓ | | ✓ | | ✓ | ✓ |
+| vasm | `$FF` | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ |
 | sjasmplus | `$FF` | ✓ | ✓ | ✗ | ✓ | ✓ | ✓ |
 | pasmo | `$FF` | ✓ | ✗ | ✗ | ✓ | ✓ | ✓ |
 | ca65 | `1` | ✓ | | ✓ | | ✓ | ✓ |
@@ -17,8 +17,8 @@ single shared implementation would have got wrong.
 | lwasm | `1` | ✗ | | ✓ | | ✓ | ✗ |
 
 `✗` is a form the reference **refuses**, checked rather than assumed:
-sjasmplus rejects `<>`; pasmo rejects both `==` and `<>`; lwasm rejects `=` and
-`<=`/`>=`.
+vasm and sjasmplus reject `<>`; pasmo rejects both `==` and `<>`; lwasm rejects
+`=` and `<=`/`>=`. The vasm row was corrected on 2026-12-29, against vasm 2.0f.
 
 The pasmo row was first written from a two-case probe (`=` and `<`) and the
 rest left blank, which read as "has neither". It has `!=`, `<=` and `>=`; only

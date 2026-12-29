@@ -15,6 +15,7 @@
 
 use std::collections::BTreeMap;
 
+use super::evaluate;
 use crate::engine::{AsmError, BinOp, Expr};
 
 /// How deep an `equ` may refer to other `equ`s before it is taken as circular.
@@ -143,7 +144,8 @@ impl Syms {
         if !self.is_pure_const(expr) {
             return None;
         }
-        expr.eval_with(
+        evaluate(
+            expr,
             &|s| match self.equs.get(s)?.expr {
                 Expr::Num(n) => Some(n),
                 _ => None,
@@ -242,13 +244,13 @@ impl Syms {
         if depth >= EQU_DEPTH {
             return None;
         }
-        equ.expr
-            .eval_with(
-                &|s| self.value_at(s, depth + 1, allow_addresses),
-                allow_addresses.then_some(equ.star),
-                0,
-            )
-            .ok()
+        evaluate(
+            &equ.expr,
+            &|s| self.value_at(s, depth + 1, allow_addresses),
+            allow_addresses.then_some(equ.star),
+            0,
+        )
+        .ok()
     }
 
     /// Record a binding as it appeared in the source. Capture an already
@@ -275,7 +277,7 @@ impl Syms {
     /// Fold a read-time expression without using any address, even if it
     /// would cancel out. Only definitions already in the table are visible.
     pub(super) fn read_constant(&self, expr: &Expr, line: usize) -> Result<i64, AsmError> {
-        expr.eval_with(&|name| self.source_constant(name), None, line)
+        evaluate(expr, &|name| self.source_constant(name), None, line)
     }
 
     /// Evaluate `e` with `*` reading `here`.
@@ -283,7 +285,7 @@ impl Syms {
     /// # Errors
     /// An undefined symbol, or arithmetic the expression cannot do.
     pub(super) fn eval(&self, e: &Expr, here: i64, line: usize) -> Result<i64, AsmError> {
-        e.eval_with(&|s| self.value(s), Some(here), line)
+        evaluate(e, &|s| self.value(s), Some(here), line)
     }
 
     /// Where `e` stands, read in section `sec` (which `*` belongs to).
