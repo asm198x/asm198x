@@ -11,7 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(vasm)* count a macro's arguments with NARG
+- **`NARG` in 68000 macros**, vasm's count of the arguments the current macro
+  was given. It is -1 outside a macro
+  ([#1390](https://github.com/asm198x/asm198x/pull/1390)).
+
+### Fixed
+
+- **Comments after 68000 instructions that take no operands**, such as
+  `rts back to the caller`, are now ignored, as vasm ignores them. They were
+  refused before ([#1390](https://github.com/asm198x/asm198x/pull/1390)).
 
 ## [0.0.127](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.126...asm198x-v0.0.127) - 2026-12-29
 
