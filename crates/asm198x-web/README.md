@@ -88,6 +88,69 @@ assert(Array.isArray(errors) && errors.some(error => error.severity === 'Error')
 console.log('Published package assembled the expected bytes and diagnosed invalid input');
 ```
 
+## Source listings for Z80 projects
+
+Use `assemble_project` with the root and every text include in the file map.
+The verified versions for this recipe are `@asm198x/z80@0.4.126` and
+`asm198x v0.0.126`. The successful payload has `version: 1`.
+
+- Read `debug.lines` for emitted spans. Resolve each span to
+  `result.files[span.file ?? 0]` and its one-based `span.line`. Group by file
+  and line and keep every span in emission order. A line can emit several
+  spans through statement separators or repeat expansion. An include's
+  spans belong to the included file.
+- In a flat Z80 build, `span.offset - (result.reserved_prefix ?? 0)` is the
+  byte index. Add `result.origin` to that index for the CPU address. Read
+  `span.length` bytes from `result.bytes` at that index. Data directives
+  emit spans, and assembler-inserted padding can occupy gaps between spans.
+- Read label addresses from `result.symbols` and use `debug.symbols` to
+  distinguish labels from constants. A label-only line emits no span, and
+  the symbol record gives an address without a source line. To display that
+  label on its definition line, use the source text or a language tool.
+- Match a timing record from `debug.cycles ?? []` by file ID (default 0),
+  line and offset. Use `bounds.min` and `bounds.max` when `bounds` exists.
+  Otherwise the range runs from `base` to
+  `base + page_cross + branch_taken`. Keep `branch_taken` to explain the
+  alternatives. For example, `JR NZ` takes 7 nominal T-states when the
+  branch falls through and 12 when taken.
+- A missing timing record leaves the cycle field blank. Data has no
+  instruction cost, and instructions without metadata have unavailable
+  timing. `debug.cycle_coverage` reports `full`, `partial` or `none`
+  (the last can be omitted). An explicit `bounds.max: null` gives a lower
+  bound with no finite upper bound supplied. The figures are nominal CPU
+  costs. Execution order, iteration counts and Spectrum memory contention
+  require separate evidence from execution.
+- A diagnostics array represents a failed build. Use each diagnostic's
+  `span.path` and `span.line` to mark the source, and keep any listing from
+  a previous build tied to that build.
+
+The address map comes from the same capture as the
+[Debug198x sidecar](https://github.com/debug198x/debug198x). Timing travels
+in the assembly result. The native `--listing-json` reports byte counts
+and source-line timing totals, repeating the total on each span for a line.
+The browser data can show each emitted instruction's timing separately.
+
+### Verify against Meteor Storm
+
+The [consumer fixture](tests/meteor-storm-listing.mjs) compares the published
+WASM package with the native CLI using the [pinned loading-screen
+checkpoint](https://github.com/code198x/code-samples/tree/b6d310860d45b0ccea4d1dc679ec4ea9180a2c60/sinclair-zx-spectrum/assembly/meteor-storm/checkpoints/loading-screen).
+It checks the 11,757 output bytes and 3,204 spans, including `assets.inc`,
+and checks same-line instructions, a conditional branch and an unresolved
+symbol in a small project.
+
+With Node.js 22 or newer and [asm198x v0.0.126](https://github.com/asm198x/asm198x/releases/tag/asm198x-v0.0.126)
+on your path, copy the fixture into a scratch folder and run these commands there.
+
+```sh
+npm install --save-exact @asm198x/z80@0.4.126
+git clone https://github.com/code198x/code-samples.git
+git -C code-samples checkout b6d310860d45b0ccea4d1dc679ec4ea9180a2c60
+node meteor-storm-listing.mjs code-samples/sinclair-zx-spectrum/assembly/meteor-storm/checkpoints/loading-screen
+```
+
+An optional second argument gives the path to the native executable.
+
 ## Build locally
 
 `scripts/build-npm.sh` can build the all-architecture `@asm198x/web` bundle
