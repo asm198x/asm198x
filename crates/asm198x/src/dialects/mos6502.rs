@@ -521,6 +521,16 @@ pub(crate) fn parse_expr(
     parse_expr_source(raw, line, parse_number, opts, None)
 }
 
+/// Parse vasm's punctuation and eager boolean operators with the shared ladder.
+pub(crate) fn parse_vasm_expr(
+    raw: &str,
+    line: usize,
+    parse_number: fn(&str, usize) -> Result<i64, AsmError>,
+    opts: ExprOpts,
+) -> Result<Expr, AsmError> {
+    parse_expr_with_syntax(raw, line, parse_number, opts, None, true)
+}
+
 pub(crate) fn parse_expr_source(
     raw: &str,
     line: usize,
@@ -528,7 +538,18 @@ pub(crate) fn parse_expr_source(
     opts: ExprOpts,
     source: Option<&dyn ExprSource>,
 ) -> Result<Expr, AsmError> {
-    let tokens = tokenize(raw, line, parse_number, opts, source)?;
+    parse_expr_with_syntax(raw, line, parse_number, opts, source, false)
+}
+
+fn parse_expr_with_syntax(
+    raw: &str,
+    line: usize,
+    parse_number: fn(&str, usize) -> Result<i64, AsmError>,
+    opts: ExprOpts,
+    source: Option<&dyn ExprSource>,
+    vasm: bool,
+) -> Result<Expr, AsmError> {
+    let tokens = tokenize(raw, line, parse_number, opts, source, vasm)?;
     if tokens.is_empty() {
         return Err(AsmError::new(line, "expected a value"));
     }
@@ -543,6 +564,7 @@ pub(crate) fn parse_expr_source(
         compare_opts: opts.compare,
         logical: opts.logical,
         logical_not_tight: opts.logical_not_tight,
+        vasm,
     };
     let expr = parser.expr()?;
     if parser.pos != parser.tokens.len() {
@@ -633,6 +655,7 @@ fn tokenize(
     parse_number: fn(&str, usize) -> Result<i64, AsmError>,
     opts: ExprOpts,
     source: Option<&dyn ExprSource>,
+    vasm: bool,
 ) -> Result<Vec<Tok>, AsmError> {
     let chars: Vec<char> = raw.chars().collect();
     let mut tokens = Vec::new();
@@ -773,7 +796,7 @@ fn tokenize(
                 tokens.push(Tok::Cmp(BinOp::Ne));
                 i += 2;
             }
-            '&' if opts.logical && chars.get(i + 1) == Some(&'&') => {
+            '&' if (opts.logical || vasm) && chars.get(i + 1) == Some(&'&') => {
                 tokens.push(Tok::LogAnd);
                 i += 2;
             }
@@ -818,7 +841,7 @@ fn tokenize(
                 tokens.push(Tok::And);
                 i += 1;
             }
-            '|' if opts.logical && chars.get(i + 1) == Some(&'|') => {
+            '|' if (opts.logical || vasm) && chars.get(i + 1) == Some(&'|') => {
                 tokens.push(Tok::LogOr);
                 i += 2;
             }
@@ -826,11 +849,15 @@ fn tokenize(
                 tokens.push(Tok::Or);
                 i += 1;
             }
-            '~' if opts.logical => {
+            '~' if vasm && after_value => {
+                tokens.push(Tok::Xor);
+                i += 1;
+            }
+            '~' if opts.logical || vasm => {
                 tokens.push(Tok::BitNot);
                 i += 1;
             }
-            '!' if opts.logical => {
+            '!' if opts.logical || (vasm && !after_value) => {
                 tokens.push(Tok::LogNot);
                 i += 1;
             }
@@ -1053,6 +1080,7 @@ struct ExprParser<'a> {
     /// ca65's logical layer — see [`ExprOpts::logical`].
     logical: bool,
     logical_not_tight: bool,
+    vasm: bool,
 }
 
 impl ExprParser<'_> {
@@ -1069,8 +1097,8 @@ impl ExprParser<'_> {
     // `1`. Below it, `.or` is looser than `.and`/`.xor`, which are looser
     // than the comparisons.
     //
-    // Off in every other dialect: `!` is bitwise OR in vasm, and `.and` is an
-    // ordinary symbol in a dialect that has never heard of it.
+    // vasm shares the symbolic AND and OR precedence, with eager evaluation
+    // and its own true value. Its keyword-like symbols remain ordinary names.
 
     fn logical_not(&mut self) -> Result<Expr, AsmError> {
         if self.logical
@@ -1085,17 +1113,17 @@ impl ExprParser<'_> {
 
     fn logical_or(&mut self) -> Result<Expr, AsmError> {
         let mut left = self.logical_and()?;
-        while self.logical && matches!(self.tokens.get(self.pos), Some(Tok::LogOr)) {
+        while matches!(self.tokens.get(self.pos), Some(Tok::LogOr)) {
             self.pos += 1;
             let right = self.logical_and()?;
-            left = Expr::Bin(BinOp::LogOr, Box::new(left), Box::new(right));
+            left = self.boolean_bin(BinOp::LogOr, left, right);
         }
         Ok(left)
     }
 
     fn logical_and(&mut self) -> Result<Expr, AsmError> {
         let mut left = self.compare()?;
-        while self.logical {
+        loop {
             let op = match self.tokens.get(self.pos) {
                 Some(Tok::LogAnd) => BinOp::LogAnd,
                 Some(Tok::LogXor) => BinOp::LogXor,
@@ -1103,9 +1131,28 @@ impl ExprParser<'_> {
             };
             self.pos += 1;
             let right = self.compare()?;
-            left = Expr::Bin(op, Box::new(left), Box::new(right));
+            left = self.boolean_bin(op, left, right);
         }
         Ok(left)
+    }
+
+    fn boolean_bin(&self, op: BinOp, left: Expr, right: Expr) -> Expr {
+        if !self.vasm {
+            return Expr::Bin(op, Box::new(left), Box::new(right));
+        }
+        // Unlike the shared logical nodes, these must run both sides and
+        // return -1 for true. Normalize, combine eagerly, then negate.
+        let truth = |expr| Expr::Bin(BinOp::Ne, Box::new(expr), Box::new(Expr::Num(0)));
+        let bits = if op == BinOp::LogAnd {
+            BinOp::And
+        } else {
+            BinOp::Or
+        };
+        Expr::Neg(Box::new(Expr::Bin(
+            bits,
+            Box::new(truth(left)),
+            Box::new(truth(right)),
+        )))
     }
 
     /// The dialect's arithmetic ladder, below any comparison.
@@ -1358,6 +1405,21 @@ impl ExprParser<'_> {
     }
 
     fn unary(&mut self) -> Result<Expr, AsmError> {
+        if self.vasm {
+            // One prefix at a time. vasm accepts ~(-1) but refuses ~-1.
+            let wrap = match self.tokens.get(self.pos) {
+                Some(Tok::Plus) => {
+                    self.pos += 1;
+                    return self.atom();
+                }
+                Some(Tok::Minus) => Expr::Neg,
+                Some(Tok::BitNot) => Expr::BitNot,
+                Some(Tok::LogNot) => Expr::LogNot,
+                _ => return self.atom(),
+            };
+            self.pos += 1;
+            return Ok(wrap(Box::new(self.atom()?)));
+        }
         if self.logical_not_tight && matches!(self.tokens.get(self.pos), Some(Tok::LogNot)) {
             self.pos += 1;
             return Ok(Expr::LogNot(Box::new(self.unary()?)));

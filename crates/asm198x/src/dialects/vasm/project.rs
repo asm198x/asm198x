@@ -11,8 +11,8 @@ use std::collections::BTreeMap;
 use crate::ast::Item;
 
 use super::{
-    AsmError, Counters, Expr, Line, Stmt, bake_reptn, eval, parse_value, resolve_counter_symbols,
-    split_first_word, split_operands,
+    AsmError, Counters, Expr, Line, Stmt, Syms, bake_reptn, eval, parse_value,
+    resolve_counter_symbols, split_first_word, split_operands,
 };
 
 /// Project the semantic [`Program`](crate::ast::Program) into the assembler's
@@ -31,7 +31,7 @@ use super::{
 /// unknown-directive rejection.
 pub(super) fn lines_from_program(program: &crate::ast::Program) -> Result<Vec<Line>, AsmError> {
     let mut out = Vec::new();
-    let mut env = BTreeMap::new();
+    let mut env = Syms::new(Vec::new());
     let mut counters = Counters::default();
     for node in &program.nodes {
         if matches!(
@@ -166,7 +166,7 @@ fn mentions_pc(e: &Expr) -> bool {
 fn project_one_line(
     node: &crate::ast::Node,
     out: &mut Vec<Line>,
-    env: &mut BTreeMap<String, i64>,
+    env: &mut Syms,
     counters: &mut Counters,
 ) -> Result<(), AsmError> {
     {
@@ -208,21 +208,31 @@ fn project_one_line(
         // reads -1, which is vasm's own answer: `dc.b REPTN` emits $FF.
         bake_reptn(&mut kind, -1);
         let line = node.span.line as usize;
-        let kind = match kind {
+        let kind = match resolve_counter_symbols(kind, counters) {
             Stmt::Offset(op, directive, expr) => counters
-                .lower(op, &directive, &expr, label.as_deref(), env, line)
+                .lower(
+                    op,
+                    &directive,
+                    &expr,
+                    label.as_deref(),
+                    |name| env.source_constant(name),
+                    line,
+                )
                 .map_err(|e| AsmError::at(node.span.clone(), e.message))?,
-            other => resolve_counter_symbols(other, counters),
-        };
-        // Bind an `equ` or `set` as it is projected, so a later condition
-        // folds against what a **taken** branch bound and nothing an untaken
-        // one held.
-        if let Stmt::Equ(name, e) | Stmt::Set(name, e) = &kind {
-            if let Ok(v) = e.eval_with(&|s| env.get(s).copied(), None, line) {
-                env.insert(name.clone(), v);
-            } else {
-                env.remove(name);
+            Stmt::Cnop(offset, alignment) => {
+                let fold = |expr: &Expr| {
+                    env.read_constant(expr, line)
+                        .map(Expr::Num)
+                        .map_err(|_| AsmError::at(node.span.clone(), "expression must be constant"))
+                };
+                Stmt::Cnop(fold(&offset)?, fold(&alignment)?)
             }
+            other => other,
+        };
+        // Only the definitions reached in source order can feed a read-time
+        // directive, including those supplied by a taken branch or an include.
+        if let Stmt::Equ(name, e) | Stmt::Set(name, e) = &kind {
+            env.bind_source_constant(name, e, line);
         }
         out.push(Line {
             line,
