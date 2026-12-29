@@ -34,7 +34,7 @@ use crate::source::{SourceLoader, SourceMap};
 use crate::span::FileId;
 
 mod project;
-use project::{REPTN, lines_from_program};
+use project::{NARG, REPTN, lines_from_program};
 mod hunk;
 mod live;
 use hunk::{HunkKind, MemFlag, Reloc, SecOut, serialize_hunkexe};
@@ -3398,6 +3398,29 @@ mod operand_parsing {
     }
 
     #[test]
+    fn narg_is_the_innermost_macros_argument_count() {
+        let source = "n macro\n dc.b NARG\n endm\n\
+                      m macro\n n 1,2,3\n ifne NARG-2\n dc.b NARG\n endc\n endm\n\
+                      \x20m 7\n m 7,8\n dc.b NARG\n ifd NARG\n dc.b 5\n endc\n";
+        assert_eq!(
+            assemble_vasm(source).expect("NARG").bytes,
+            [3, 1, 3, 0xff, 5]
+        );
+        for name in ["NARG", "REPTN"] {
+            let error = assemble_vasm(&format!("{name} equ 5\n")).expect_err("reserved");
+            assert!(error.message.contains("a symbol vasm defines"), "{error}");
+        }
+    }
+
+    #[test]
+    fn an_instruction_with_no_operands_takes_a_comment() {
+        for source in [" rts back\n", " rts #5,d0\n", " rts don't care\n"] {
+            assert_eq!(assemble_vasm(source).expect(source).bytes, [0x4e, 0x75]);
+        }
+        assert!(assemble_vasm(" stop comment\n").is_err());
+    }
+
+    #[test]
     fn section_rejects_an_unknown_type() {
         for kind in ["foo", "chip", "code_cjunk"] {
             let source = format!(" section name,{kind}\n dc.b 1\n");
@@ -3666,63 +3689,65 @@ mod end_directive {
 /// current at their line, so they always agree. The reader applies this to
 /// each statement inline (the labels themselves are resolved as symbols are
 /// built), so the tree carries fully-qualified statements.
-/// Substitute `REPTN` for this pass's value in every expression a statement
+/// Substitute the current value of `REPTN` or `NARG` in every expression a statement
 /// holds — the same walk `qualify_stmt` makes, for the same reason acme's and
-/// ca65's loop variables are baked: the value differs on every iteration, and a
+/// ca65's loop variables are baked: the value differs on every pass or call, and a
 /// symbol resolves once, later, against one table.
 ///
-/// Applied to **every** projected statement, not only those inside a `rept`,
-/// because vasm answers `REPTN` outside one with **-1** rather than leaving it
+/// Applied to **every** projected statement, not only those inside a `rept` or a
+/// macro, because vasm answers either name outside one with **-1** rather than leaving it
 /// undefined — `dc.b REPTN` at the top level emits `$FF`.
-fn bake_reptn(kind: &mut Stmt, value: i64) {
+fn bake_symbol(kind: &mut Stmt, name: &str, value: i64) {
     match kind {
         // A file name is not an expression.
         Stmt::Output(_) | Stmt::Nothing | Stmt::End => {}
         Stmt::Equ(_, e) | Stmt::Set(_, e) | Stmt::Org(e) | Stmt::Offset(_, _, e) => {
-            bake_reptn_expr(e, value);
+            bake_expr(e, name, value);
         }
-        Stmt::Dc(_, items) => items.iter_mut().for_each(|e| bake_reptn_expr(e, value)),
-        Stmt::Ds(_, count) => bake_reptn_expr(count, value),
+        Stmt::Dc(_, items) => items.iter_mut().for_each(|e| bake_expr(e, name, value)),
+        Stmt::Align(e) | Stmt::Assert(e, _) => bake_expr(e, name, value),
+        Stmt::Cnop(offset, alignment) => {
+            bake_expr(offset, name, value);
+            bake_expr(alignment, name, value);
+        }
+        Stmt::Ds(_, count) => bake_expr(count, name, value),
         Stmt::Dcb(_, count, v) => {
-            bake_reptn_expr(count, value);
-            bake_reptn_expr(v, value);
+            bake_expr(count, name, value);
+            bake_expr(v, name, value);
         }
-        Stmt::Insn { operands, .. } => operands.iter_mut().for_each(|o| bake_reptn_opnd(o, value)),
+        Stmt::Insn { operands, .. } => operands.iter_mut().for_each(|o| bake_opnd(o, name, value)),
         Stmt::Empty
         | Stmt::Even
         | Stmt::Section(..)
-        | Stmt::Align(_)
-        | Stmt::Cnop(..)
         | Stmt::Fail(_)
-        | Stmt::Assert(..)
         | Stmt::Echo(_)
         | Stmt::Visible(_)
         | Stmt::Raw(_) => {}
     }
 }
 
-fn bake_reptn_opnd(op: &mut Opnd, value: i64) {
+fn bake_opnd(op: &mut Opnd, name: &str, value: i64) {
     match op {
         Opnd::Abs(e) | Opnd::AbsW(e) | Opnd::AbsL(e) | Opnd::Imm(e) | Opnd::Idx { disp: e, .. } => {
-            bake_reptn_expr(e, value)
+            bake_expr(e, name, value)
         }
-        Opnd::Mem { disp: Some(e), .. } => bake_reptn_expr(e, value),
+        Opnd::Mem { disp: Some(e), .. } => bake_expr(e, name, value),
         _ => {}
     }
 }
 
-fn bake_reptn_expr(e: &mut Expr, value: i64) {
+fn bake_expr(e: &mut Expr, name: &str, value: i64) {
     match e {
-        Expr::Sym(name) if name == REPTN => *e = Expr::Num(value),
+        Expr::Sym(sym) if sym == name => *e = Expr::Num(value),
         Expr::Lo(i)
         | Expr::Hi(i)
         | Expr::Bank(i)
         | Expr::Neg(i)
         | Expr::BitNot(i)
-        | Expr::LogNot(i) => bake_reptn_expr(i, value),
+        | Expr::LogNot(i) => bake_expr(i, name, value),
         Expr::Bin(_, l, r) => {
-            bake_reptn_expr(l, value);
-            bake_reptn_expr(r, value);
+            bake_expr(l, name, value);
+            bake_expr(r, name, value);
         }
         _ => {}
     }
@@ -4139,6 +4164,12 @@ fn parse_op(
     line: usize,
     warn: impl FnMut(&str),
 ) -> Result<Stmt, AsmError> {
+    if let Some(name @ (NARG | REPTN)) = label.as_deref() {
+        return Err(AsmError::new(
+            line,
+            format!("`{name}` is a symbol vasm defines"),
+        ));
+    }
     if rest.is_empty() {
         return Ok(Stmt::Empty);
     }
@@ -4321,7 +4352,12 @@ fn parse_op(
         ));
     }
     let mut trailing_immediate_suffix = false;
-    let operands = if args.trim().is_empty() {
+    // vasm reads nothing after an instruction that takes no operands, so what
+    // follows is a comment: `rts back to the caller`.
+    let takes_none = m68k::SET
+        .instruction(&mnemonic)
+        .is_some_and(|insn| insn.forms.iter().all(|form| form.operands.is_empty()));
+    let operands = if args.trim().is_empty() || takes_none {
         Vec::new()
     } else {
         split_operands(args)

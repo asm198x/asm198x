@@ -76,6 +76,14 @@ pub(crate) trait LiveSource {
     /// The innermost repetition's pass is over.
     fn end_pass(&mut self) {}
 
+    /// A macro given `arguments` arguments is about to be read.
+    fn begin_macro(&mut self, arguments: usize) {
+        let _ = arguments;
+    }
+
+    /// The innermost macro's body is over.
+    fn end_macro(&mut self) {}
+
     /// Act on the nodes the walk holds from `from` onwards, just read. True if
     /// one of them ends the assembly.
     fn accept(&mut self, from: usize) -> Result<bool, AsmError>;
@@ -299,8 +307,11 @@ impl<D: LiveSource> Reader<'_, D> {
     }
 
     fn call(&mut self, line: &SourceLine, file: FileId) -> Result<bool, AsmError> {
-        let body = self.expand(line, file).map_err(|e| line.stamp(e, file))?;
-        self.read_nested(&body, file, false)
+        let (body, given) = self.expand(line, file).map_err(|e| line.stamp(e, file))?;
+        self.dialect.begin_macro(given);
+        let ended = self.read_nested(&body, file, false);
+        self.dialect.end_macro();
+        ended
     }
 
     fn keyword(&mut self, line: &str) -> Option<BlockKw> {
@@ -402,8 +413,13 @@ impl<D: LiveSource> Reader<'_, D> {
         Ok(false)
     }
 
-    /// The lines a macro call stands for. A call among them is still a call.
-    fn expand(&mut self, call: &SourceLine, file: FileId) -> Result<Vec<SourceLine>, AsmError> {
+    /// The lines a macro call stands for, and how many arguments it was given.
+    /// A call among them is still a call.
+    fn expand(
+        &mut self,
+        call: &SourceLine,
+        file: FileId,
+    ) -> Result<(Vec<SourceLine>, usize), AsmError> {
         let at = call.origin.line;
         if call.origin.frames.len() >= MAX_MACRO_DEPTH {
             let name = &call.origin.frames[0].macro_name;
@@ -421,7 +437,7 @@ impl<D: LiveSource> Reader<'_, D> {
             at,
             &mut self.macros,
         )?;
-        Ok(expanded
+        let lines = expanded
             .text
             .lines()
             .zip(expanded.origins)
@@ -432,7 +448,8 @@ impl<D: LiveSource> Reader<'_, D> {
                     origin,
                 }
             })
-            .collect())
+            .collect();
+        Ok((lines, expanded.given))
     }
 
     /// Read an ordinary line into the program, and any file it names. True if

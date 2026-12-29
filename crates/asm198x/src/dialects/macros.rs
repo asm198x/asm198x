@@ -275,6 +275,8 @@ pub(crate) struct LineOrigin {
 pub(crate) struct Expanded {
     pub(crate) text: String,
     pub(crate) origins: Vec<LineOrigin>,
+    /// How many arguments the last call expanded was given.
+    pub(crate) given: usize,
     /// Arguments of a single live invocation, available to embedded Lua.
     #[cfg(feature = "lua")]
     pub(crate) arguments: std::collections::BTreeMap<String, String>,
@@ -623,6 +625,7 @@ fn expand_at_inner<S: MacroSyntax>(
 
     // Pass 1 — take the definitions out, keep everything else with its origin.
     let mut body: Vec<(LineOrigin, String)> = Vec::with_capacity(lines.len());
+    let mut last_given = 0;
     let mut i = 0;
     while i < lines.len() {
         let raw = lines[i];
@@ -686,6 +689,7 @@ fn expand_at_inner<S: MacroSyntax>(
                 ));
             };
             let given = args.len();
+            last_given = given;
             let args = syntax
                 .fit_arguments(&name, &def.params, args)
                 .map_err(|msg| AsmError::new(origin.line, msg))?;
@@ -793,6 +797,7 @@ fn expand_at_inner<S: MacroSyntax>(
     Ok(Expanded {
         text,
         origins,
+        given: last_given,
         #[cfg(feature = "lua")]
         arguments,
     })

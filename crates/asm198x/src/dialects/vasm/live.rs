@@ -3,9 +3,9 @@
 
 use std::collections::BTreeSet;
 
-use super::project::{REPTN, fold_vasm_condition};
+use super::project::{NARG, REPTN, fold_vasm_condition};
 use super::{
-    Stmt, VASM_SEMANTICS, VasmMacros, Walker, Warning, bake_reptn, eval, operand_field,
+    Stmt, VASM_SEMANTICS, VasmMacros, Walker, Warning, bake_symbol, eval, operand_field,
     parse_value, split_comment, split_first_word,
 };
 use crate::ast::{Item, Program};
@@ -20,6 +20,8 @@ pub(super) struct Vasm {
     w: Walker,
     /// The counters of the repetitions being read, innermost last.
     reptn: Vec<i64>,
+    /// The argument counts of the macros being read, innermost last.
+    narg: Vec<i64>,
     /// Labels bound so far, which `ifd` sees as it does an `equ`.
     labels: BTreeSet<String>,
 }
@@ -27,6 +29,7 @@ pub(super) struct Vasm {
 /// Read one source, leaving its includes unresolved.
 pub(super) fn read_source(source: &str, warnings: &mut Vec<Warning>) -> Result<Program, AsmError> {
     let mut vasm = Vasm::default();
+    vasm.set_arguments();
     live::read_source(&mut vasm, source)?;
     warnings.append(&mut vasm.w.warnings);
     Ok(vasm.w.finish(source.lines().count() as u32))
@@ -40,6 +43,7 @@ pub(super) fn read_files(
     warnings: &mut Vec<Warning>,
 ) -> Result<Program, AsmError> {
     let mut vasm = Vasm::default();
+    vasm.set_arguments();
     vasm.w.spaces = spaces;
     live::read_files(&mut vasm, map, loader)?;
     warnings.append(&mut vasm.w.warnings);
@@ -52,6 +56,16 @@ impl Vasm {
     /// `REPTN`: the innermost repetition's counter, or -1 outside them all.
     fn counter(&self) -> i64 {
         self.reptn.last().copied().unwrap_or(-1)
+    }
+
+    /// `NARG`: the innermost macro's argument count, or -1 outside them all.
+    fn arguments(&self) -> i64 {
+        self.narg.last().copied().unwrap_or(-1)
+    }
+
+    fn set_arguments(&mut self) {
+        let arguments = self.arguments();
+        self.w.consts.insert(NARG.to_string(), arguments);
     }
 
     fn set_counter(&mut self) {
@@ -120,8 +134,19 @@ impl LiveSource for Vasm {
         self.set_counter();
     }
 
+    /// vasm counts no further than the nine a body can name, as `\#` does.
+    fn begin_macro(&mut self, arguments: usize) {
+        self.narg.push(arguments.min(9) as i64);
+        self.set_arguments();
+    }
+
+    fn end_macro(&mut self) {
+        self.narg.pop();
+        self.set_arguments();
+    }
+
     fn accept(&mut self, from: usize) -> Result<bool, AsmError> {
-        let counter = self.counter();
+        let (counter, arguments) = (self.counter(), self.arguments());
         let mut ended = false;
         for node in &mut self.w.nodes[from..] {
             if let Some(label) = &node.label {
@@ -131,9 +156,10 @@ impl LiveSource for Vasm {
                 && let Some(stmt) = native.as_any().downcast_ref::<Stmt>()
             {
                 ended |= matches!(stmt, Stmt::End);
-                if !self.reptn.is_empty() {
+                if !self.reptn.is_empty() || !self.narg.is_empty() {
                     let mut stmt = stmt.clone();
-                    bake_reptn(&mut stmt, counter);
+                    bake_symbol(&mut stmt, REPTN, counter);
+                    bake_symbol(&mut stmt, NARG, arguments);
                     *native = Box::new(stmt);
                 }
             }
