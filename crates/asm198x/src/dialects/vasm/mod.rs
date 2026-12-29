@@ -2847,7 +2847,7 @@ impl FlatWalk for Walker {
         file: FileId,
     ) -> Result<Option<DirectiveLine>, AsmError> {
         use crate::ast::{Comment, Node, Scope, Span, Symbol, Trivia};
-        let (code, comment) = split_comment(raw);
+        let (code, comment, unclosed_quote) = split_comment(raw);
         if code.trim().is_empty() {
             if let Some(text) = comment {
                 self.pending_leading.push(Comment {
@@ -2954,7 +2954,15 @@ impl FlatWalk for Walker {
         // now-current scope, then store it in the node as the family-owned native
         // payload (the assembler reads it back). An `equ`/`=` reports
         // `inline_label`, so emit keeps its label on the operation's line.
-        let mut stmt = parse_op(&label, operation, line)?;
+        let mut stmt = parse_op(&label, operation, line, |message| {
+            self.warnings
+                .push(Warning::new(line, message).in_file(file));
+        })?;
+        let source = if unclosed_quote && matches!(stmt, Stmt::Dc(..)) {
+            rest
+        } else {
+            rest.trim_end()
+        };
         qualify_stmt(&mut stmt, &self.scope);
         // Keep the folds needed for an incbin window during the include walk.
         // Projection recomputes the bindings in the selected statement stream.
@@ -3010,7 +3018,7 @@ impl FlatWalk for Walker {
                 operand_span: None,
                 label: symbol,
                 item: Some(crate::ast::Item::Native(Box::new(stmt))),
-                source: rest.trim().to_string(),
+                source: source.to_string(),
                 span,
                 trivia,
             }),
@@ -3117,9 +3125,10 @@ fn stamp(e: AsmError, s: &Line) -> AsmError {
 /// trivia — a `*`-column-0 line is a whole-line comment, otherwise the text from
 /// the first `;` outside a single- or double-quoted literal. In particular,
 /// `#';'` is an immediate character value, not the start of a comment (#404).
-fn split_comment(line: &str) -> (&str, Option<&str>) {
+/// The last field tells the formatter to keep whitespace inside an open quote.
+fn split_comment(line: &str) -> (&str, Option<&str>, bool) {
     if line.starts_with('*') {
-        return ("", Some(line.trim_end()));
+        return ("", Some(line.trim_end()), false);
     }
     let mut quote = None;
     for (i, ch) in line.char_indices() {
@@ -3132,25 +3141,26 @@ fn split_comment(line: &str) -> (&str, Option<&str>) {
             continue;
         }
         if ch == ';' && quote.is_none() {
-            return (&line[..i], Some(line[i..].trim_end()));
+            return (&line[..i], Some(line[i..].trim_end()), false);
         }
     }
-    (line, None)
+    (line, None, quote.is_some())
 }
 
 /// vasm 2.0f stops the operand list at unquoted whitespace, except after a
 /// comma separating operands. A comma inside an address does not qualify.
 /// Retain the uncut operation on the AST node for the formatter.
 fn operand_field(operation: &str, spaces: bool) -> (&str, &str) {
-    let operation = operation.trim_end();
-    let (_, args) = split_first_word(operation);
+    let (word, args) = split_word_keep_end(operation);
     if spaces || args.is_empty() {
         return (operation, "");
     }
     let mut quote = None;
     let mut depth = 0usize;
     let mut after_comma = false;
-    for (i, ch) in args.char_indices() {
+    let byte_data = word.eq_ignore_ascii_case("dc.b");
+    let mut chars = args.char_indices().peekable();
+    while let Some((i, ch)) = chars.next() {
         if let Some(delimiter) = quote {
             if ch == delimiter {
                 quote = None;
@@ -3163,6 +3173,22 @@ fn operand_field(operation: &str, spaces: bool) -> (&str, &str) {
             }
             let offset = operation.len() - args.len() + i;
             return (&operation[..offset], args[i..].trim_start());
+        }
+        // A byte string is read before the normal expression parser. Its
+        // delimiter may be followed by whitespace before the next comma.
+        if byte_data
+            && (i == 0 || after_comma)
+            && matches!(ch, '\'' | '"')
+            && let (text, Some(used)) = scan_quoted(&args[i..])
+            && text.len() != 1
+        {
+            let tail = args[i + used..].trim_start();
+            if !tail.starts_with(',') {
+                return (operation, "");
+            }
+            while chars.next_if(|(at, _)| *at < i + used).is_some() {}
+            after_comma = true;
+            continue;
         }
         match ch {
             '\'' | '"' => quote = Some(ch),
@@ -3183,15 +3209,15 @@ mod comment_scanning {
     fn semicolons_inside_literals_are_not_comments() {
         assert_eq!(
             split_comment(" move.b #';',(a0)+"),
-            (" move.b #';',(a0)+", None)
+            (" move.b #';',(a0)+", None, false)
         );
         assert_eq!(
             split_comment(" dc.b \"a;b\" ; real comment"),
-            (" dc.b \"a;b\" ", Some("; real comment"))
+            (" dc.b \"a;b\" ", Some("; real comment"), false)
         );
         assert_eq!(
             split_comment(" move.b #';',(a0)+ ; copy delimiter"),
-            (" move.b #';',(a0)+ ", Some("; copy delimiter"))
+            (" move.b #';',(a0)+ ", Some("; copy delimiter"), false)
         );
     }
 
@@ -3239,6 +3265,58 @@ mod operand_parsing {
         }
         assert!(assemble_vasm(" move.w @8(a2),d0\n").is_err());
         assert!(assemble_vasm(" and.w #1+(pc),d1\n").is_err());
+    }
+
+    #[test]
+    fn quoted_data_recovers_like_vasm_2_0f() {
+        // Measured with vasmm68k_mot 2.0f -Fbin.
+        for (source, expected, message) in [
+            (" dc.b 'it's',0\n", &b"it"[..], "garbage at end of line"),
+            (" dc.b 'ABC'+1,7\n", &b"ABC"[..], "garbage at end of line"),
+            (" dc.b 'A'x\n", &b"A"[..], "trailing garbage in operand"),
+            (
+                " dc.l 'ABCDE'\n",
+                &b"ABCD"[..],
+                "trailing garbage in operand",
+            ),
+            (" dc.l 'AB\n", &b"\0\0AB"[..], "' expected"),
+            (
+                " dc.b 'A'x,7\n",
+                &b"A\x07"[..],
+                "trailing garbage in operand",
+            ),
+            (
+                " dc.l 'ABCDE'+1,7\n",
+                &b"ABCD\0\0\0\x07"[..],
+                "trailing garbage in operand",
+            ),
+            (
+                " dc.b 1,'AB' text,7\n",
+                &b"\x01AB"[..],
+                "garbage at end of line",
+            ),
+            (" dc.l 'AB \n", &b"\0AB "[..], "' expected"),
+        ] {
+            let result = crate::assemble_vasm_warned(source).expect(source);
+            assert_eq!(result.bytes, expected, "{source}");
+            let [warning] = result.warnings.as_slice() else {
+                panic!("expected one warning for {source}: {:?}", result.warnings);
+            };
+            assert_eq!(warning.line, 1);
+            assert_eq!(warning.message, message, "{source}");
+        }
+
+        let formatted = crate::format_vasm("label: dc.l 'AB \n").expect("format data");
+        let result = crate::assemble_vasm_warned(&formatted).expect("assemble formatted data");
+        assert_eq!(result.bytes, b"\0AB ");
+        assert_eq!(result.warnings[0].message, "' expected");
+
+        let result = crate::assemble_vasm_warned(" dc.b 'AB' ,7,'A'+1\n")
+            .expect("assemble valid quoted data");
+        assert_eq!(result.bytes, b"AB\x07B");
+        assert!(result.warnings.is_empty());
+        assert!(assemble_vasm(" dc.b 'A'+\n").is_err());
+        assert!(assemble_vasm(" dc.w 'ABCDE'\n").is_err());
     }
 
     #[test]
@@ -3573,15 +3651,22 @@ fn qualify_expr(e: &mut Expr, scope: &str) {
 
 fn split_label(code: &str, line: usize) -> Result<(Option<String>, &str), AsmError> {
     if code.starts_with([' ', '\t']) {
-        return Ok((None, code.trim()));
+        return Ok((None, code.trim_start()));
     }
-    let trimmed = code.trim();
-    let (word, rest) = split_first_word(trimmed);
+    let (word, rest) = split_word_keep_end(code);
     let name = word.strip_suffix(':').unwrap_or(word);
     if !is_ident(name) {
         return Err(AsmError::new(line, format!("invalid label `{name}`")));
     }
     Ok((Some(name.to_string()), rest))
+}
+
+/// Split a word from its arguments without removing whitespace in an unclosed
+/// quoted value at the end of the line.
+fn split_word_keep_end(code: &str) -> (&str, &str) {
+    let code = code.trim_start();
+    let end = code.find(char::is_whitespace).unwrap_or(code.len());
+    (&code[..end], code[end..].trim_start())
 }
 
 /// What this dialect accepts beyond the 68000 instruction set.
@@ -3914,7 +3999,12 @@ fn resolve_counter_symbols(stmt: Stmt, counters: &Counters) -> Stmt {
     }
 }
 
-fn parse_op(label: &Option<String>, rest: &str, line: usize) -> Result<Stmt, AsmError> {
+fn parse_op(
+    label: &Option<String>,
+    rest: &str,
+    line: usize,
+    warn: impl FnMut(&str),
+) -> Result<Stmt, AsmError> {
     if rest.is_empty() {
         return Ok(Stmt::Empty);
     }
@@ -4072,7 +4162,8 @@ fn parse_op(label: &Option<String>, rest: &str, line: usize) -> Result<Stmt, Asm
             "dcb" => parse_dcb(suffix, args, line),
             "dc" => {
                 let size = data_size(suffix, line)?;
-                Ok(Stmt::Dc(size, parse_data_list(size, args, line)?))
+                let (_, args) = split_word_keep_end(rest);
+                Ok(Stmt::Dc(size, parse_data_list(size, args, line, warn)?))
             }
             "ds" => Ok(Stmt::Ds(data_size(suffix, line)?, parse_value(args, line)?)),
             other => Err(AsmError::new(
@@ -4596,8 +4687,9 @@ fn parse_number(raw: &str, line: usize) -> Result<i64, AsmError> {
 
 /// Read the quoted text `s` starts with: its bytes, and how much of `s` it
 /// takes up. Either quote opens it and the same one closes it; two together
-/// inside stand for one. A backslash is only a backslash.
-fn read_quoted(s: &str, line: usize) -> Result<(Vec<u8>, usize), AsmError> {
+/// inside stand for one. A backslash is only a backslash. An unclosed
+/// literal returns the collected bytes without an end offset.
+fn scan_quoted(s: &str) -> (Vec<u8>, Option<usize>) {
     let bytes = s.as_bytes();
     let quote = bytes[0];
     let mut text = Vec::new();
@@ -4606,16 +4698,13 @@ fn read_quoted(s: &str, line: usize) -> Result<(Vec<u8>, usize), AsmError> {
         i += 1;
         if byte == quote {
             if bytes.get(i) != Some(&quote) {
-                return Ok((text, i));
+                return (text, Some(i));
             }
             i += 1;
         }
         text.push(byte);
     }
-    Err(AsmError::new(
-        line,
-        format!("missing `{}` at the end of `{s}`", char::from(quote)),
-    ))
+    (text, None)
 }
 
 /// Write each quoted constant in an expression as the number it stands for:
@@ -4624,7 +4713,14 @@ fn quoted_numbers(raw: &str, line: usize) -> Result<Cow<'_, str>, AsmError> {
     let mut out = String::new();
     let mut rest = raw;
     while let Some(at) = rest.find(['\'', '"']) {
-        let (text, used) = read_quoted(&rest[at..], line)?;
+        let (text, used) = scan_quoted(&rest[at..]);
+        let used = used.ok_or_else(|| {
+            let quote = char::from(rest.as_bytes()[at]);
+            AsmError::new(
+                line,
+                format!("missing `{quote}` at the end of `{}`", &rest[at..]),
+            )
+        })?;
         if text.len() > 4 {
             return Err(AsmError::new(
                 line,
@@ -4649,60 +4745,85 @@ fn quoted_numbers(raw: &str, line: usize) -> Result<Cow<'_, str>, AsmError> {
 
 /// The values a `dc` lists. In a `dc.b`, quoted text is a byte for each
 /// character; one character alone may begin an expression instead.
-fn parse_data_list(size: DataSize, rest: &str, line: usize) -> Result<Vec<Expr>, AsmError> {
-    let rest = rest.trim();
+fn parse_data_list(
+    size: DataSize,
+    rest: &str,
+    line: usize,
+    mut warn: impl FnMut(&str),
+) -> Result<Vec<Expr>, AsmError> {
     if rest.is_empty() {
         return Err(AsmError::new(line, "`dc` needs a value"));
     }
     let mut out = Vec::new();
-    for piece in split_operands(rest) {
-        if size.bytes() == 1 && piece.starts_with(['\'', '"']) {
-            let (text, used) = read_quoted(piece, line)?;
-            if text.len() != 1 {
-                if used < piece.len() {
-                    return Err(AsmError::new(
-                        line,
-                        format!(
-                            "unexpected `{}` after quoted text",
-                            piece[used..].trim_start()
-                        ),
-                    ));
-                }
-                out.extend(text.iter().map(|b| Expr::Num(i64::from(*b))));
-                continue;
+    for piece in operand_slices(rest).map(str::trim_start) {
+        let Some(quote) = piece.chars().next().filter(|c| matches!(c, '\'' | '"')) else {
+            out.push(parse_value(piece, line)?);
+            continue;
+        };
+        let (text, used) = scan_quoted(piece);
+        if size.bytes() == 1
+            && text.len() != 1
+            && let Some(used) = used
+        {
+            out.extend(text.into_iter().map(|byte| Expr::Num(i64::from(byte))));
+            if !piece[used..].trim().is_empty() {
+                warn("garbage at end of line");
+                break;
             }
+            continue;
         }
-        out.push(parse_value(piece, line)?);
+
+        let suffix = piece[used.unwrap_or(piece.len())..].trim_start();
+        // A quoted number holds four bytes regardless of the directive's
+        // size. The normal data range check still applies to the result.
+        if text.len() > 4 {
+            warn("trailing garbage in operand");
+        } else if used.is_none() {
+            if text.len() < 4 {
+                warn(&format!("{quote} expected"));
+            }
+        } else if suffix.starts_with([
+            '+', '-', '*', '/', '%', '=', '<', '>', '&', '|', '^', '!', '~',
+        ]) {
+            out.push(parse_value(piece, line)?);
+            continue;
+        } else if !suffix.is_empty() {
+            warn("trailing garbage in operand");
+        }
+        let value = text
+            .iter()
+            .take(4)
+            .fold(0u32, |v, b| v << 8 | u32::from(*b));
+        out.push(Expr::Num(i64::from(value)));
     }
     Ok(out)
 }
 
 /// Split on commas outside parentheses and quoted literals.
 fn split_operands(args: &str) -> Vec<&str> {
-    let mut out = Vec::new();
+    operand_slices(args).map(str::trim).collect()
+}
+
+/// Keep the end of each piece for numeric quotes that run to end of line.
+fn operand_slices(args: &str) -> impl Iterator<Item = &str> {
     let mut depth: i32 = 0;
-    let mut start = 0;
     let mut quote = None;
-    for (i, ch) in args.char_indices() {
+    args.split(move |ch| {
         if let Some(delimiter) = quote {
             if ch == delimiter {
                 quote = None;
             }
-            continue;
+            return false;
         }
         match ch {
             '\'' | '"' => quote = Some(ch),
             '(' => depth += 1,
             ')' => depth -= 1,
-            ',' if depth == 0 => {
-                out.push(args[start..i].trim());
-                start = i + 1;
-            }
+            ',' if depth == 0 => return true,
             _ => {}
         }
-    }
-    out.push(args[start..].trim());
-    out
+        false
+    })
 }
 
 // ---------------------------------------------------------------------------
