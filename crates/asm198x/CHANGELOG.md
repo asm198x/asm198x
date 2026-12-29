@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.129](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.128...asm198x-v0.0.129) - 2026-12-29
+
+### Added
+
+- *(vasm)* name registers, leave macros early and add include folders
+- *(acme)* read ACME source as ACME 0.97 does
+
+### Fixed
+
+- *(vasm)* refuse instruction sizes the 68000 doesn't have
+
 ## [0.0.128](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.127...asm198x-v0.0.128) - 2026-12-29
 
 ### Added
