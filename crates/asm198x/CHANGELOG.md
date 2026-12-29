@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.130](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.129...asm198x-v0.0.130) - 2026-12-29
+
+### Added
+
+- *(vasm)* read opt, rem and offset
+
 ## [0.0.129](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.128...asm198x-v0.0.129) - 2026-12-29
 
 ### Added
