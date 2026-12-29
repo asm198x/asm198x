@@ -5,9 +5,9 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.127`
-- **Corpus hash:** `adeaed5d1a52803d9e7bfc3f54df592a6a94b214ecec49f717fcab27200bc5b8`
+- **Corpus hash:** `3416bda23c2d50696b036be72032bf34a2689bd82869520dfb2ce3e30b7b3e7e`
 - **Pinned curriculum:** `e626033b23f3170c8ea9024fa800d7d6306d18f2` (2026-12-03)
-- **CPUs:** 33, holding 24876 verdict(s)
+- **CPUs:** 33, holding 25234 verdict(s)
 
 ## 1802
 
@@ -51,11 +51,12 @@ Form coverage: **151/151** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `acme` | This is ACME, release 0.97 ("Zem"), 1 Aug 2025 | curriculum 138, form 151, fuzz 100, mutant 300, pattern 542, probe 119 |
+| `acme` | This is ACME, release 0.97 ("Zem"), 1 Aug 2025 | curriculum 138, form 151, fuzz 100, mutant 300, pattern 542, probe 477 |
 | `ca65` | ca65 V2.19 - Git 8d86ca7 | curriculum 51, form 151, fuzz 100, mutant 300, pattern 434, probe 524 |
 
 Tracked divergences — differences we know about and check:
 
+- `issue-1388` — 210 case(s)
 - `sprintf-raw-flags` — 1 case(s)
 
 ## 6502DTV

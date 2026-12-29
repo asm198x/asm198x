@@ -13,14 +13,24 @@ instead. If you are deciding whether to move a project that already builds, what
 you need is not reassurance — it is to know what will change.
 
 <!-- generated: xtask divergences --markdown -->
-1 tracked difference across 1 recorded case.
+2 tracked differences across 211 recorded cases.
 
 | Difference | CPU | Dialect | Reference tool | Cases |
 |---|---|---|---|---|
+| [`issue-1388`](https://github.com/asm198x/asm198x/issues/1388) | 6502 | acme | acme | 210 |
 | `sprintf-raw-flags` | 6502 | ca65 | ca65 | 1 |
 <!-- /generated -->
 
 ## What each one is
+
+**`issue-1388` — ACME beyond the courses.** Asm198x reads the ACME source of the
+Code198x courses, but not all of ACME's language. It refuses decimals, lists, strings as
+values, functions such as `sin()`, `?` in a name, `@cheap` labels, some one-line blocks and
+some pseudo opcodes. In a few places it gives different bytes without an error:
+`!text "a\nb"` keeps the backslash, `16 >>> 1` gives 16, and `!text "a" + "b"` writes the
+quotes and the plus sign. The cases are
+[in the live suite](https://github.com/asm198x/asm198x/blob/main/crates/asm198x/tests/differential/acme_language.rs),
+and a [new reader](https://github.com/lang198x/acme) will replace the current one.
 
 **`issue-98` — `:` as a statement separator.** sjasmplus treats a colon as both
 a label terminator and a statement separator. We read the label form and not the
