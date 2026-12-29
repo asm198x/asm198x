@@ -8,7 +8,7 @@ Amiga 68000, vasm Motorola syntax.
 
 ## Directives
 
-38 directives, 164 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+41 directives, 164 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
@@ -16,6 +16,7 @@ Amiga 68000, vasm Motorola syntax.
 | `assert` | `assert` |  |
 | `blk` | `blk`, `blk.b`, `blk.w`, `blk.l` |  |
 | `cnop` | `cnop` |  |
+| `comment-block` | `rem`, `erem` |  |
 | `common` | `comm` |  |
 | `conditional` | `if`, `ifne`, `ifeq`, `ifgt`, `ifge`, `iflt`, `ifle`, `ifd`, `ifnd`, `ifb`, `ifnb`, `ifc`, `ifnc`, `ifmi`, `ifpl`, `elif`, `elseif`, `else`, `endif`, `endc` |  |
 | `dc` | `dc`, `dc.b`, `dc.w`, `dc.l` |  |
@@ -35,6 +36,8 @@ Amiga 68000, vasm Motorola syntax.
 | `macro-exit` | `mexit` |  |
 | `offset-control` | `rsset`, `rsreset`, `rseven`, `setso`, `clrso`, `setfo`, `clrfo` |  |
 | `offset-counter` | `rs`, `rs.b`, `rs.w`, `rs.l`, `so`, `so.b`, `so.w`, `so.l`, `fo`, `fo.b`, `fo.w`, `fo.l` |  |
+| `offset-section` | `offset` |  |
+| `option` | `opt` |  |
 | `org` | `org` |  |
 | `output-file` | `output` |  |
 | `print_text` | `printt` |  |
@@ -48,7 +51,7 @@ Amiga 68000, vasm Motorola syntax.
 | `section_shorthand` | `code`, `code_c`, `code_f`, `text`, `cseg`, `data`, `data_c`, `data_f`, `dseg`, `bss`, `bss_c`, `bss_f` |  |
 | `set` | `set` |  |
 | `short-data` | `db`, `dw`, `dl` |  |
-| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `cargs`, `cpu32`, `debug`, `dr`, `dx`, `einline`, `endb`, `endm`, `erem`, `far`, `fpu`, `if1`, `if2`, `ifmacrod`, `ifmacrond`, `ifp1`, `image`, `initnear`, `inline`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `mask2`, `module`, `near`, `odd`, `offset`, `opt`, `popsection`, `pushsection`, `rem`, `rorg`, `sdreg` | Recognised, and not implemented |
+| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `cargs`, `cpu32`, `debug`, `dr`, `dx`, `einline`, `endb`, `endm`, `far`, `fpu`, `if1`, `if2`, `ifmacrod`, `ifmacrond`, `ifp1`, `image`, `initnear`, `inline`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `mask2`, `module`, `near`, `odd`, `popsection`, `pushsection`, `rorg`, `sdreg` | Recognised, and not implemented |
 | `visibility` | `xdef`, `public`, `global`, `export`, `entry`, `weak`, `extrn`, `xref`, `import`, `nref` |  |
 
 Instruction mnemonics are not listed here — they come from the instruction-set spec and have their own reference.

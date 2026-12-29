@@ -2189,6 +2189,28 @@ const PROBES: &[Probe] = &[
     ok ("vasm", ".s is a branch's size and no one else's", "\tmove.s d0,d1\n"),
     ok ("vasm", "the one size each of these has", "\tmulu.w d0,d1\n\tlea.l (a0),a1\n\tbtst.l #1,d0\n\tbtst.b #1,(a0)\n\texg.l d0,d1\n\tswap.w d0\n\ttas.b d0\n\tandi.b #1,ccr\n\tmove.l a0,usp\n"),
     ok ("vasm", "an instruction with nothing to size takes any", "\trts.b\n\tnop.s\n\tjmp.w (a0)\n\tunlk.l a0\n"),
+    ok ("vasm", "opt o- and o+ switch the optimiser line by line",
+        "\topt o-\n\tmove.l #1,d0\n\tmove.w 0(a0),d0\n\tbra x\n\topt o+\n\tmove.l #1,d0\n\tmove.w 0(a0),d0\nx:\tnop\n"),
+    ok ("vasm", "opt takes several options and a macro's opt stays on",
+        "m\tmacro\n\topt w+,o-\n\tendm\n\tm\n\tclr.l d0\n"),
+    ok ("vasm", "opt ignores what it does not know",
+        "\topt q+,o-\n\tclr.l d0\n"),
+    ok ("vasm", "offset gives labels values and writes nothing",
+        "\toffset 4\na:\tds.b 1\n\teven\nb:\tdc.l 9\nc:\n\ttext\n\tdc.w a,b,c\n\tmove.w b(a0),d0\n\tmove.w a,d1\n"),
+    ok ("vasm", "offset alone carries on from the last one",
+        "\toffset -4\na:\tds.w 1\n\toffset\nb:\tds.w 1\n\toffset 9\nc:\n\ttext\n\tdc.w a,b,c\n"),
+    ok ("vasm", "rem comments run to erem",
+        "l\trem\n\tif this isn't code\n; erem\nx\terem junk\n\tdc.b l+1\n"),
+    ok ("vasm", "erem may start its line",
+        "\trem\n\tendm\nerem\n\tdc.b 1\n"),
+    ok ("vasm", "rem in a skipped branch is not read",
+        "\tif 0\n\trem\n\tendc\n\tdc.b 1\n"),
+    ok ("vasm", "a shift by one may leave the one out",
+        "\tlsl d1\n\tasr.b d2\n\tror.l d3\n\troxl d4\n\tasl.l d0\n"),
+    ok ("vasm", "asl of another register by an unwritten one is an add to d0",
+        "\tasl.w d3\n"),
+    ok ("vasm", "cmp of two postincrements is cmpm",
+        "\tcmp.b (a0)+,(a1)+\n\tcmp (a3)+,(a4)+\n"),
     ok ("vasm", "equr names a register everywhere one can stand",
         "r\tequr d3\nb\tequr a2\ni\tequr d1\n\tmove.l r,(b)+\n\tmove.w 4(b,i.w),r\n\tmove.w (b,i.l),-(b)\n\tmovem.l r-d5/b,-(sp)\n\tdbra r,x\nx:\texg r,b\n"),
     ok ("vasm", "an equr name is apart from symbols",
@@ -4269,6 +4291,11 @@ fn the_formatter_reads_what_the_assembler_reads() {
 /// parser that the assembler has left. They go when it moves to
 /// `lang198x-acme` too.
 const FORMATTER_GAPS: &[(&str, &str)] = &[
+    // vasm never reads a `rem` in a branch it skips, so this one needs no
+    // `erem`. The formatter does not work out conditions, so it takes the rest
+    // of the file for a comment, and refuses it. Keyed on the probe's note, so
+    // any other unclosed block still fails.
+    ("vasm", "rem in a skipped branch is not read"),
     ("acme", "expected `else {` after conditional"),
     ("acme", "conditional needs `{`"),
     ("acme", "after the loop's `{`"),

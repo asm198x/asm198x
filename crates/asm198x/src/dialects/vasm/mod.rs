@@ -714,6 +714,10 @@ fn assemble_core(
     let mut sec_idx: Vec<usize> = Vec::with_capacity(stmts.len());
     let mut cur: Option<usize> = None;
     let mut has_origin = false;
+    // `offset` sections are numbered after the ones that are written, so those
+    // keep their places when the rest are dropped.
+    let mut offsets = 0;
+    const OFFSET: usize = usize::MAX / 2;
     if output == Output::Tos {
         // Every section of a kind is one segment, whatever its name.
         for (name, kind) in tos::SEGMENTS {
@@ -771,6 +775,9 @@ fn assemble_core(
                 named_sections.insert(key, index);
                 Some(index)
             });
+        } else if matches!(s.kind, Stmt::OffsetSection(_)) {
+            cur = Some(OFFSET + offsets);
+            offsets += 1;
         } else if output != Output::Tos && cur.is_none() && opens_default_section(s) {
             sec_meta.push(("code".to_string(), HunkKind::Code, MemFlag::Any));
             absolute.push(output == Output::Flat);
@@ -782,7 +789,15 @@ fn assemble_core(
         sec_meta.push(("code".to_string(), HunkKind::Code, MemFlag::Any));
         absolute.push(output == Output::Flat);
     }
-    let nsec = sec_meta.len();
+    let written = sec_meta.len();
+    let nsec = written + offsets;
+    sec_meta.resize(nsec, ("offset".to_string(), HunkKind::Code, MemFlag::Any));
+    absolute.resize(nsec, true);
+    for sec in &mut sec_idx {
+        if *sec >= OFFSET {
+            *sec = *sec - OFFSET + written;
+        }
+    }
 
     check_redefinitions(&stmts)?;
     rename_sets(&mut stmts);
@@ -797,13 +812,29 @@ fn assemble_core(
     // As the source is read: labels and `equ`s are defined where they stand,
     // so a forward reference is undefined.
     let mut pc = vec![0i64; nsec];
-    let mut origin = 0;
+    let mut origins = vec![0i64; nsec];
     for (i, s) in stmts.iter().enumerate() {
         let sec = sec_idx[i];
         match &s.kind {
             Stmt::Section(..) => continue,
+            Stmt::OffsetSection(start) => {
+                origins[sec] = match start {
+                    Some(start) => eval(start, &syms, 0, s.line)
+                        .ok()
+                        .filter(|_| !reads_label(start, &stmts))
+                        .ok_or_else(|| {
+                            stamp(
+                                AsmError::new(s.line, "`offset` expression must be constant"),
+                                s,
+                            )
+                        })?,
+                    None if sec > written => pc[sec - 1],
+                    None => 0,
+                };
+                pc[sec] = origins[sec];
+            }
             Stmt::Org(expr) => {
-                origin = eval(expr, &syms, pc[sec], s.line).map_err(|_| {
+                let mut origin = eval(expr, &syms, pc[sec], s.line).map_err(|_| {
                     stamp(
                         AsmError::new(s.line, "`org` expression must be constant"),
                         s,
@@ -819,6 +850,7 @@ fn assemble_core(
                         s,
                     ));
                 }
+                origins[sec] = origin;
                 pc[sec] = origin;
             }
             Stmt::Equ(name, e) => {
@@ -832,7 +864,15 @@ fn assemble_core(
             _ => {}
         }
         align_and_place_label(s, sec, &mut pc[sec], &mut syms)?;
-        let size = size_of(s, sec, pc[sec], &syms, optimize, &mut sizes.last[i], false)?;
+        let size = size_of(
+            s,
+            sec,
+            pc[sec],
+            &syms,
+            optimize && s.optimize,
+            &mut sizes.last[i],
+            false,
+        )?;
         sizes.atom[i] = size;
         pc[sec] += size;
     }
@@ -855,7 +895,7 @@ fn assemble_core(
             if resolve_section(
                 &stmts,
                 members,
-                (sec, name, origin),
+                (sec, name, origins[sec]),
                 &mut syms,
                 &mut sizes,
                 optimize,
@@ -880,7 +920,7 @@ fn assemble_core(
     // address in it counts from the start of the text.
     let mut bases = vec![0i64; nsec];
     if output == Output::Tos {
-        for sec in 1..nsec {
+        for sec in 1..written {
             let mut end = 0;
             for &i in &by_section[sec - 1] {
                 let s = &stmts[i];
@@ -932,8 +972,8 @@ fn assemble_core(
         let stamp = |e: AsmError| stamp(e, s);
         let sec = sec_idx[i];
         let buf = &mut out[sec];
-        if matches!(s.kind, Stmt::Org(_)) {
-            buf.base = origin;
+        if matches!(s.kind, Stmt::Org(_) | Stmt::OffsetSection(_)) {
+            buf.base = origins[sec];
         }
         if let Some((pad, fill)) = s
             .kind
@@ -959,9 +999,10 @@ fn assemble_core(
             | Stmt::Even
             | Stmt::Section(..)
             | Stmt::Org(_)
+            | Stmt::OffsetSection(_)
             | Stmt::Align(_)
             | Stmt::Cnop(..) => {}
-            Stmt::Nothing | Stmt::Register | Stmt::RegisterList(..) => {}
+            Stmt::Nothing | Stmt::Opt(_) | Stmt::Register | Stmt::RegisterList(..) => {}
             Stmt::Offset(..) => unreachable!("projection lowers offset directives"),
             Stmt::Echo(text) => warnings.push(
                 crate::engine::Warning::new(s.line, text.clone())
@@ -1118,7 +1159,7 @@ fn assemble_core(
                 let env = optimize::Env {
                     syms: &syms,
                     sec,
-                    optimize,
+                    optimize: optimize && s.optimize,
                     line: s.line,
                 };
                 let settled = optimize::optimize(
@@ -1202,7 +1243,7 @@ fn assemble_core(
         {
             warnings.push(Warning::new(s.line, "initialized data in bss").in_file(s.file));
         }
-        if emitted > 0 {
+        if emitted > 0 && sec < written {
             dbg_lines.push((
                 s.file,
                 s.line as u32,
@@ -1230,7 +1271,7 @@ fn assemble_core(
         let Some(value) = consts.get(label) else {
             continue;
         };
-        let kind = if matches!(s.kind, Stmt::Equ(..)) {
+        let kind = if matches!(s.kind, Stmt::Equ(..)) || sec_idx[i] >= written {
             debug198x::SymbolKind::Const {
                 value: *value as u64,
             }
@@ -1251,6 +1292,7 @@ fn assemble_core(
     // (the Emu198x importer) supplies actual load addresses via a `BaseMap`.
     let dbg_sections: Vec<debug198x::Section> = sec_meta
         .iter()
+        .take(written)
         .enumerate()
         .map(|(id, (name, _, _))| debug198x::Section {
             id: id as debug198x::SectionId,
@@ -1260,6 +1302,7 @@ fn assemble_core(
         })
         .collect();
 
+    out.truncate(written);
     Ok((
         out,
         DebugCaptureMulti {
@@ -1334,7 +1377,7 @@ fn resolve_section(
         let mut pc = 0i64;
         for &i in members {
             let s = &stmts[i];
-            if matches!(s.kind, Stmt::Org(_)) {
+            if matches!(s.kind, Stmt::Org(_) | Stmt::OffsetSection(_)) {
                 pc = origin;
             }
             if let Stmt::Equ(name, e) = &s.kind {
@@ -1358,7 +1401,15 @@ fn resolve_section(
                 continue;
             }
             let warn = sizes.changes[i] > MAX_SIZE_CHANGES;
-            let size = size_of(s, sec, pc, syms, optimize, &mut sizes.last[i], warn)?;
+            let size = size_of(
+                s,
+                sec,
+                pc,
+                syms,
+                optimize && s.optimize,
+                &mut sizes.last[i],
+                warn,
+            )?;
             if size != sizes.atom[i] {
                 done = false;
                 if pass > fast {
@@ -1376,6 +1427,26 @@ fn resolve_section(
         if done {
             return Ok(pass);
         }
+    }
+}
+
+/// Whether an expression names a label, whose address vasm does not take for a
+/// constant even where it is one.
+fn reads_label(e: &Expr, stmts: &[Line]) -> bool {
+    match e {
+        Expr::Num(_) | Expr::Pc => false,
+        Expr::Sym(name) => stmts.iter().any(|s| {
+            s.label.as_ref() == Some(name) && !matches!(s.kind, Stmt::Equ(..) | Stmt::Set(..))
+        }),
+        Expr::Lo(x)
+        | Expr::Hi(x)
+        | Expr::Bank(x)
+        | Expr::Neg(x)
+        | Expr::BitNot(x)
+        | Expr::FixRound(x)
+        | Expr::TrailingZeros(x)
+        | Expr::LogNot(x) => reads_label(x, stmts),
+        Expr::Bin(_, l, r) => reads_label(l, stmts) || reads_label(r, stmts),
     }
 }
 
@@ -1612,6 +1683,7 @@ fn rename_sets(stmts: &mut [Line]) {
             Stmt::Dcb(size, count, v) => Stmt::Dcb(size, swap(count, &current), swap(v, &current)),
             Stmt::Align(e) => Stmt::Align(swap(e, &current)),
             Stmt::Org(e) => Stmt::Org(swap(e, &current)),
+            Stmt::OffsetSection(Some(e)) => Stmt::OffsetSection(Some(swap(e, &current))),
             Stmt::Cnop(a, b) => Stmt::Cnop(swap(a, &current), swap(b, &current)),
             Stmt::Assert(e, msg) => Stmt::Assert(swap(e, &current), msg),
             Stmt::Insn {
@@ -2423,6 +2495,12 @@ enum Stmt {
     Nothing,
     Offset(OffsetOp, String, Expr),
     Equ(String, Expr),
+    /// `offset [n]` — lay out a structure: labels count from `n`, or from where
+    /// the last `offset` stopped, and nothing is written until a section opens.
+    OffsetSection(Option<Expr>),
+    /// `opt` with something to say about the optimiser. Projection reads these
+    /// in order and gives each line its answer.
+    Opt(Opt),
     /// `name equr d3` — a name for a register. The reader has already put the
     /// register wherever the name is used below.
     Register,
@@ -2646,6 +2724,8 @@ struct Line {
     file: FileId,
     label: Option<String>,
     kind: Stmt,
+    /// Whether the source has vasm's optimiser on here; `opt o-` turns it off.
+    optimize: bool,
 }
 
 /// Parse vasm (Motorola-syntax) 68000 source into the source-preserving semantic
@@ -2696,6 +2776,9 @@ struct Walker {
     /// reading. Only the formatter's parse ever sets it: the assembling path
     /// expands definitions away before the walk sees a line.
     in_macro: bool,
+    /// Whether the walk is inside a `rem` comment. Only the formatter's parse
+    /// sets it, for the same reason.
+    in_comment: bool,
     /// The macros defined so far, so an **invocation** is recognised too. A
     /// call is not an instruction, and nothing else tells `two` from a typo.
     macro_names: BTreeSet<String>,
@@ -2992,6 +3075,9 @@ impl FlatWalk for Walker {
     /// mnemonic` — and both `endif` and `endc` close.
     fn block_keyword(&self, code: &str) -> Option<flat_walk::BlockKw> {
         use flat_walk::BlockKw;
+        if self.in_comment {
+            return None;
+        }
         let word = code.split_whitespace().next()?.to_ascii_lowercase();
         Some(match word.as_str() {
             "if" | "ifne" | "ifeq" | "ifgt" | "ifge" | "iflt" | "ifle" | "ifd" | "ifnd" | "ifb"
@@ -3023,6 +3109,22 @@ impl FlatWalk for Walker {
         line: usize,
         file: FileId,
     ) -> Result<Option<DirectiveLine>, AsmError> {
+        // Every line of a `rem` comment is kept as it is.
+        if self.in_comment || label_before(raw, "rem").is_some() {
+            self.in_comment = !closes_comment(raw);
+            self.nodes.push(crate::ast::Node {
+                operand_span: None,
+                label: None,
+                item: Some(crate::ast::Item::Verbatim),
+                source: raw.trim_end().to_string(),
+                span: crate::ast::Span::in_file(file, line as u32, 1),
+                trivia: crate::ast::Trivia {
+                    leading: std::mem::take(&mut self.pending_leading),
+                    trailing: None,
+                },
+            });
+            return Ok(None);
+        }
         use crate::ast::{Comment, Node, Scope, Span, Symbol, Trivia};
         let (code, comment, unclosed_quote) = split_comment(raw);
         if code.trim().is_empty() {
@@ -3832,6 +3934,97 @@ mod named_registers_and_macro_exits {
 }
 
 #[cfg(test)]
+mod optimiser_options_and_comment_blocks {
+    use crate::{assemble_vasm, assemble_vasm_warned};
+
+    #[test]
+    fn opt_switches_the_optimiser_from_its_line_on() {
+        assert_eq!(
+            assemble_vasm(" opt o-\n clr.l d0\n opt o+,w-\n clr.l d0\n")
+                .expect("assembles")
+                .bytes,
+            [0x42, 0x80, 0x70, 0x00]
+        );
+    }
+
+    #[test]
+    fn opt_refuses_what_it_would_get_wrong_and_warns_at_what_vasm_does_not_know() {
+        // The last two turn one optimisation on where the rest are off.
+        for refused in ["o1-", "og-", "c-", "p=68020", "o-,o1+", "o-\n opt a+"] {
+            assert!(
+                assemble_vasm(&format!(" opt {refused}\n nop\n")).is_err(),
+                "{refused}"
+            );
+        }
+        assert!(assemble_vasm(" opt o1+,a+\n nop\n").is_ok());
+        let result = assemble_vasm_warned(" opt q+\n nop\n").expect("assembles");
+        assert_eq!(result.warnings[0].message, "unknown option q+ ignored");
+    }
+
+    #[test]
+    fn a_comment_block_is_not_read_and_the_formatter_keeps_it() {
+        let source = "l rem\n if this were code it's wrong\n\n; erem\nerem\n dc.b 1,l\n";
+        assert_eq!(assemble_vasm(source).expect("assembles").bytes, [1, 0]);
+        let formatted = crate::format_vasm(source).expect("formats");
+        assert!(formatted.starts_with(&source[..source.find(" dc").expect("data")]));
+        assert!(assemble_vasm(" rem\n nop\n").is_err());
+        assert!(assemble_vasm(" erem\n").is_err());
+    }
+
+    #[test]
+    fn offset_lays_out_a_structure_and_writes_nothing() {
+        let source =
+            " offset 4\na: ds.b 1\n even\nb: dc.w 9\n offset\nc: ds.l 1\n text\n dc.w a,b,c\n";
+        assert_eq!(
+            assemble_vasm(source).expect("assembles").bytes,
+            [0, 4, 0, 6, 0, 8]
+        );
+        for refused in [
+            " nop\nq: nop\n offset q\n",
+            " offset x\nx equ 5\n",
+            "l offset 4\n",
+        ] {
+            assert!(assemble_vasm(refused).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn an_offset_label_is_a_constant_in_a_program_and_its_debug_file() {
+        let shape = " offset 4\na: ds.w 1\nb:\n";
+        let code = " section x,code\n move.w a(a0),d0\n move.l #b,d1\n";
+        let data = " section y,data\nq: dc.l q\n";
+        let plain = format!(
+            "{}{data}",
+            code.replace("a(a0)", "4(a0)").replace("#b", "#6")
+        );
+        let expected = crate::assemble_vasm_exe(&plain).expect("plain").bytes;
+        for source in [
+            format!("{shape}{code}{data}"),
+            format!("{code}{shape}{data}"),
+        ] {
+            let (result, debug) =
+                crate::assemble_vasm_exe_debug(&source, "a.s").expect("assembles");
+            assert_eq!(result.bytes, expected);
+            assert_eq!(debug.sections.len(), 2);
+            let b = debug.symbols.iter().find(|s| s.name == "b").expect("b");
+            assert_eq!(b.kind, debug198x::SymbolKind::Const { value: 6 });
+        }
+    }
+
+    #[test]
+    fn a_shift_by_one_may_leave_the_one_out() {
+        let bytes = |source: &str| assemble_vasm(source).expect(source).bytes;
+        assert_eq!(bytes(" lsl.b d3\n"), bytes(" lsl.b #1,d3\n"));
+        assert_eq!(bytes(" opt o-\n asl.b d3\n"), [0xe3, 0x03]);
+        // vasm turns this one into `add.b d3,d0`, so we do too, and say so.
+        let copied = assemble_vasm_warned(" asl.b d3\n").expect("assembles");
+        assert_eq!(copied.bytes, [0xd0, 0x03]);
+        assert_eq!(copied.warnings.len(), 1);
+        assert_eq!(bytes(" asl.b d0\n"), [0xd0, 0x00]);
+    }
+}
+
+#[cfg(test)]
 mod instruction_sizes {
     use crate::assemble_vasm;
 
@@ -3966,8 +4159,18 @@ mod end_directive {
 fn bake_symbol(kind: &mut Stmt, name: &str, value: i64) {
     match kind {
         // A file name is not an expression.
-        Stmt::Output(_) | Stmt::Nothing | Stmt::Register | Stmt::RegisterList(..) | Stmt::End => {}
-        Stmt::Equ(_, e) | Stmt::Set(_, e) | Stmt::Org(e) | Stmt::Offset(_, _, e) => {
+        Stmt::Output(_)
+        | Stmt::Nothing
+        | Stmt::Opt(_)
+        | Stmt::OffsetSection(None)
+        | Stmt::Register
+        | Stmt::RegisterList(..)
+        | Stmt::End => {}
+        Stmt::Equ(_, e)
+        | Stmt::Set(_, e)
+        | Stmt::Org(e)
+        | Stmt::OffsetSection(Some(e))
+        | Stmt::Offset(_, _, e) => {
             bake_expr(e, name, value);
         }
         Stmt::Dc(_, items) => items.iter_mut().for_each(|e| bake_expr(e, name, value)),
@@ -4022,7 +4225,12 @@ fn bake_expr(e: &mut Expr, name: &str, value: i64) {
 fn qualify_stmt(kind: &mut Stmt, scope: &str) {
     match kind {
         // A file name is not a symbol.
-        Stmt::Output(_) | Stmt::Nothing | Stmt::Register | Stmt::End => {}
+        Stmt::Output(_)
+        | Stmt::Nothing
+        | Stmt::Opt(_)
+        | Stmt::OffsetSection(None)
+        | Stmt::Register
+        | Stmt::End => {}
         Stmt::RegisterList(name, _) => {
             if name.starts_with('.') {
                 *name = format!("{scope}{name}");
@@ -4035,9 +4243,10 @@ fn qualify_stmt(kind: &mut Stmt, scope: &str) {
             qualify_expr(e, scope);
         }
         Stmt::Dc(_, items) => items.iter_mut().for_each(|e| qualify_expr(e, scope)),
-        Stmt::Ds(_, count) | Stmt::Org(count) | Stmt::Offset(_, _, count) => {
-            qualify_expr(count, scope)
-        }
+        Stmt::Ds(_, count)
+        | Stmt::Org(count)
+        | Stmt::OffsetSection(Some(count))
+        | Stmt::Offset(_, _, count) => qualify_expr(count, scope),
         Stmt::Dcb(_, count, value) | Stmt::Cnop(count, value) => {
             qualify_expr(count, scope);
             qualify_expr(value, scope);
@@ -4334,6 +4543,21 @@ pub const DIRECTIVES: &[Directive] = &[
         category: Category::Operation,
     },
     Directive {
+        id: "offset-section",
+        pattern: Pattern::Exact(&["offset"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "option",
+        pattern: Pattern::Exact(&["opt"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "comment-block",
+        pattern: Pattern::Exact(&["rem", "erem"]),
+        category: Category::Operation,
+    },
+    Directive {
         id: "macro-exit",
         pattern: Pattern::Exact(&["mexit"]),
         category: Category::Operation,
@@ -4411,7 +4635,6 @@ pub const DIRECTIVES: &[Directive] = &[
             "einline",
             "endb",
             "endm",
-            "erem",
             "far",
             "fpu",
             "if1",
@@ -4433,11 +4656,8 @@ pub const DIRECTIVES: &[Directive] = &[
             "module",
             "near",
             "odd",
-            "offset",
-            "opt",
             "popsection",
             "pushsection",
-            "rem",
             "rorg",
             "sdreg",
         ]),
@@ -4460,6 +4680,7 @@ fn resolve_counter_symbols(stmt: Stmt, counters: &Counters) -> Stmt {
         Stmt::Dcb(size, count, fill) => Stmt::Dcb(size, swap(count), swap(fill)),
         Stmt::Align(e) => Stmt::Align(swap(e)),
         Stmt::Org(e) => Stmt::Org(swap(e)),
+        Stmt::OffsetSection(Some(e)) => Stmt::OffsetSection(Some(swap(e))),
         Stmt::Cnop(a, b) => Stmt::Cnop(swap(a), swap(b)),
         Stmt::Assert(e, message) => Stmt::Assert(swap(e), message),
         other => other,
@@ -4537,6 +4758,11 @@ fn parse_op(
                     })
             }
             "include-directory" | "remark" => Ok(Stmt::Nothing),
+            "option" => parse_opt(args, line, warn),
+            "comment-block" => Err(AsmError::new(
+                line,
+                format!("`{lower}` has no comment to open or close here"),
+            )),
             "macro-exit" => Err(AsmError::new(line, "there is no macro to leave here")),
             "processor" => match split_first_word(args).0.to_ascii_lowercase().as_str() {
                 "68000" | "mc68000" => Ok(Stmt::Nothing),
@@ -4598,6 +4824,16 @@ fn parse_op(
             }
             "align" => parse_align(args, line),
             "org" => Ok(Stmt::Org(parse_value(args, line)?)),
+            "offset-section" => {
+                if label.is_some() {
+                    return Err(AsmError::new(line, "`offset` cannot have a label"));
+                }
+                Ok(Stmt::OffsetSection(if args.trim().is_empty() {
+                    None
+                } else {
+                    Some(parse_value(args, line)?)
+                }))
+            }
             "cnop" => parse_cnop(args, line),
             "fail" => Ok(Stmt::Fail(args.trim().trim_matches('"').to_string())),
             // Quoted or bare, both measured. A bare `output` names nothing and
@@ -4871,6 +5107,105 @@ fn ignores_size(mnemonic: &str) -> bool {
             .iter()
             .all(|form| matches!(form.operands, [] | [Slot::BranchW]))
     })
+}
+
+/// The label in front of `word`, or `""`, if `word` is a line's operation.
+fn label_before<'a>(line: &'a str, word: &str) -> Option<&'a str> {
+    let code = split_comment(line).0;
+    let (label, rest) = if code.starts_with([' ', '\t']) {
+        ("", code.trim_start())
+    } else {
+        split_first_word(code)
+    };
+    split_first_word(rest)
+        .0
+        .eq_ignore_ascii_case(word)
+        .then_some(label)
+}
+
+/// Whether a line of a `rem` comment is its last. Unlike other operations,
+/// `erem` may start in the first column.
+fn closes_comment(line: &str) -> bool {
+    line.split_whitespace()
+        .next()
+        .is_some_and(|word| word.eq_ignore_ascii_case("erem"))
+        || label_before(line, "erem").is_some()
+}
+
+/// What an `opt` line says about the optimiser.
+#[derive(Clone, Default)]
+struct Opt {
+    /// An option that turns on one of vasm's optimisations. It says nothing
+    /// new while they are all on, and after `opt o-` it would be the only one.
+    needs_on: Option<String>,
+    set: Option<bool>,
+}
+
+/// `opt o-,w+`. Only turning the whole optimiser on and off changes what we
+/// write. An option vasm has and we would get wrong is refused; one vasm does
+/// not know is ignored with its warning.
+fn parse_opt(args: &str, line: usize, mut warn: impl FnMut(&str)) -> Result<Stmt, AsmError> {
+    let mut opt = Opt::default();
+    for written in args.split_whitespace().next().unwrap_or("").split(',') {
+        let option = written.to_ascii_lowercase();
+        match option.as_str() {
+            "" => return Err(AsmError::new(line, "`opt` needs an option here")),
+            "o+" => opt.set = Some(true),
+            "o-" => opt.set = Some(false),
+            // Listings, symbols, warnings and vasm's defaults: no bytes change.
+            "a-" | "c+" | "d+" | "d-" | "e+" | "e-" | "l+" | "l-" | "m+" | "m-" | "s+" | "s-"
+            | "t+" | "t-" | "w+" | "w-" | "x+" | "x-" | "y+" | "y-" | "z+" | "z-" | "ow+"
+            | "ow-" | "os+" | "os-" | "noautopc" | "warn" | "nowarn" | "case" | "debug"
+            | "symtab" | "type" | "p=68000" => {}
+            _ => match (one_optimisation(&option), opt.set) {
+                (Some(true), Some(true)) => {}
+                (Some(true), None) => {
+                    opt.needs_on.get_or_insert(option);
+                }
+                (Some(_), _) => return Err(unsupported_opt(&option, line)),
+                (None, _) if is_unimplemented_opt(&option) => {
+                    return Err(unsupported_opt(&option, line));
+                }
+                (None, _) => warn(&format!("unknown option {written} ignored")),
+            },
+        }
+    }
+    Ok(if opt.set.is_none() && opt.needs_on.is_none() {
+        Stmt::Nothing
+    } else {
+        Stmt::Opt(opt)
+    })
+}
+
+/// Whether `option` turns one of vasm's optimisations on or off, if it names
+/// one that is on by default.
+fn one_optimisation(option: &str) -> Option<bool> {
+    if matches!(option, "a+" | "autopc") {
+        return Some(true);
+    }
+    let (name, on) = match option.strip_suffix('+') {
+        Some(name) => (name, true),
+        None => (option.strip_suffix('-')?, false),
+    };
+    let name = name.strip_prefix('o')?;
+    let numbered = name.parse::<u8>().is_ok_and(|n| (1..=12).contains(&n));
+    let lettered = matches!(
+        name,
+        "a" | "b" | "d" | "f" | "g" | "j" | "m" | "n" | "p" | "q" | "t" | "x" | "z"
+    );
+    (numbered || lettered).then_some(on)
+}
+
+/// The rest of the options vasm has and we do not.
+fn is_unimplemented_opt(option: &str) -> bool {
+    matches!(
+        option,
+        "c-" | "nocase" | "p+" | "p-" | "chkpc" | "oc+" | "oc-" | "ol+" | "ol-"
+    ) || option.starts_with("p=")
+}
+
+fn unsupported_opt(option: &str, line: usize) -> AsmError {
+    AsmError::unsupported(line, format!("asm198x does not implement `opt {option}`"))
 }
 
 fn split_size(word: &str, line: usize) -> Result<(String, Option<Size>), AsmError> {

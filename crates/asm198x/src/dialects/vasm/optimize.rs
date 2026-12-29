@@ -150,6 +150,11 @@ fn spelled<'a>(mnemonic: &'a str, operands: &[Opnd]) -> &'a str {
         ("ADDA", Some(Opnd::AReg(_))) => "ADD",
         ("SUBA", Some(Opnd::AReg(_))) => "SUB",
         ("CMPA", Some(Opnd::AReg(_))) => "CMP",
+        ("CMP", Some(Opnd::Mem { mode: 3, .. }))
+            if matches!(operands, [Opnd::Mem { mode: 3, .. }, _]) =>
+        {
+            "CMPM"
+        }
         _ => mnemonic,
     };
     // eor's source is always a data register, so an immediate one is always
@@ -302,6 +307,13 @@ fn two(first: Concrete, second: Concrete) -> Optimized {
     }
 }
 
+fn is_shift(mnemonic: &str) -> bool {
+    matches!(
+        mnemonic,
+        "ASL" | "ASR" | "LSL" | "LSR" | "ROL" | "ROR" | "ROXL" | "ROXR"
+    )
+}
+
 /// Whether a 68000 has `mnemonic` at `size` for these operands. The encoder
 /// has nowhere to put a size the form lacks, so without this `mulu.l` would
 /// assemble as `mulu.w`.
@@ -338,6 +350,18 @@ fn rules(
     last_size: i32,
     resolve_warn: bool,
 ) -> Result<(Optimized, Option<&'static str>), AsmError> {
+    // A shift of a register by one may leave the one out.
+    let by_one;
+    let mut adds_to_d0 = false;
+    let operands = match operands {
+        [register @ Opnd::DReg(n)] if is_shift(mnemonic) => {
+            // vasm's `asl #1` to `add` rewrite reads the missing operand as d0.
+            adds_to_d0 = env.optimize && mnemonic == "ASL" && *n != 0;
+            by_one = [Opnd::Imm(Expr::Num(1)), register.clone()];
+            &by_one[..]
+        }
+        _ => operands,
+    };
     let mnemonic = spelled(mnemonic, operands);
     let source_form = form_of(mnemonic, operands, env.line)?;
     if let Some(written) = size
@@ -357,6 +381,15 @@ fn rules(
     }
     if !env.optimize {
         return Ok((one(concrete(mnemonic, size, operands.to_vec())), None));
+    }
+    if adds_to_d0 {
+        let add = vec![operands[1].clone(), Opnd::DReg(0)];
+        return Ok((
+            one(concrete("ADD", size, add)),
+            Some(
+                "vasm adds this register to d0 instead of shifting it; write `asl #1,` and the register",
+            ),
+        ));
     }
 
     let cpc = pc + 2;

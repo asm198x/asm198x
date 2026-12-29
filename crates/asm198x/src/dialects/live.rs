@@ -90,6 +90,20 @@ pub(crate) trait LiveSource {
         None
     }
 
+    /// If a line opens a comment that runs over several lines, the label in
+    /// front of it, or `""`.
+    fn comment_open<'a>(&self, line: &'a str) -> Option<&'a str> {
+        let _ = line;
+        None
+    }
+
+    /// Whether a line closes the comment [`comment_open`](Self::comment_open)
+    /// opened.
+    fn comment_close(&self, line: &str) -> bool {
+        let _ = line;
+        true
+    }
+
     /// The directories the source has named to look for files in, in order,
     /// after the usual place.
     fn include_dirs(&self) -> &[String] {
@@ -290,6 +304,15 @@ impl<D: LiveSource> Reader<'_, D> {
                     .map_err(|msg| line.stamp(AsmError::new(line.origin.line, msg), file))?;
                 next = definition.last_line + 1;
                 self.macros.define(definition, line.span(file, 1));
+            } else if let Some(label) = self.dialect.comment_open(&line.text) {
+                self.label(label, line, file)?;
+                let length = texts[next..]
+                    .iter()
+                    .position(|text| self.dialect.comment_close(text))
+                    .ok_or_else(|| {
+                        AsmError::at(line.span(file, 1), "comment is never closed".to_string())
+                    })?;
+                next += length + 1;
             } else if let Some(label) = self.dialect.macro_exit(&line.text) {
                 if !self.in_macro {
                     return Err(line.stamp(
@@ -297,13 +320,7 @@ impl<D: LiveSource> Reader<'_, D> {
                         file,
                     ));
                 }
-                if !label.is_empty() {
-                    let label = SourceLine {
-                        text: label.to_string(),
-                        origin: line.origin.clone(),
-                    };
-                    self.assemble(&label, file)?;
-                }
+                self.label(label, line, file)?;
                 self.leaving = true;
                 return Ok(true);
             } else if self.act(line, file)? {
@@ -311,6 +328,18 @@ impl<D: LiveSource> Reader<'_, D> {
             }
         }
         Ok(false)
+    }
+
+    /// Read the label, if any, in front of a word the reader acts on itself.
+    fn label(&mut self, label: &str, line: &SourceLine, file: FileId) -> Result<(), AsmError> {
+        if !label.is_empty() {
+            let label = SourceLine {
+                text: label.to_string(),
+                origin: line.origin.clone(),
+            };
+            self.assemble(&label, file)?;
+        }
+        Ok(())
     }
 
     /// Act on a line that is neither structure nor a definition. A call is one
