@@ -3616,24 +3616,6 @@ fn substitute_once(s: &str, defines: &BTreeMap<String, String>) -> (String, bool
     (out, changed)
 }
 
-#[cfg(test)]
-mod define_substitution_tests {
-    use super::*;
-
-    #[test]
-    fn numeric_identifiers_expand_without_rewriting_packed_single_quotes() {
-        // Native DD 'FF' emits 0x4646, regardless of DEFINE FF 7. Numeric
-        // substitutions must not replace text inside the packed literal.
-        let defines = BTreeMap::from([
-            ("FF".to_string(), "7".to_string()),
-            ("X".to_string(), "3".to_string()),
-        ]);
-        let (expanded, changed) = substitute_once(" dd $FF,'FF',1X", &defines);
-        assert!(changed);
-        assert_eq!(expanded, " dd $7,'FF',13");
-    }
-}
-
 /// Evaluate a keyword `IF` condition to a value (nonzero = taken) against the
 /// parse-time constants and the dialect's admitted forward reads. Pasmo and
 /// SjASMPlus reuse their respective ordinary expression grammars; SjASMPlus
@@ -5497,4 +5479,22 @@ fn is_ident(s: &str) -> bool {
         _ => return false,
     }
     chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+}
+
+#[cfg(test)]
+mod define_substitution_tests {
+    use super::*;
+
+    #[test]
+    fn numeric_identifiers_expand_without_rewriting_packed_single_quotes() {
+        // Native DD 'FF' emits 0x4646, regardless of DEFINE FF 7. Numeric
+        // substitutions must not replace text inside the packed literal.
+        let defines = BTreeMap::from([
+            ("FF".to_string(), "7".to_string()),
+            ("X".to_string(), "3".to_string()),
+        ]);
+        let (expanded, changed) = substitute_once(" dd $FF,'FF',1X", &defines);
+        assert!(changed);
+        assert_eq!(expanded, " dd $7,'FF',13");
+    }
 }

@@ -2142,7 +2142,7 @@ impl Walk {
     /// pass.
     fn tap_block(&mut self, block: &TapBlock) -> Result<Option<tape::Saved>, String> {
         let last = self.last();
-        let mut word = |value: &Expr| {
+        let word = |value: &Expr| {
             let value = self.read(value)?;
             match u16::try_from(value) {
                 Ok(value) => Ok(value),
@@ -2151,8 +2151,8 @@ impl Walk {
                 Err(_) => Err("[SAVETAP] Values higher than FFFFh are not allowed".to_owned()),
             }
         };
-        let mut given = |value: &Option<Expr>| -> Result<Option<u16>, String> {
-            value.as_ref().map(&mut word).transpose()
+        let given = |value: &Option<Expr>| -> Result<Option<u16>, String> {
+            value.as_ref().map(word).transpose()
         };
         let start = given(&Some(block.start.clone()))?.unwrap_or_default();
         let length = tape::Saved::span(start, given(&block.length)?.unwrap_or_default());
@@ -2291,7 +2291,7 @@ impl Walk {
     fn cpc_tape(&mut self, tape: &CpcTape) -> Result<Option<cdt::Tape>, String> {
         let end = self.end;
         let last = self.last();
-        let mut read = |value: &Expr| self.read(value);
+        let read = |value: &Expr| self.read(value);
         let span = |start: i64, length: i64, syntax: &str| {
             if start < 0 || !(1..0x1_0000).contains(&length) || start + length > 0x1_0000 {
                 return Err(format!("[SAVECDT] Invalid args. SAVECDT {syntax}"));
@@ -2309,7 +2309,7 @@ impl Walk {
                     Some(start) => Some(read(start)?),
                     None => end,
                 };
-                let mode = mode.as_ref().map_or(Ok(0xFF), &mut read)?;
+                let mode = mode.as_ref().map_or(Ok(0xFF), read)?;
                 let mut given = [0; 17];
                 for (given, colour) in given.iter_mut().zip(colours) {
                     *given = read(colour)? as u8;
@@ -2354,7 +2354,7 @@ impl Walk {
                 entry,
             } => {
                 let (start, length) = (read(start)?, read(length)?);
-                let entry = entry.as_ref().map(&mut read).transpose()?;
+                let entry = entry.as_ref().map(read).transpose()?;
                 if !last {
                     return Ok(None);
                 }
@@ -2379,8 +2379,8 @@ impl Walk {
                 format,
             } => {
                 let (start, length) = (read(start)?, read(length)?);
-                let sync = sync.as_ref().map_or(Ok(0x16), &mut read)?;
-                let format = format.as_ref().map_or(Ok(0), &mut read)?;
+                let sync = sync.as_ref().map_or(Ok(0x16), read)?;
+                let format = format.as_ref().map_or(Ok(0), read)?;
                 if !last {
                     return Ok(None);
                 }
