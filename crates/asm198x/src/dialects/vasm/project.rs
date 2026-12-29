@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use crate::ast::Item;
 
 use super::{
-    AsmError, Counters, Expr, Line, Stmt, Syms, bake_reptn, eval, parse_value,
+    AsmError, Counters, Expr, Line, Stmt, Syms, bake_symbol, eval, parse_value,
     resolve_counter_symbols, split_first_word, split_operands,
 };
 
@@ -47,6 +47,9 @@ pub(super) fn lines_from_program(program: &crate::ast::Program) -> Result<Vec<Li
 
 /// vasm's `REPTN`: the innermost repetition's 0-based counter.
 pub(super) const REPTN: &str = "REPTN";
+
+/// vasm's `NARG`: how many arguments the innermost macro was given.
+pub(super) const NARG: &str = "NARG";
 
 /// The environment a fold sees: the `equ` constants plus `REPTN`, which is the
 /// innermost repetition's counter, or -1 outside every one.
@@ -204,9 +207,10 @@ fn project_one_line(
             _ => return Ok(()),
         };
         let mut kind = kind;
-        // The reader has filled `REPTN` in inside a repetition. Outside one it
-        // reads -1, which is vasm's own answer: `dc.b REPTN` emits $FF.
-        bake_reptn(&mut kind, -1);
+        // The reader has filled `REPTN` in inside a repetition, and `NARG`
+        // inside a macro. Outside one, vasm reads each as -1.
+        bake_symbol(&mut kind, REPTN, -1);
+        bake_symbol(&mut kind, NARG, -1);
         let line = node.span.line as usize;
         let kind = match resolve_counter_symbols(kind, counters) {
             Stmt::Offset(op, directive, expr) => counters

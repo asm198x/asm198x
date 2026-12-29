@@ -2178,6 +2178,23 @@ const PROBES: &[Probe] = &[
     ok ("vasm", "REPTN is the innermost loop's",
         "\trept 2\n\trept 2\n\tdc.b REPTN\n\tendr\n\tendr\n"),
     ok ("vasm", "REPTN outside a rept is -1", "\tdc.b REPTN\n"),
+    // `NARG` is likewise a symbol: the innermost macro's argument count.
+    ok ("vasm", "NARG counts a macro's arguments",
+        "m\tmacro\n\tdc.b NARG\n\tendm\n\tm\n\tm 1\n\tm 1,2,3\n\tm 1,\n\tm 1,2,3,4,5,6,7,8,9,10\n"),
+    ok ("vasm", "NARG is the innermost macro's",
+        "n\tmacro\n\tdc.b NARG\n\tendm\nm\tmacro\n\tn 1,2,3\n\tdc.b NARG\n\tendm\n\tm 7\n"),
+    ok ("vasm", "NARG passed as an argument is read in the macro",
+        "m\tmacro\n\tdc.b \\1\n\tendm\n\tm NARG,2\n"),
+    ok ("vasm", "NARG outside a macro is -1",  "\tdc.b NARG\n"),
+    ok ("vasm", "NARG is always defined",  "\tifd NARG\n\tdc.b 1\n\tendc\n"),
+    ok ("vasm", "NARG in text is text",
+        "m\tmacro\n\tdc.b \"NARG\",NARG\n\tendm\n\tm 1\n"),
+    ok ("vasm", "a condition and a rept read NARG",
+        "m\tmacro\n\tifne NARG-2\n\tdc.b 9\n\tendc\n\trept NARG\n\tdc.b REPTN,NARG\n\tendr\n\tendm\n\tm 1,2\n\tm 1\n"),
+    ok ("vasm", "NARG cannot be redefined",  "NARG\tequ 5\n\tdc.b NARG\n"),
+    // An instruction with no operands ignores what follows it.
+    ok ("vasm-bin", "a comment after an instruction with no operands",
+        "\tnop wait a frame\n\trts don't care\n\treset x,y\n\trte ???\n"),
     ok ("vasm", "a condition inside a rept reads REPTN",
         "\trept 3\n\tifne REPTN\n\tdc.b REPTN\n\tendif\n\tendr\n"),
 
