@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.128](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.127...asm198x-v0.0.128) - 2026-12-29
+
+### Added
+
+- *(vasm)* count a macro's arguments with NARG
+
 ## [0.0.127](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.126...asm198x-v0.0.127) - 2026-12-29
 
 ### Changed
