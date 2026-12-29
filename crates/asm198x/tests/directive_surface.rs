@@ -341,11 +341,9 @@ fn a_real_directive_reads_differently_from_a_typo() {
         // command on the host.
         ("sjasmplus", "", "shellexec \"x\"", "zzqq"),
         // `xdef` sat here, then `output` — each implemented in turn, `output`
-        // once the source-named-output rules covered a second dialect. `incdir`
-        // adds a directory to the include search path, which is the *host's*
-        // to decide here (`-I`), so it stays a gap by decision rather than by
-        // schedule (`decisions/reference-parity-goal.md`).
-        ("vasm", "", "incdir \"x\"", "zzqq"),
+        // once the source-named-output rules covered a second dialect, then
+        // `incdir`.
+        ("vasm", "", "pushsection", "zzqq"),
         ("rgbasm", "SECTION \"s\",ROM0\n", "UNION", "ZZQQ"),
     ];
     for (dialect, prologue, real, fake) in cases {

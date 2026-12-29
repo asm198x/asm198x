@@ -902,6 +902,40 @@ fn include_resolves(
     }
 }
 
+/// The first of `request` and `dir/request` that names a file, or `request` as
+/// written, so a file found nowhere is reported by its own name.
+pub(crate) fn in_include_dirs(
+    request: String,
+    dirs: &[String],
+    map: &SourceMap,
+    loader: &dyn SourceLoader,
+    stack: &[FileId],
+    sem: &WalkSemantics,
+    binary: bool,
+) -> String {
+    let found = |request: &str| {
+        if binary {
+            load_binary(map, loader, request, stack, sem.resolution).is_ok()
+        } else {
+            include_resolves(map, loader, request, stack, sem.resolution)
+        }
+    };
+    if dirs.is_empty() || found(&request) {
+        return request;
+    }
+    dirs.iter()
+        .map(|dir| {
+            let separator = if dir.is_empty() || dir.ends_with(['/', ':']) {
+                ""
+            } else {
+                "/"
+            };
+            format!("{dir}{separator}{request}")
+        })
+        .find(|path| found(path))
+        .unwrap_or(request)
+}
+
 /// Resolve an include per the dialect's probe-pinned [`Resolution`]. The
 /// include-graph edge always names the *true* requester — a non-requester
 /// anchor (an ancestor hop, the root anchor) re-requests by the canonical

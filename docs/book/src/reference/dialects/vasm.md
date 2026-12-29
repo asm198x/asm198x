@@ -8,12 +8,13 @@ Amiga 68000, vasm Motorola syntax.
 
 ## Directives
 
-30 directives, 157 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+38 directives, 164 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
 | `align` | `align` |  |
 | `assert` | `assert` |  |
+| `blk` | `blk`, `blk.b`, `blk.w`, `blk.l` |  |
 | `cnop` | `cnop` |  |
 | `common` | `comm` |  |
 | `conditional` | `if`, `ifne`, `ifeq`, `ifgt`, `ifge`, `iflt`, `ifle`, `ifd`, `ifnd`, `ifb`, `ifnb`, `ifc`, `ifnc`, `ifmi`, `ifpl`, `elif`, `elseif`, `else`, `endif`, `endc` |  |
@@ -28,19 +29,26 @@ Amiga 68000, vasm Motorola syntax.
 | `ignored-visibility` | `local`, `idnt` | Accepted and discarded — it changes no bytes |
 | `incbin` | `incbin` |  |
 | `include` | `include` |  |
+| `include-directory` | `incdir` |  |
 | `listing` | `list`, `nolist`, `llen`, `plen`, `page`, `nopage`, `spc`, `ttl`, `symdebug`, `dsource`, `msource`, `vdebug`, `showoffset` | Accepted and discarded — it changes no bytes |
 | `macro` | `macro` |  |
+| `macro-exit` | `mexit` |  |
 | `offset-control` | `rsset`, `rsreset`, `rseven`, `setso`, `clrso`, `setfo`, `clrfo` |  |
 | `offset-counter` | `rs`, `rs.b`, `rs.w`, `rs.l`, `so`, `so.b`, `so.w`, `so.l`, `fo`, `fo.b`, `fo.w`, `fo.l` |  |
 | `org` | `org` |  |
 | `output-file` | `output` |  |
 | `print_text` | `printt` |  |
 | `print_value` | `printv` |  |
+| `processor` | `machine` |  |
+| `register` | `equr` |  |
+| `register-list` | `reg`, `equrl` |  |
+| `remark` | `comment`, `mc68000` |  |
 | `repeat` | `rept`, `endr` |  |
 | `section` | `section` |  |
 | `section_shorthand` | `code`, `code_c`, `code_f`, `text`, `cseg`, `data`, `data_c`, `data_f`, `dseg`, `bss`, `bss_c`, `bss_f` |  |
 | `set` | `set` |  |
-| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `blk`, `cargs`, `comment`, `cpu32`, `db`, `debug`, `dl`, `dr`, `dw`, `dx`, `einline`, `endb`, `endm`, `erem`, `far`, `fpu`, `if1`, `if2`, `ifmacrod`, `ifmacrond`, `ifp1`, `image`, `incdir`, `initnear`, `inline`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `machine`, `mask2`, `mexit`, `module`, `near`, `odd`, `offset`, `opt`, `popsection`, `pushsection`, `rem`, `rorg`, `sdreg` | Recognised, and not implemented |
+| `short-data` | `db`, `dw`, `dl` |  |
+| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `cargs`, `cpu32`, `debug`, `dr`, `dx`, `einline`, `endb`, `endm`, `erem`, `far`, `fpu`, `if1`, `if2`, `ifmacrod`, `ifmacrond`, `ifp1`, `image`, `initnear`, `inline`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `mask2`, `module`, `near`, `odd`, `offset`, `opt`, `popsection`, `pushsection`, `rem`, `rorg`, `sdreg` | Recognised, and not implemented |
 | `visibility` | `xdef`, `public`, `global`, `export`, `entry`, `weak`, `extrn`, `xref`, `import`, `nref` |  |
 
 Instruction mnemonics are not listed here — they come from the instruction-set spec and have their own reference.
