@@ -2695,15 +2695,11 @@ impl Counters {
         directive: &str,
         expr: &Expr,
         label: Option<&str>,
-        consts: &BTreeMap<String, i64>,
+        lookup_const: impl Fn(&str) -> Option<i64>,
         line: usize,
     ) -> Result<Stmt, AsmError> {
         let value = expr
-            .eval_with(
-                &|s| self.lookup(s).or_else(|| consts.get(s).copied()),
-                None,
-                line,
-            )
+            .eval_with(&|s| self.lookup(s).or_else(|| lookup_const(s)), None, line)
             .map_err(|e| {
                 let operand = if matches!(op, OffsetOp::Reserve(_)) {
                     "count"
@@ -2977,7 +2973,7 @@ impl FlatWalk for Walker {
                     directive,
                     expr,
                     symbol.as_ref().map(|s| s.qualified.as_str()),
-                    &self.consts,
+                    |name| self.consts.get(name).copied(),
                     line,
                 )
                 .ok(),
@@ -3320,6 +3316,73 @@ mod operand_parsing {
     }
 
     #[test]
+    fn tilde_and_logical_operators_match_vasm_2_0f() {
+        let source = " dc.w ~0,~1+2,~(1+2),8~3,8&3~1,8~3~1\n\
+                      \x20dc.b 'A'||'B',0||2&4,1||0&&0,2&&3,2&&0,2!1\n";
+        assert_eq!(
+            assemble_vasm(source).expect("vasm expressions").bytes,
+            [
+                0xff, 0xff, 0, 0, 0xff, 0xfc, 0, 11, 0, 1, 0, 10, 0xff, 0, 0xff, 0xff, 0, 3
+            ]
+        );
+        for source in [" dc.w 1||1/0\n", " dc.w 0&&1/0\n"] {
+            let error = assemble_vasm(source).expect_err("both operands are evaluated");
+            assert!(error.message.contains("division by zero"), "{error}");
+        }
+        assert!(assemble_vasm(" dc.w ~~1\n").is_err());
+    }
+
+    #[test]
+    fn section_rejects_an_unknown_type() {
+        for kind in ["foo", "chip", "code_cjunk"] {
+            let source = format!(" section name,{kind}\n dc.b 1\n");
+            let error = assemble_vasm(&source).expect_err("illegal section type");
+            assert!(error.message.contains("illegal section type"), "{error}");
+        }
+        for header in [
+            "section name",
+            "section name,TeXt",
+            "section name,text_c",
+            "section name,data_p",
+            "section name,code_c+4",
+        ] {
+            let source = format!(" {header}\n dc.b 1\n");
+            assert_eq!(assemble_vasm(&source).expect(header).bytes, [1]);
+        }
+    }
+
+    #[test]
+    fn cnop_requires_constants_at_the_point_of_use() {
+        for source in [
+            " cnop *-*,2\n",
+            " cnop 0,*-*+2\n",
+            " cnop N,4\nN equ 1\n",
+            "here: nop\n cnop here-here,4\n",
+            "N equ *-*\n cnop N,4\n",
+            "A equ B\nB equ A\n cnop A,4\n",
+        ] {
+            let error = assemble_vasm(source).expect_err(source);
+            assert!(
+                error.message.contains("expression must be constant"),
+                "{error}"
+            );
+        }
+        for (source, expected) in [
+            ("N equ 1\n cnop N,4\n dc.b 9\n", &b"\0\x09"[..]),
+            (
+                "A equ B\nB equ 2\n cnop A,4\n dc.b 9\n",
+                &b"\x4e\x71\x09"[..],
+            ),
+            (
+                "X set 1\nA equ X\nX set 2\n cnop A,4\n dc.b 9\n",
+                &b"\0\x09"[..],
+            ),
+        ] {
+            assert_eq!(assemble_vasm(source).expect(source).bytes, expected);
+        }
+    }
+
+    #[test]
     fn cnop_aligns_the_label_before_adding_the_offset() {
         // vasmm68k_mot 2.0f -Fbin. The final byte is the label value.
         for (source, expected) in [
@@ -3586,7 +3649,12 @@ fn bake_reptn_opnd(op: &mut Opnd, value: i64) {
 fn bake_reptn_expr(e: &mut Expr, value: i64) {
     match e {
         Expr::Sym(name) if name == REPTN => *e = Expr::Num(value),
-        Expr::Lo(i) | Expr::Hi(i) | Expr::Bank(i) | Expr::Neg(i) => bake_reptn_expr(i, value),
+        Expr::Lo(i)
+        | Expr::Hi(i)
+        | Expr::Bank(i)
+        | Expr::Neg(i)
+        | Expr::BitNot(i)
+        | Expr::LogNot(i) => bake_reptn_expr(i, value),
         Expr::Bin(_, l, r) => {
             bake_reptn_expr(l, value);
             bake_reptn_expr(r, value);
@@ -3609,7 +3677,7 @@ fn qualify_stmt(kind: &mut Stmt, scope: &str) {
         Stmt::Ds(_, count) | Stmt::Org(count) | Stmt::Offset(_, _, count) => {
             qualify_expr(count, scope)
         }
-        Stmt::Dcb(_, count, value) => {
+        Stmt::Dcb(_, count, value) | Stmt::Cnop(count, value) => {
             qualify_expr(count, scope);
             qualify_expr(value, scope);
         }
@@ -3618,7 +3686,6 @@ fn qualify_stmt(kind: &mut Stmt, scope: &str) {
         | Stmt::Even
         | Stmt::Section(..)
         | Stmt::Align(_)
-        | Stmt::Cnop(..)
         | Stmt::Fail(_)
         | Stmt::Assert(..)
         | Stmt::Echo(_)
@@ -3640,7 +3707,9 @@ fn qualify_opnd(op: &mut Opnd, scope: &str) {
 fn qualify_expr(e: &mut Expr, scope: &str) {
     match e {
         Expr::Sym(s) if s.starts_with('.') => *s = format!("{scope}{s}"),
-        Expr::Lo(b) | Expr::Hi(b) | Expr::Neg(b) => qualify_expr(b, scope),
+        Expr::Lo(b) | Expr::Hi(b) | Expr::Neg(b) | Expr::BitNot(b) | Expr::LogNot(b) => {
+            qualify_expr(b, scope)
+        }
         Expr::Bin(_, l, r) => {
             qualify_expr(l, scope);
             qualify_expr(r, scope);
@@ -4092,7 +4161,7 @@ fn parse_op(
                 };
                 Ok(Stmt::Offset(op, lower, value))
             }
-            "section" => Ok(parse_section(args, line)),
+            "section" => parse_section(args, line),
             "section_shorthand" => {
                 // `text` and the Devpac `cseg`/`dseg` are the plain `code` and
                 // `data` under other names, down to the section they open.
@@ -4101,7 +4170,7 @@ fn parse_op(
                     "dseg" => "data",
                     word => word,
                 };
-                Ok(section_from_attr(word, word))
+                section_from_attr(word, Some(word), line)
             }
             "align" => parse_align(args, line),
             "org" => Ok(Stmt::Org(parse_value(args, line)?)),
@@ -4203,14 +4272,12 @@ fn parse_op(
     })
 }
 
-/// Parse `section name,attr`. The attribute names the content kind (`code`,
-/// `data`, `bss`) and, via a `_c`/`_f` suffix, the memory placement (chip/fast).
-/// vasm also accepts the standalone words `chip`/`fast`.
-fn parse_section(args: &str, _line: usize) -> Stmt {
+/// Parse `section name,attr`. Omitting the type leaves an existing section's
+/// attributes in place when it is reopened.
+fn parse_section(args: &str, line: usize) -> Result<Stmt, AsmError> {
     let operands = split_operands(args);
-    let name = operands.first().copied().unwrap_or("").trim().to_string();
-    let attr = operands.get(1).copied().unwrap_or("").to_ascii_lowercase();
-    section_from_attr(&name, &attr)
+    let name = operands.first().copied().unwrap_or("");
+    section_from_attr(name, operands.get(1).copied(), line)
 }
 
 /// `align n` — pad to a `2^n` boundary. The operand is an exponent, so
@@ -4279,22 +4346,43 @@ fn parse_cnop(args: &str, line: usize) -> Result<Stmt, AsmError> {
 /// The content kind and memory placement a section attribute names. Shared by
 /// `section name,attr` and by the shorthands, where the directive word is the
 /// attribute: `bss_c` is `section BSS,bss_c`.
-fn section_from_attr(name: &str, attr: &str) -> Stmt {
-    let kind = if attr.contains("bss") {
-        HunkKind::Bss
-    } else if attr.contains("data") {
-        HunkKind::Data
-    } else {
-        HunkKind::Code
+fn section_from_attr(name: &str, attr: Option<&str>, line: usize) -> Result<Stmt, AsmError> {
+    let Some(attr) = attr else {
+        return Ok(Stmt::Section(
+            name.to_string(),
+            HunkKind::Code,
+            MemFlag::Any,
+            false,
+        ));
     };
-    let flag = if attr.contains("_c") || attr.contains("chip") {
-        MemFlag::Chip
-    } else if attr.contains("_f") || attr.contains("fast") {
-        MemFlag::Fast
+    let end = attr
+        .find(|ch: char| !ch.is_ascii_alphanumeric() && !matches!(ch, '_' | '$'))
+        .unwrap_or(attr.len());
+    let token = &attr[..end];
+    if !token.starts_with(|ch: char| ch.is_ascii_alphabetic() || matches!(ch, '_' | '$')) {
+        return Err(AsmError::new(line, "identifier expected"));
+    }
+    let lower = token.to_ascii_lowercase();
+    let (kind, flag) = if let Some(kind) = lower.strip_suffix("_c") {
+        (kind, MemFlag::Chip)
+    } else if let Some(kind) = lower.strip_suffix("_f") {
+        (kind, MemFlag::Fast)
     } else {
-        MemFlag::Any
+        (lower.strip_suffix("_p").unwrap_or(&lower), MemFlag::Any)
     };
-    Stmt::Section(name.to_string(), kind, flag, !attr.trim().is_empty())
+    let kind = match kind {
+        "code" | "text" => HunkKind::Code,
+        "data" => HunkKind::Data,
+        "bss" => HunkKind::Bss,
+        "" if attr.is_empty() => return Err(AsmError::new(line, "identifier expected")),
+        _ => {
+            return Err(AsmError::new(
+                line,
+                format!("illegal section type `{attr}`"),
+            ));
+        }
+    };
+    Ok(Stmt::Section(name.to_string(), kind, flag, true))
 }
 
 fn parse_dcb(sz: &str, args: &str, line: usize) -> Result<Stmt, AsmError> {
@@ -4649,7 +4737,7 @@ fn areg(t: &str, line: usize) -> Result<u8, AsmError> {
 fn parse_value(raw: &str, line: usize) -> Result<Expr, AsmError> {
     let raw = &quoted_numbers(raw, line)?;
     // vasm has no `<`/`>` byte prefixes; it does have `& | ^ << >>`.
-    mos6502::parse_expr(
+    mos6502::parse_vasm_expr(
         raw,
         line,
         parse_number,

@@ -231,11 +231,11 @@ impl Syms {
 
     /// The value of a symbol, if it has one yet.
     pub(super) fn value(&self, name: &str) -> Option<i64> {
-        self.value_at(name, 0)
+        self.value_at(name, 0, true)
     }
 
-    fn value_at(&self, name: &str, depth: u32) -> Option<i64> {
-        if let Some(label) = self.labels.get(name) {
+    fn value_at(&self, name: &str, depth: u32, allow_addresses: bool) -> Option<i64> {
+        if allow_addresses && let Some(label) = self.labels.get(name) {
             return Some(label.pc);
         }
         let equ = self.equs.get(name)?;
@@ -243,8 +243,39 @@ impl Syms {
             return None;
         }
         equ.expr
-            .eval_with(&|s| self.value_at(s, depth + 1), Some(equ.star), 0)
+            .eval_with(
+                &|s| self.value_at(s, depth + 1, allow_addresses),
+                allow_addresses.then_some(equ.star),
+                0,
+            )
             .ok()
+    }
+
+    /// Record a binding as it appeared in the source. Capture an already
+    /// known value (in particular a mutable `set`). A deferred expression
+    /// can resolve once all of its own names have appeared.
+    pub(super) fn bind_source_constant(&mut self, name: &str, expr: &Expr, line: usize) {
+        let expr = self
+            .read_constant(expr, line)
+            .map_or_else(|_| expr.clone(), Expr::Num);
+        self.equs.insert(
+            name.to_string(),
+            Equ {
+                expr,
+                sec: 0,
+                star: 0,
+            },
+        );
+    }
+
+    pub(super) fn source_constant(&self, name: &str) -> Option<i64> {
+        self.value_at(name, 0, false)
+    }
+
+    /// Fold a read-time expression without using any address, even if it
+    /// would cancel out. Only definitions already in the table are visible.
+    pub(super) fn read_constant(&self, expr: &Expr, line: usize) -> Result<i64, AsmError> {
+        expr.eval_with(&|name| self.source_constant(name), None, line)
     }
 
     /// Evaluate `e` with `*` reading `here`.
