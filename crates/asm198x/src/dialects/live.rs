@@ -12,8 +12,8 @@
 
 use crate::ast::{Item, Node};
 use crate::dialects::flat_walk::{
-    self, BlockKw, DirectiveLine, FlatWalk, WalkDirective, WalkSemantics, incbin_payload,
-    open_include,
+    self, BlockKw, DirectiveLine, FlatWalk, WalkDirective, WalkSemantics, in_include_dirs,
+    incbin_payload, open_include,
 };
 use crate::dialects::macros::{self, LineOrigin, MacroLine, MacroState, MacroSyntax};
 use crate::engine::AsmError;
@@ -84,6 +84,18 @@ pub(crate) trait LiveSource {
     /// The innermost macro's body is over.
     fn end_macro(&mut self) {}
 
+    /// If a line leaves the macro it is in, the label in front of it, or `""`.
+    fn macro_exit<'a>(&self, line: &'a str) -> Option<&'a str> {
+        let _ = line;
+        None
+    }
+
+    /// The directories the source has named to look for files in, in order,
+    /// after the usual place.
+    fn include_dirs(&self) -> &[String] {
+        &[]
+    }
+
     /// Act on the nodes the walk holds from `from` onwards, just read. True if
     /// one of them ends the assembly.
     fn accept(&mut self, from: usize) -> Result<bool, AsmError>;
@@ -144,6 +156,10 @@ struct Reader<'a, D> {
     /// Whether these are a repetition's own lines, not ones they called up.
     repeating: bool,
     files: Option<Files<'a>>,
+    /// Whether these are a macro's own lines, not ones they called up.
+    in_macro: bool,
+    /// Set while a macro's exit unwinds to its call.
+    leaving: bool,
 }
 
 /// Read one source, leaving its includes unresolved.
@@ -174,6 +190,8 @@ fn read_root<D: LiveSource>(
         floor: 0,
         repeating: false,
         files,
+        in_macro: false,
+        leaving: false,
     };
     let ended = reader.read(&source_lines(source), FileId(0))?;
     if !ended && let Some(open) = reader.conditionals.pop() {
@@ -210,8 +228,10 @@ impl<D: LiveSource> Reader<'_, D> {
         repeating: bool,
     ) -> Result<bool, AsmError> {
         let outer = std::mem::replace(&mut self.repeating, repeating);
+        let in_macro = std::mem::replace(&mut self.in_macro, false);
         let ended = self.read_balanced(lines, file)?;
         self.repeating = outer;
+        self.in_macro = in_macro;
         Ok(ended)
     }
 
@@ -270,6 +290,22 @@ impl<D: LiveSource> Reader<'_, D> {
                     .map_err(|msg| line.stamp(AsmError::new(line.origin.line, msg), file))?;
                 next = definition.last_line + 1;
                 self.macros.define(definition, line.span(file, 1));
+            } else if let Some(label) = self.dialect.macro_exit(&line.text) {
+                if !self.in_macro {
+                    return Err(line.stamp(
+                        AsmError::new(line.origin.line, "there is no macro to leave here"),
+                        file,
+                    ));
+                }
+                if !label.is_empty() {
+                    let label = SourceLine {
+                        text: label.to_string(),
+                        origin: line.origin.clone(),
+                    };
+                    self.assemble(&label, file)?;
+                }
+                self.leaving = true;
+                return Ok(true);
             } else if self.act(line, file)? {
                 return Ok(true);
             }
@@ -309,9 +345,20 @@ impl<D: LiveSource> Reader<'_, D> {
     fn call(&mut self, line: &SourceLine, file: FileId) -> Result<bool, AsmError> {
         let (body, given) = self.expand(line, file).map_err(|e| line.stamp(e, file))?;
         self.dialect.begin_macro(given);
-        let ended = self.read_nested(&body, file, false);
+        let open = self.conditionals.len();
+        let outer = std::mem::replace(&mut self.repeating, false);
+        let in_macro = std::mem::replace(&mut self.in_macro, true);
+        let ended = self.read_balanced(&body, file);
+        self.repeating = outer;
+        self.in_macro = in_macro;
         self.dialect.end_macro();
-        ended
+        let ended = ended?;
+        if std::mem::take(&mut self.leaving) {
+            // What the macro opened and never reached the end of is closed.
+            self.conditionals.truncate(open);
+            return Ok(false);
+        }
+        Ok(ended)
     }
 
     fn keyword(&mut self, line: &str) -> Option<BlockKw> {
@@ -492,6 +539,7 @@ impl<D: LiveSource> Reader<'_, D> {
         for span in std::iter::once(&mut d.span).chain(d.operand_span.as_mut()) {
             span.expansion_frames.clone_from(&line.origin.frames);
         }
+        let dirs = self.dialect.include_dirs().to_vec();
         let Some(files) = self.files.as_mut() else {
             // One source on its own: the dialect says why it can't.
             return self.push(flat_walk::unresolved_node(d), line, file);
@@ -500,6 +548,15 @@ impl<D: LiveSource> Reader<'_, D> {
         let at = d.operand_span.clone().unwrap_or_else(|| d.span.clone());
         match d.kind {
             WalkDirective::Include { request } => {
+                let request = in_include_dirs(
+                    request,
+                    &dirs,
+                    files.map,
+                    files.loader,
+                    &files.stack,
+                    &D::SEMANTICS,
+                    false,
+                );
                 let (id, contents) = open_include(
                     &request,
                     &at,
@@ -533,6 +590,15 @@ impl<D: LiveSource> Reader<'_, D> {
                 offset,
                 size,
             } => {
+                let request = in_include_dirs(
+                    request,
+                    &dirs,
+                    files.map,
+                    files.loader,
+                    &files.stack,
+                    &D::SEMANTICS,
+                    true,
+                );
                 let payload = incbin_payload(
                     &request,
                     offset,

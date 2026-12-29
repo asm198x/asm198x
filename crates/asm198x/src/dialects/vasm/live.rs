@@ -24,6 +24,8 @@ pub(super) struct Vasm {
     narg: Vec<i64>,
     /// Labels bound so far, which `ifd` sees as it does an `equ`.
     labels: BTreeSet<String>,
+    /// Names `equr` has given a register, which it may do only once.
+    registers: BTreeSet<String>,
 }
 
 /// Read one source, leaving its includes unresolved.
@@ -145,12 +147,43 @@ impl LiveSource for Vasm {
         self.set_arguments();
     }
 
+    fn macro_exit<'a>(&self, line: &'a str) -> Option<&'a str> {
+        let code = split_comment(line).0;
+        let (label, rest) = if code.starts_with([' ', '\t']) {
+            ("", code.trim_start())
+        } else {
+            split_first_word(code)
+        };
+        split_first_word(rest)
+            .0
+            .eq_ignore_ascii_case("mexit")
+            .then_some(label)
+    }
+
+    fn include_dirs(&self) -> &[String] {
+        &self.w.include_dirs
+    }
+
     fn accept(&mut self, from: usize) -> Result<bool, AsmError> {
         let (counter, arguments) = (self.counter(), self.arguments());
         let mut ended = false;
         for node in &mut self.w.nodes[from..] {
+            // A register's name is not a symbol, so `ifd` does not see it.
+            let names_register = matches!(
+                &node.item,
+                Some(Item::Native(native))
+                    if matches!(native.as_any().downcast_ref(), Some(Stmt::Register))
+            );
             if let Some(label) = &node.label {
-                self.labels.insert(label.qualified.clone());
+                let name = label.qualified.clone();
+                if !names_register {
+                    self.labels.insert(name);
+                } else if !self.registers.insert(name) {
+                    return Err(AsmError::at(
+                        node.span.clone(),
+                        format!("register name `{}` is already defined", label.name),
+                    ));
+                }
             }
             if let Some(Item::Native(native)) = &mut node.item
                 && let Some(stmt) = native.as_any().downcast_ref::<Stmt>()

@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use crate::ast::Item;
 
 use super::{
-    AsmError, Counters, Expr, Line, Stmt, Syms, bake_symbol, eval, parse_value,
+    AsmError, Counters, Expr, Line, Opnd, Stmt, Syms, bake_symbol, eval, parse_value,
     resolve_counter_symbols, split_first_word, split_operands,
 };
 
@@ -42,7 +42,59 @@ pub(super) fn lines_from_program(program: &crate::ast::Program) -> Result<Vec<Li
         }
         project_one_line(node, &mut out, &mut env, &mut counters)?;
     }
+    name_register_lists(&mut out);
     Ok(out)
+}
+
+/// Put each `reg` list where a `movem` names it. The name may be defined below
+/// the `movem`, so this waits for the whole program. It is an ordinary number
+/// everywhere else.
+fn name_register_lists(lines: &mut [Line]) {
+    let mut lists = BTreeMap::new();
+    for line in lines.iter_mut() {
+        if let Stmt::RegisterList(name, mask) = &line.kind {
+            let (name, mask) = (name.clone(), *mask);
+            line.kind = Stmt::Equ(name.clone(), Expr::Num(i64::from(mask)));
+            lists.insert(name, mask);
+        }
+    }
+    if lists.is_empty() {
+        return;
+    }
+    let named = |op: &Opnd| match op {
+        Opnd::Abs(Expr::Sym(name)) => lists.get(name).copied(),
+        _ => None,
+    };
+    let is_registers = |op: &Opnd| {
+        matches!(
+            op,
+            Opnd::RegList(_) | Opnd::DReg(_) | Opnd::AReg(_) | Opnd::Imm(_)
+        )
+    };
+    for line in lines {
+        let Stmt::Insn {
+            mnemonic, operands, ..
+        } = &mut line.kind
+        else {
+            continue;
+        };
+        let [from, to] = operands.as_mut_slice() else {
+            continue;
+        };
+        if mnemonic != "MOVEM" {
+            continue;
+        }
+        // With a list on both sides, the first is the registers.
+        if !is_registers(to)
+            && let Some(mask) = named(from)
+        {
+            *from = Opnd::RegList(mask);
+        } else if !is_registers(from)
+            && let Some(mask) = named(to)
+        {
+            *to = Opnd::RegList(mask);
+        }
+    }
 }
 
 /// vasm's `REPTN`: the innermost repetition's 0-based counter.
@@ -206,6 +258,10 @@ fn project_one_line(
             // produces only native/binary items) — nothing to assemble.
             _ => return Ok(()),
         };
+        // The reader has put the register where its name was used.
+        if matches!(kind, Stmt::Register) {
+            return Ok(());
+        }
         let mut kind = kind;
         // The reader has filled `REPTN` in inside a repetition, and `NARG`
         // inside a macro. Outside one, vasm reads each as -1.

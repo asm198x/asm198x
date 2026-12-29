@@ -961,7 +961,7 @@ fn assemble_core(
             | Stmt::Org(_)
             | Stmt::Align(_)
             | Stmt::Cnop(..) => {}
-            Stmt::Nothing => {}
+            Stmt::Nothing | Stmt::Register | Stmt::RegisterList(..) => {}
             Stmt::Offset(..) => unreachable!("projection lowers offset directives"),
             Stmt::Echo(text) => warnings.push(
                 crate::engine::Warning::new(s.line, text.clone())
@@ -2423,6 +2423,12 @@ enum Stmt {
     Nothing,
     Offset(OffsetOp, String, Expr),
     Equ(String, Expr),
+    /// `name equr d3` — a name for a register. The reader has already put the
+    /// register wherever the name is used below.
+    Register,
+    /// `name reg d0-d2/a1` — a name for a `movem` register list, which reads
+    /// as its mask anywhere else.
+    RegisterList(String, u16),
     /// Redefinable assembly-time symbol (`set`), distinct from `equ` so
     /// redefinitions are allowed and evaluated at each point in source order.
     Set(String, Expr),
@@ -2600,7 +2606,11 @@ impl crate::ast::NativeItem for Stmt {
     fn inline_label(&self) -> bool {
         matches!(
             self,
-            Stmt::Equ(..) | Stmt::Set(..) | Stmt::Offset(OffsetOp::Reserve(_), ..)
+            Stmt::Equ(..)
+                | Stmt::Set(..)
+                | Stmt::Register
+                | Stmt::RegisterList(..)
+                | Stmt::Offset(OffsetOp::Reserve(_), ..)
         )
     }
 
@@ -2692,6 +2702,10 @@ struct Walker {
     /// Counter folds for `incbin` windows, which the include walk must resolve
     /// before projection. The assembler tracks its own state in selected code.
     counters: Counters,
+    /// `equr` names defined so far, and the register each stands for.
+    registers: BTreeMap<String, String>,
+    /// The directories `incdir` has named.
+    include_dirs: Vec<String>,
     nodes: Vec<crate::ast::Node>,
 }
 
@@ -2803,6 +2817,127 @@ impl Walker {
             );
         }
         code
+    }
+
+    /// `name equr register`, where the register may itself be such a name.
+    fn define_register(
+        &mut self,
+        label: Option<&crate::ast::Symbol>,
+        register: &str,
+        line: usize,
+    ) -> Result<(), AsmError> {
+        let name = label
+            .map(|label| label.qualified.clone())
+            .ok_or_else(|| AsmError::new(line, "`equr` needs a name in front of it"))?;
+        let register = register.trim();
+        let register = self
+            .register(register)
+            .unwrap_or(register)
+            .to_ascii_lowercase();
+        if reg_index(&register).is_none() {
+            return Err(AsmError::new(
+                line,
+                format!("expected a data or address register, got `{register}`"),
+            ));
+        }
+        // Whether it is a second definition is the assembler's to say: the
+        // formatter reads both branches of a conditional.
+        self.registers.insert(name, register);
+        Ok(())
+    }
+
+    /// The register an `equr` name stands for. Case matters, as in vasm.
+    fn register(&self, name: &str) -> Option<&str> {
+        let register = if name.starts_with('.') {
+            self.registers.get(&format!("{}{name}", self.scope))
+        } else {
+            self.registers.get(name)
+        };
+        register.map(String::as_str)
+    }
+
+    /// An instruction with each `equr` name read as its register, wherever
+    /// vasm looks for one: a whole operand, part of a `movem` list, or a field
+    /// inside an address's parentheses. In any other place the same name is
+    /// an ordinary symbol.
+    fn with_registers<'a>(
+        &mut self,
+        operation: &'a str,
+        line: usize,
+        file: FileId,
+    ) -> std::borrow::Cow<'a, str> {
+        let (word, args) = split_word_keep_end(operation);
+        let is_list = word.eq_ignore_ascii_case("reg") || word.eq_ignore_ascii_case("equrl");
+        if self.registers.is_empty() || (lookup(DIRECTIVES, word).is_some() && !is_list) {
+            return operation.into();
+        }
+        let name_char = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
+        let mut out = operation[..operation.len() - args.len()].to_string();
+        let mut quote = None;
+        let mut depth = 0usize;
+        let mut dropped = false;
+        let mut before = ',';
+        let mut rest = args;
+        while let Some(c) = rest.chars().next() {
+            let starts_name = c == '.' || c.is_ascii_alphabetic() || c == '_';
+            let len = if quote.is_none() && (starts_name || c.is_ascii_digit()) {
+                rest.char_indices()
+                    .find(|&(i, c)| i > 0 && !name_char(c))
+                    .map_or(rest.len(), |(i, _)| i)
+            } else {
+                c.len_utf8()
+            };
+            let (token, tail) = rest.split_at(len);
+            let after = tail.trim_start();
+            let ends = if depth > 0 {
+                let size = after
+                    .get(..2)
+                    .filter(|s| s.eq_ignore_ascii_case(".w") || s.eq_ignore_ascii_case(".l"));
+                before != '-'
+                    && before != '/'
+                    && after[size.map_or(0, str::len)..]
+                        .trim_start()
+                        .starts_with([',', ')'])
+            } else {
+                after.is_empty() || after.starts_with([',', '-', '/'])
+            };
+            let stands_alone = matches!(before, ',' | '(' | '-' | '/') && ends;
+            match self
+                .register(token)
+                .filter(|_| quote.is_none() && stands_alone)
+            {
+                Some(register) => out.push_str(register),
+                // vasm reads the register and drops the rest of the operand.
+                None if quote.is_none() && depth == 0 && before == ',' => {
+                    if let Some(register) = self.register(token) {
+                        out.push_str(register);
+                        dropped = true;
+                        rest = split_top_level_comma(tail)
+                            .map_or("", |(_, after)| &tail[tail.len() - after.len() - 1..]);
+                        continue;
+                    }
+                    out.push_str(token);
+                }
+                None => out.push_str(token),
+            }
+            match c {
+                _ if quote == Some(c) => quote = None,
+                _ if quote.is_some() => {}
+                '\'' | '"' => quote = Some(c),
+                '(' => depth += 1,
+                ')' => depth = depth.saturating_sub(1),
+                _ => {}
+            }
+            if !c.is_whitespace() {
+                before = c;
+            }
+            rest = tail;
+        }
+        if dropped {
+            self.warnings
+                .push(Warning::new(line, "trailing garbage in operand").in_file(file));
+        }
+        out.into()
     }
 
     /// Flush comments after the last node (a trailing block or comment-only
@@ -2948,6 +3083,7 @@ impl FlatWalk for Walker {
         }
 
         let (label, rest) = split_label(code, line)?;
+        let names_register = split_first_word(rest).0.eq_ignore_ascii_case("equr");
         // A non-local label (including an `equ` name) opens a new scope; a
         // leading-`.` name qualifies against the current one — the same forward
         // pass vasm's old `qualify_local_labels` ran, done inline so the tree
@@ -2963,7 +3099,9 @@ impl FlatWalk for Walker {
                     name: name.clone(),
                 }
             } else {
-                self.scope = name.clone();
+                if !names_register {
+                    self.scope = name.clone();
+                }
                 Symbol {
                     qualified: name.clone(),
                     scope: Scope::Global,
@@ -2992,6 +3130,14 @@ impl FlatWalk for Walker {
             }));
         }
 
+        if names_register {
+            self.define_register(symbol.as_ref(), split_first_word(operation).1, line)?;
+        } else if split_first_word(operation).0.eq_ignore_ascii_case("incdir") {
+            self.include_dirs
+                .extend(directories(split_first_word(operation).1, line)?);
+        }
+        let named = self.with_registers(operation, line, file);
+        let operation = named.as_ref();
         // Parse the 68000 statement and qualify its local references against the
         // now-current scope, then store it in the node as the family-owned native
         // payload (the assembler reads it back). An `equ`/`=` reports
@@ -3204,7 +3350,7 @@ fn operand_field(operation: &str, spaces: bool) -> (&str, &str) {
     let mut quote = None;
     let mut depth = 0usize;
     let mut after_comma = false;
-    let byte_data = word.eq_ignore_ascii_case("dc.b");
+    let byte_data = word.eq_ignore_ascii_case("dc.b") || word.eq_ignore_ascii_case("db");
     let mut chars = args.char_indices().peekable();
     while let Some((i, ch)) = chars.next() {
         if let Some(delimiter) = quote {
@@ -3629,6 +3775,63 @@ mod operand_parsing {
 }
 
 #[cfg(test)]
+mod named_registers_and_macro_exits {
+    use super::parse_format;
+    use crate::assemble_vasm;
+
+    fn bytes(source: &str) -> Vec<u8> {
+        assemble_vasm(source).expect(source).bytes
+    }
+
+    #[test]
+    fn a_register_name_is_read_only_where_a_register_can_be() {
+        assert_eq!(
+            bytes("n equ 4\nn equr a0\n move.w (n),d0\n move.w #n,d0\n"),
+            [0x30, 0x10, 0x30, 0x3c, 0, 4]
+        );
+        let dropped =
+            crate::assemble_vasm_warned("n equr d3\n move.w n+4,(a0)\n").expect("assembles");
+        assert_eq!(dropped.bytes, [0x30, 0x83]);
+        assert_eq!(dropped.warnings.len(), 1);
+        for refused in [
+            " move.w n,d0\nn equr d1\n",
+            "n equr d0\nn equr d1\n",
+            "n equr pc\n",
+        ] {
+            assert!(assemble_vasm(refused).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn mexit_leaves_the_macro_it_is_in_and_no_other() {
+        assert_eq!(
+            bytes(
+                "inner macro\n if 1\n mexit\n endc\n dc.b 9\n endm\n\
+                 outer macro\n inner\n dc.b 1\n endm\n outer\n dc.b 2\n"
+            ),
+            [1, 2]
+        );
+        for refused in [" mexit\n", "m macro\n rept 1\n mexit\n endr\n endm\n m\n"] {
+            assert!(assemble_vasm(refused).is_err(), "{refused}");
+        }
+    }
+
+    #[test]
+    fn a_register_list_can_be_named_after_the_movem_that_uses_it() {
+        assert_eq!(
+            bytes(" movem.l l,-(sp)\n dc.w l\nl reg d0-d1/a0\n"),
+            [0x48, 0xe7, 0xc0, 0x80, 0x01, 0x03]
+        );
+    }
+
+    #[test]
+    fn the_formatter_reads_a_register_named_in_both_branches() {
+        let source = " if 1\nr equr d0\n else\nr equr d1\n endif\n move.w r,d2\n";
+        assert!(parse_format(source, false).is_ok());
+    }
+}
+
+#[cfg(test)]
 mod operand_ranges {
     #[test]
     fn operand_boundaries_match_vasm_2_0f() {
@@ -3700,7 +3903,7 @@ mod end_directive {
 fn bake_symbol(kind: &mut Stmt, name: &str, value: i64) {
     match kind {
         // A file name is not an expression.
-        Stmt::Output(_) | Stmt::Nothing | Stmt::End => {}
+        Stmt::Output(_) | Stmt::Nothing | Stmt::Register | Stmt::RegisterList(..) | Stmt::End => {}
         Stmt::Equ(_, e) | Stmt::Set(_, e) | Stmt::Org(e) | Stmt::Offset(_, _, e) => {
             bake_expr(e, name, value);
         }
@@ -3756,7 +3959,12 @@ fn bake_expr(e: &mut Expr, name: &str, value: i64) {
 fn qualify_stmt(kind: &mut Stmt, scope: &str) {
     match kind {
         // A file name is not a symbol.
-        Stmt::Output(_) | Stmt::Nothing | Stmt::End => {}
+        Stmt::Output(_) | Stmt::Nothing | Stmt::Register | Stmt::End => {}
+        Stmt::RegisterList(name, _) => {
+            if name.starts_with('.') {
+                *name = format!("{scope}{name}");
+            }
+        }
         Stmt::Equ(name, e) | Stmt::Set(name, e) => {
             if name.starts_with('.') {
                 *name = format!("{scope}{name}");
@@ -4009,6 +4217,41 @@ pub const DIRECTIVES: &[Directive] = &[
         },
         category: Category::Operation,
     },
+    Directive {
+        id: "blk",
+        pattern: Pattern::Sized {
+            stem: "blk",
+            separator: '.',
+            sizes: &["b", "w", "l"],
+            bare: true,
+        },
+        category: Category::Operation,
+    },
+    Directive {
+        id: "short-data",
+        pattern: Pattern::Exact(&["db", "dw", "dl"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "register",
+        pattern: Pattern::Exact(&["equr"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "register-list",
+        pattern: Pattern::Exact(&["reg", "equrl"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "processor",
+        pattern: Pattern::Exact(&["machine"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "remark",
+        pattern: Pattern::Exact(&["comment", "mc68000"]),
+        category: Category::Operation,
+    },
     // Walk-handled, like acme's `!src`/`!bin`: `parse_op` never sees these,
     // the multi-file walk does. Declared because the surface describes the
     // dialect rather than whichever parser inside it reads the line.
@@ -4020,6 +4263,16 @@ pub const DIRECTIVES: &[Directive] = &[
     Directive {
         id: "incbin",
         pattern: Pattern::Exact(&["incbin"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "include-directory",
+        pattern: Pattern::Exact(&["incdir"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "macro-exit",
+        pattern: Pattern::Exact(&["mexit"]),
         category: Category::Operation,
     },
     // Expander-handled, before `parse_op` sees a line. The opener only: `endm`
@@ -4087,15 +4340,10 @@ pub const DIRECTIVES: &[Directive] = &[
             "ac68080",
             "auto",
             "basereg",
-            "blk",
             "cargs",
-            "comment",
             "cpu32",
-            "db",
             "debug",
-            "dl",
             "dr",
-            "dw",
             "dx",
             "einline",
             "endb",
@@ -4109,7 +4357,6 @@ pub const DIRECTIVES: &[Directive] = &[
             "ifmacrond",
             "ifp1",
             "image",
-            "incdir",
             "initnear",
             "inline",
             "jumperr",
@@ -4119,9 +4366,7 @@ pub const DIRECTIVES: &[Directive] = &[
             "linea",
             "linef",
             "load",
-            "machine",
             "mask2",
-            "mexit",
             "module",
             "near",
             "odd",
@@ -4217,6 +4462,26 @@ fn parse_op(
                 Ok(Stmt::Set(name, parse_value(args, line)?))
             }
             "even" => Ok(Stmt::Even),
+            "register" => Ok(Stmt::Register),
+            "register-list" => {
+                let name = label
+                    .clone()
+                    .ok_or_else(|| AsmError::new(line, format!("`{lower}` needs a label")))?;
+                parse_reglist(args)
+                    .map(|mask| Stmt::RegisterList(name, mask))
+                    .ok_or_else(|| {
+                        AsmError::new(line, format!("`{args}` is not a list of registers"))
+                    })
+            }
+            "include-directory" | "remark" => Ok(Stmt::Nothing),
+            "macro-exit" => Err(AsmError::new(line, "there is no macro to leave here")),
+            "processor" => match split_first_word(args).0.to_ascii_lowercase().as_str() {
+                "68000" | "mc68000" => Ok(Stmt::Nothing),
+                other => Err(AsmError::unsupported(
+                    line,
+                    format!("asm198x assembles vasm source for the 68000, not `{other}`"),
+                )),
+            },
             // The offset counters. Each allocates a *name*, not a byte: the
             // label takes the counter's value and the counter moves on by the
             // size times the count. Probed against 2.0b, including the default
@@ -4324,9 +4589,14 @@ fn parse_op(
             }
             // dcb.x count,value — reserve `count` items of `value`. Stage 1:
             // treat as a constant-sized run (value defaults to 0 if omitted).
-            "dcb" => parse_dcb(suffix, args, line),
-            "dc" => {
-                let size = data_size(suffix, line)?;
+            "dcb" | "blk" => parse_dcb(suffix, args, line),
+            "dc" | "short-data" => {
+                let size = match lower.as_str() {
+                    "db" => DataSize::B,
+                    "dw" => DataSize::W,
+                    "dl" => DataSize::L,
+                    _ => data_size(suffix, line)?,
+                };
                 let (_, args) = split_word_keep_end(rest);
                 Ok(Stmt::Dc(size, parse_data_list(size, args, line, warn)?))
             }
@@ -4585,16 +4855,25 @@ fn reglist_mask(op: &Opnd) -> u16 {
 
 /// Parse a register list (`d0-d3/a0-a1`) into a normal-order mask, or `None` if
 /// any part is not a register or register range.
+/// The directories an `incdir` names, quoted or not.
+fn directories(args: &str, line: usize) -> Result<Vec<String>, AsmError> {
+    let dirs: Vec<String> = split_operands(args)
+        .into_iter()
+        .map(|dir| dir.trim().trim_matches(['"', '\'']).to_string())
+        .collect();
+    if args.trim().is_empty() || dirs.is_empty() {
+        return Err(AsmError::new(line, "`incdir` needs a directory"));
+    }
+    Ok(dirs)
+}
+
 fn parse_reglist(t: &str) -> Option<u16> {
     let mut mask = 0u16;
     for part in t.split('/') {
         let part = part.trim();
         if let Some((a, b)) = part.split_once('-') {
             let (lo, hi) = (reg_index(a)?, reg_index(b)?);
-            if lo > hi {
-                return None;
-            }
-            for i in lo..=hi {
+            for i in lo.min(hi)..=lo.max(hi) {
                 mask |= 1 << i;
             }
         } else {

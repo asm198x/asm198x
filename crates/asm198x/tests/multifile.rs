@@ -3788,6 +3788,25 @@ fn vasm_end_inside_include_terminates_the_root_source() {
     assert_eq!(r.bytes, vec![1, 2]);
 }
 
+/// `incdir` adds directories for the includes below it, tried in order after
+/// the usual place, and a macro's `mexit` does not reach out of a file.
+#[test]
+fn vasm_incdir_directories_are_searched_in_order() {
+    let loader = MemoryLoader::new()
+        .text("top.i", "\tdc.b 1\n")
+        .text("a/top.i", "\tdc.b 9\n")
+        .text("a/x.i", "\tdc.b 2\n")
+        .text("b/x.i", "\tdc.b 9\n")
+        .text("exit.i", "\tmexit\n")
+        .binary("b/x.bin", vec![3]);
+    let assemble = |src: &str| assemble_vasm_warned_files(src, "main.s", &loader);
+    let src = "\tincdir \"a/\"\n\tincdir none,b\n\
+               \tinclude \"top.i\"\n\tinclude \"x.i\"\n\tincbin \"x.bin\"\n";
+    assert_eq!(assemble(src).expect("assembles").bytes, [1, 2, 3]);
+    assert!(assemble("\tinclude \"x.i\"\n\tincdir a\n").is_err());
+    assert!(assemble("m\tmacro\n\tinclude \"exit.i\"\n\tendm\n\tm\n").is_err());
+}
+
 /// Three-deep nesting, code at every level, spliced in walk order.
 #[test]
 fn vasm_include_three_deep_nests() {
