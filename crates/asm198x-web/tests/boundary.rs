@@ -85,3 +85,50 @@ fn dialects_is_the_table_in_order() {
     assert_eq!(rows[0]["aliases"][0], "6502");
     assert!(rows[0]["blurb"].as_str().is_some_and(|b| !b.is_empty()));
 }
+
+#[wasm_bindgen_test]
+fn a_z80_project_can_return_the_sidecar_for_the_same_image() {
+    let mut request = serde_json::json!({
+        "dialect": "pasmonext",
+        "target": "z80",
+        "root": "main.asm",
+        "files": {
+            "main.asm": " org $8000\n include \"part.asm\"\n ret\n",
+            "part.asm": " ld a,$9a\n"
+        }
+    });
+    let assemble = |request: &serde_json::Value| -> serde_json::Value {
+        serde_json::from_str(
+            &asm198x_web::assemble_project(&request.to_string()).expect("valid project"),
+        )
+        .expect("valid response")
+    };
+    let without_debug = assemble(&request);
+    request["debug198x"] = serde_json::json!(true);
+    let mut with_debug = assemble(&request);
+    let sidecar = with_debug
+        .as_object_mut()
+        .expect("assembly result")
+        .remove("debug198x")
+        .expect("requested sidecar");
+    let records: Vec<serde_json::Value> = sidecar
+        .as_str()
+        .expect("NDJSON text")
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("sidecar record"))
+        .collect();
+    assert_eq!(with_debug, without_debug);
+    assert_eq!(with_debug["bytes"], serde_json::json!([0x3e, 0x9a, 0xc9]));
+    assert_eq!(records[0]["cpu"], "z80");
+    assert_eq!(
+        records[0]["sources"],
+        serde_json::json!(["main.asm", "part.asm"])
+    );
+    assert_eq!(records[1]["base"], 0x8000);
+    assert!(records.contains(&serde_json::json!({
+        "t": "line", "file": "part.asm", "line": 1, "section": 0, "offset": 0, "length": 2
+    })));
+    request["files"]["part.asm"] = serde_json::json!(" ld a,(\n");
+    let diagnostics = assemble(&request);
+    assert!(diagnostics.is_array(), "{diagnostics}");
+}
