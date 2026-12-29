@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use super::project::{NARG, REPTN, fold_vasm_condition};
 use super::{
-    Stmt, VASM_SEMANTICS, VasmMacros, Walker, Warning, bake_symbol, eval, operand_field,
-    parse_value, split_comment, split_first_word,
+    Stmt, VASM_SEMANTICS, VasmMacros, Walker, Warning, bake_symbol, closes_comment, eval,
+    label_before, operand_field, parse_value, split_comment, split_first_word,
 };
 use crate::ast::{Item, Program};
 use crate::dialects::flat_walk::WalkSemantics;
@@ -148,16 +148,15 @@ impl LiveSource for Vasm {
     }
 
     fn macro_exit<'a>(&self, line: &'a str) -> Option<&'a str> {
-        let code = split_comment(line).0;
-        let (label, rest) = if code.starts_with([' ', '\t']) {
-            ("", code.trim_start())
-        } else {
-            split_first_word(code)
-        };
-        split_first_word(rest)
-            .0
-            .eq_ignore_ascii_case("mexit")
-            .then_some(label)
+        label_before(line, "mexit")
+    }
+
+    fn comment_open<'a>(&self, line: &'a str) -> Option<&'a str> {
+        label_before(line, "rem")
+    }
+
+    fn comment_close(&self, line: &str) -> bool {
+        closes_comment(line)
     }
 
     fn include_dirs(&self) -> &[String] {

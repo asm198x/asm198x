@@ -12,7 +12,7 @@ use crate::ast::Item;
 
 use super::{
     AsmError, Counters, Expr, Line, Opnd, Stmt, Syms, bake_symbol, eval, parse_value,
-    resolve_counter_symbols, split_first_word, split_operands,
+    resolve_counter_symbols, split_first_word, split_operands, unsupported_opt,
 };
 
 /// Project the semantic [`Program`](crate::ast::Program) into the assembler's
@@ -43,7 +43,27 @@ pub(super) fn lines_from_program(program: &crate::ast::Program) -> Result<Vec<Li
         project_one_line(node, &mut out, &mut env, &mut counters)?;
     }
     name_register_lists(&mut out);
+    switch_optimizer(&mut out)?;
     Ok(out)
+}
+
+/// Give each line the state `opt` left the optimiser in.
+fn switch_optimizer(lines: &mut [Line]) -> Result<(), AsmError> {
+    let mut on = true;
+    for line in lines {
+        if let Stmt::Opt(opt) = &line.kind {
+            if let Some(option) = &opt.needs_on
+                && !on
+            {
+                let error = unsupported_opt(option, line.line);
+                return Err(crate::dialects::flat_walk::stamp_file(error, line.file));
+            }
+            on = opt.set.unwrap_or(on);
+            line.kind = Stmt::Nothing;
+        }
+        line.optimize = on;
+    }
+    Ok(())
 }
 
 /// Put each `reg` list where a `movem` names it. The name may be defined below
@@ -300,6 +320,7 @@ fn project_one_line(
             frames: node.span.expansion_frames.clone(),
             label,
             kind,
+            optimize: true,
         });
     }
     Ok(())
