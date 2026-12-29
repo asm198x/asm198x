@@ -145,6 +145,13 @@ struct Chip {
 }
 
 impl AslChip for Chip {
+    fn processors(&self) -> &'static [&'static str] {
+        &[
+            "8048", "8039", "80C39", "80C48", "80C382", "MSM80C39", "MSM80C48", "8041", "8042",
+            "8021", "8022", "8401", "8421", "8441", "8461",
+        ]
+    }
+
     fn split_comment<'a>(&self, line: &'a str) -> (&'a str, Option<&'a str>) {
         split_comment(line)
     }
@@ -265,7 +272,7 @@ pub const DIRECTIVES: &[Directive] = &[
     },
     Directive {
         id: "ignored",
-        pattern: Pattern::Exact(&["cpu", "end", "title", "page", "aseg", "listing"]),
+        pattern: Pattern::Exact(&["end", "title", "page", "aseg", "listing"]),
         category: Category::Ignored,
     },
 ];

@@ -232,6 +232,10 @@ struct Chip {
 }
 
 impl AslChip for Chip {
+    fn processors(&self) -> &'static [&'static str] {
+        &["CP-1600"]
+    }
+
     fn alignment_fill(&self, value: i64) -> Vec<u8> {
         (value as u16).to_be_bytes().to_vec()
     }
@@ -358,7 +362,7 @@ pub const DIRECTIVES: &[Directive] = &[
     },
     Directive {
         id: "ignored",
-        pattern: Pattern::Exact(&["cpu", "end", "title", "page", "aseg", "listing"]),
+        pattern: Pattern::Exact(&["end", "title", "page", "aseg", "listing"]),
         category: Category::Ignored,
     },
 ];

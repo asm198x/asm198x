@@ -176,6 +176,13 @@ pub const SEMANTIC_DIRECTIVES: &[Directive] = &[
         category: Category::KnownUnsupported,
     },
     Directive {
+        // Selects the processor every later line is encoded for. Only the
+        // processors the front end is for are taken; see `processors`.
+        id: "cpu",
+        pattern: Pattern::Exact(&["cpu"]),
+        category: Category::Operation,
+    },
+    Directive {
         // `radix 16` makes `db 10` emit $10.
         id: "radix",
         pattern: Pattern::Exact(&["radix"]),
@@ -268,6 +275,13 @@ pub(crate) const CP1610_SEMANTICS: WalkSemantics = WalkSemantics {
 /// the generic [`Walker`] owns the loop itself, so the twelve dialects cannot
 /// drift apart on the multi-file surface.
 pub(crate) trait AslChip {
+    /// The names asl's `cpu` directive has for a processor this front end
+    /// encodes, in upper case. A name ending in `*` stands for every name that
+    /// starts that way. Each gives the same bytes in asl as the processor the
+    /// front end is for, so a source may name any of them; `cpu` naming
+    /// anything else is refused.
+    fn processors(&self) -> &'static [&'static str];
+
     /// Split a line into its code and its comment (the module's own scanner —
     /// they differ in string/char quoting details).
     fn split_comment<'a>(&self, line: &'a str) -> (&'a str, Option<&'a str>);
@@ -483,11 +497,42 @@ impl<C: AslChip> Walker<C> {
         }
     }
 
+    /// Refuse a `cpu` line that names a processor this front end does not
+    /// encode. asl switches to it, so dropping the line would encode the rest
+    /// of the source for the wrong processor and report success (#1372).
+    fn check_processor(&self, args: &str, line: usize) -> Result<(), AsmError> {
+        // asl takes settings after the name, as `cpu name:setting=value`.
+        let name = args.trim().split(':').next().unwrap_or_default().trim_end();
+        if name.is_empty() {
+            return Err(AsmError::new(line, "`cpu` needs a processor name"));
+        }
+        let upper = name.to_ascii_uppercase();
+        let known = self.chip.processors();
+        if known.iter().any(|p| match p.strip_suffix('*') {
+            Some(prefix) => upper.starts_with(prefix),
+            None => upper == *p,
+        }) {
+            return Ok(());
+        }
+        Err(AsmError::unsupported(
+            line,
+            format!(
+                "`cpu {name}` switches to a processor this assembly is not for: it is for the \
+                 {}, and Asm198x assembles one processor family at a time",
+                known[0].trim_end_matches(['/', '*'])
+            ),
+        ))
+    }
+
     /// Chip-independent operations whose meaning is uniform across asl's
     /// targets. Keeping them here makes one implementation serve all twelve
     /// front ends, like `INCLUDE`/`BINCLUDE` above.
     fn shared_operation(&mut self, rest: &str, line: usize) -> Result<Option<Operation>, AsmError> {
         let (word, args) = split_first_word(rest);
+        if word.eq_ignore_ascii_case("cpu") {
+            self.check_processor(args, line)?;
+            return Ok(Some(Operation::Bytes(Vec::new())));
+        }
         if word.eq_ignore_ascii_case("phase") {
             if args.trim().is_empty() {
                 return Err(AsmError::new(line, "`phase` needs an address"));
@@ -934,6 +979,58 @@ mod semantic_tests {
                 .bytes,
             vec![0x00, 0x01, 0x12, 0x34, 0x12, 0x34, 0x00, 0x02]
         );
+    }
+
+    /// `cpu` changes what every later line encodes to, so a processor this
+    /// front end does not have is refused, wherever the line is (#1372).
+    #[test]
+    fn a_change_of_processor_is_refused() {
+        for (chip, result) in [
+            ("8080", asm(" cpu 8080\n nop\n cpu 6800\n nop\n")),
+            ("8080", asm(" cpu 6800\n nop\n")),
+            ("8080", asm(" cpu z80\n db 1\n")),
+            ("6800", crate::assemble_m6800(" CPU 8080\n nop\n")),
+            ("1802", crate::assemble_1802(" cpu 6800\n nop\n")),
+            ("8048", crate::assemble_8048(" cpu 6800\n nop\n")),
+            ("tms9900", crate::assemble_tms9900(" cpu 6800\n word 1\n")),
+            // The Z8001 and Z8002 encode an address differently.
+            ("z8002", crate::assemble_z8000(" cpu Z8001\n word 1\n")),
+        ] {
+            let e = result.expect_err(chip);
+            assert!(
+                e.to_string().contains("switches to a processor"),
+                "{chip}: {e}"
+            );
+        }
+        assert_eq!(
+            asm(" cpu 8080\n nop\n cpu 6800\n nop\n")
+                .expect_err("switch")
+                .line,
+            3
+        );
+        assert!(asm(" cpu\n").is_err());
+    }
+
+    /// The formatter keeps the line, which says what the source is for.
+    #[test]
+    fn the_formatter_keeps_the_processor() {
+        let out = crate::format_i8080(" cpu 8080\n org 100h\n nop\n").expect("formats");
+        assert!(out.contains("cpu 8080"), "{out}");
+    }
+
+    /// The names asl gives the same bytes for, compared over the recorded
+    /// verdicts of each family.
+    #[test]
+    fn a_processor_of_the_same_family_is_accepted() {
+        for name in ["8080", "8085", "8085undoc", "V30EMU", "8080:x=1"] {
+            assert_eq!(
+                asm(&format!(" cpu {name}\n db 10\n")).expect(name).bytes,
+                vec![10]
+            );
+        }
+        assert!(crate::assemble_m6800(" cpu 6811\n fcb 10\n").is_ok());
+        assert!(crate::assemble_tms9900(" cpu TMS9995\n word 10\n").is_ok());
+        assert!(crate::assemble_z8000(" cpu Z8004\n word 10\n").is_ok());
     }
 
     /// The inert ones, each probed byte-for-byte against asl before being
