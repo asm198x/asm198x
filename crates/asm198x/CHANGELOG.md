@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.125](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.124...asm198x-v0.0.125) - 2026-12-29
+
+### Fixed
+
+- *(vasm)* recover malformed quoted data operands
+
 ## [0.0.124](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.123...asm198x-v0.0.124) - 2026-12-29
 
 ### Added
