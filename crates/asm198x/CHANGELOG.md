@@ -11,12 +11,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(vasm)* name registers, leave macros early and add include folders
-- *(acme)* read ACME source as ACME 0.97 does
+- **More of ACME's language assembles.** Decimals, lists, longer strings, functions such as
+  `sin()` and `len()`, `@cheap` labels, macros that use themselves, `?` in names, one-line
+  blocks, `else if`, `!break`, `!ct` with a table file, and 16-bit values on the 65816 all give
+  the bytes that ACME 0.97 gives. The 210 programs that differed from ACME now match it.
+  ([#1393](https://github.com/asm198x/asm198x/pull/1393))
+- **ACME source does not have to be UTF-8.** Like ACME, the assembler copies a string's bytes as
+  they are in the file ([#1393](https://github.com/asm198x/asm198x/pull/1393)).
+- **Debug198x source maps for browser Z80 projects** let an editor send the
+  assembled image and its source map to an emulator from the same build
+  ([#1397](https://github.com/asm198x/asm198x/pull/1397)).
+- **vasm source can name its registers and leave a macro early.** `equr` names a register and `reg` (or `equrl`) a `movem` list, `mexit` leaves the macro it is in, and `incdir` adds a folder to look for included files in. `blk`, `db`, `dw`, `dl`, `comment`, `machine 68000` and `mc68000` work too ([#1394](https://github.com/asm198x/asm198x/pull/1394)).
+
+### Changed
+
+- **Source that ACME 0.97 refuses is refused here too.** Most of it will be `asl a`, which has
+  to be `asl`: ACME reads the `a` as a symbol. A backslash in a string or file name starts an
+  escape, so a Windows path needs `\\` or `/`. The errors and warnings for ACME source also have
+  new wording, so check any script that looks for the old text. `asm198x fmt` and `convert`
+  still read ACME source as before, and refuse some of what now assembles.
+  ([#1393](https://github.com/asm198x/asm198x/pull/1393))
 
 ### Fixed
 
-- *(vasm)* refuse instruction sizes the 68000 doesn't have
+- **Three programs that gave wrong bytes without an error are right:** `!text "a\nb"`,
+  `16 >>> 1` and `!text "a" + "b"`
+  ([#1393](https://github.com/asm198x/asm198x/pull/1393)).
+- **68000 instructions with a size the 68000 doesn't have are refused, not assembled as another size.** `mulu.l` came out as `mulu.w`, `lea.w` as `lea.l`, and `.s` as `.b` on anything but a branch. vasm refuses them all, so source that used one was already broken there ([#1398](https://github.com/asm198x/asm198x/pull/1398)).
 
 ## [0.0.128](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.127...asm198x-v0.0.128) - 2026-12-29
 

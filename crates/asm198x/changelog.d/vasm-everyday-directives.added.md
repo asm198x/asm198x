@@ -1,1 +1,0 @@
-- **vasm source can name its registers and leave a macro early.** `equr` names a register and `reg` (or `equrl`) a `movem` list, `mexit` leaves the macro it is in, and `incdir` adds a folder to look for included files in. `blk`, `db`, `dw`, `dl`, `comment`, `machine 68000` and `mc68000` work too ([#1394](https://github.com/asm198x/asm198x/pull/1394)).

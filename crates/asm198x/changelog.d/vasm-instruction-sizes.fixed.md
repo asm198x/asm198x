@@ -1,1 +1,0 @@
-- **68000 instructions with a size the 68000 doesn't have are refused, not assembled as another size.** `mulu.l` came out as `mulu.w`, `lea.w` as `lea.l`, and `.s` as `.b` on anything but a branch. vasm refuses them all, so source that used one was already broken there ([#1398](https://github.com/asm198x/asm198x/pull/1398)).
