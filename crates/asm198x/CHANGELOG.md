@@ -11,12 +11,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- share one processor's labels with another's program
+- **`asm198x share`**, or `share_symbols`, lets a program for one processor use
+  the labels of a program for another. It reads the debug file of a Mega
+  Drive's Z80 program and writes an include file with its labels at the
+  addresses the 68000 sees. The file is ordinary source, so other assemblers
+  can read it too. The Mega Drive is the only machine so far
+  ([#1375](https://github.com/asm198x/asm198x/pull/1375)).
 
 ### Fixed
 
-- *(asl)* refuse a change of processor instead of encoding the wrong one
-- *(vasm)* end operands at whitespace by default
+- **vasm operand spacing.** An unquoted space now ends an operand field as it
+  does in vasm. Asm198x warns if the text it skips looks like part of an
+  expression. Use `-spaces` to allow whitespace inside operands
+  ([#1373](https://github.com/asm198x/asm198x/pull/1373)).
+- **A change of processor in an asl-style source** is now an error. Asm198x
+  ignored `cpu` lines, so after a switch from an 8080 to a 6800, everything was
+  still encoded for the 8080 with no warning. A source that names a processor
+  other than the one it's assembled for stops too. Other names for the same
+  family, such as `cpu 8085` in 8080 source, still work
+  ([#1374](https://github.com/asm198x/asm198x/pull/1374)).
+- **`asm198x fmt` keeps `cpu` lines** in asl-style sources, where it used to
+  delete them ([#1374](https://github.com/asm198x/asm198x/pull/1374)).
 
 ## [0.0.123](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.122...asm198x-v0.0.123) - 2026-12-28
 
