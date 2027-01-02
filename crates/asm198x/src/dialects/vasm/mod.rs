@@ -33,6 +33,8 @@ use crate::listing::{DebugCapture, DebugCaptureMulti};
 use crate::source::{SourceLoader, SourceMap};
 use crate::span::FileId;
 
+mod float;
+use float::{FloatExpr, FloatSize};
 mod project;
 use project::{NARG, REPTN, lines_from_program};
 mod hunk;
@@ -664,6 +666,10 @@ const MAX_SIZE_CHANGES: u32 = 5;
 /// vasm's `MAXPASSES`: a section still moving after this many walks never
 /// settles.
 const MAX_PASSES: u32 = 1500;
+/// How many sections `pushsection` can put aside.
+const MAX_PUSHED_SECTIONS: usize = 64;
+/// How many `inline` blocks can be open at once.
+const MAX_INLINES: usize = 100;
 
 /// What the passes remember about each statement between them.
 struct Sizes {
@@ -703,7 +709,7 @@ fn assemble_core(
     // `Program` (which carries each line's native 68000 statement, qualified);
     // project it to the assembler's statement stream. Same bytes as the old
     // direct parse — see `decisions/ast-native-payload-for-multipass-cisc.md`.
-    let mut stmts = lines_from_program(program)?;
+    let mut stmts = lines_from_program(program, warnings)?;
 
     // Assign every statement to a section. A `section` directive opens one;
     // a label or bytes before any directive open an implicit code section,
@@ -713,6 +719,8 @@ fn assemble_core(
     let mut named_sections: BTreeMap<String, usize> = BTreeMap::new();
     let mut sec_idx: Vec<usize> = Vec::with_capacity(stmts.len());
     let mut cur: Option<usize> = None;
+    // The sections `popsection` goes back to, innermost last.
+    let mut pushed: Vec<usize> = Vec::new();
     let mut has_origin = false;
     // `offset` sections are numbered after the ones that are written, so those
     // keep their places when the rest are dropped.
@@ -778,6 +786,41 @@ fn assemble_core(
         } else if matches!(s.kind, Stmt::OffsetSection(_)) {
             cur = Some(OFFSET + offsets);
             offsets += 1;
+        } else if matches!(s.kind, Stmt::PushSection) {
+            if cur.is_none() && (s.label.is_some() || stmts[..i].iter().any(opens_default_section))
+            {
+                if output != Output::Tos {
+                    sec_meta.push(("code".to_string(), HunkKind::Code, MemFlag::Any));
+                    absolute.push(output == Output::Flat);
+                }
+                cur = Some(0);
+            }
+            let message = match cur {
+                None => "no current section specified",
+                Some(_) if pushed.len() == MAX_PUSHED_SECTIONS => "section stack overflow",
+                Some(section) => {
+                    pushed.push(section);
+                    sec_idx.push(section);
+                    continue;
+                }
+            };
+            return Err(stamp(AsmError::new(s.line, message), s));
+        } else if matches!(s.kind, Stmt::PopSection) {
+            cur = Some(
+                pushed
+                    .pop()
+                    .ok_or_else(|| stamp(AsmError::new(s.line, "section stack is empty"), s))?,
+            );
+            if s.label.is_some() {
+                warnings.push(
+                    Warning::new(
+                        s.line,
+                        "label defined on the same line as a new section: it is in the \
+                         section being returned to",
+                    )
+                    .in_file(s.file),
+                );
+            }
         } else if output != Output::Tos && cur.is_none() && opens_default_section(s) {
             sec_meta.push(("code".to_string(), HunkKind::Code, MemFlag::Any));
             absolute.push(output == Output::Flat);
@@ -800,6 +843,7 @@ fn assemble_core(
     }
 
     check_redefinitions(&stmts)?;
+    lower_arguments(&mut stmts);
     rename_sets(&mut stmts);
 
     let mut syms = Syms::new(absolute);
@@ -866,7 +910,7 @@ fn assemble_core(
         align_and_place_label(s, sec, &mut pc[sec], &mut syms)?;
         let size = size_of(
             s,
-            sec,
+            (sec, origins[sec]),
             pc[sec],
             &syms,
             optimize && s.optimize,
@@ -997,13 +1041,44 @@ fn assemble_core(
             | Stmt::Equ(..)
             | Stmt::Set(..)
             | Stmt::Even
+            | Stmt::Odd
+            | Stmt::FloatName(..)
+            | Stmt::PushSection
+            | Stmt::PopSection
             | Stmt::Section(..)
             | Stmt::Org(_)
             | Stmt::OffsetSection(_)
             | Stmt::Align(_)
             | Stmt::Cnop(..) => {}
+            Stmt::FillTo(to, fill) => {
+                let n = fill_to_size(to, &syms, sec, origins[sec], buf.bytes.len() as i64, s.line)
+                    .map_err(stamp)?
+                    .ok_or_else(|| {
+                        stamp(AsmError::new(s.line, "`rorg` expression must be constant"))
+                    })?;
+                // vasm lines the pattern up with the section's own addresses.
+                let at = buf.bytes.len() as i64 + origins[sec];
+                let fill = match fill {
+                    Some(e) if syms.base(e, sec) == Base::Abs => {
+                        eval(e, &syms, at, s.line).map_err(stamp)?
+                    }
+                    Some(_) => {
+                        return Err(stamp(AsmError::new(s.line, "`rorg` fill must be constant")));
+                    }
+                    None => 0,
+                };
+                if i32::try_from(fill).is_err() && u32::try_from(fill).is_err() {
+                    warnings.push(
+                        Warning::new(s.line, "target data type overflow (32 bits)").in_file(s.file),
+                    );
+                }
+                fill_space(&mut buf.bytes, at, n as usize, fill as u32);
+            }
             Stmt::Nothing | Stmt::Opt(_) | Stmt::Register | Stmt::RegisterList(..) => {}
             Stmt::Offset(..) => unreachable!("projection lowers offset directives"),
+            Stmt::Arguments(..) | Stmt::Argument(..) | Stmt::Floats(..) => {
+                unreachable!("lowered before layout")
+            }
             Stmt::Echo(text) => warnings.push(
                 crate::engine::Warning::new(s.line, text.clone())
                     .in_file(s.file)
@@ -1403,7 +1478,7 @@ fn resolve_section(
             let warn = sizes.changes[i] > MAX_SIZE_CHANGES;
             let size = size_of(
                 s,
-                sec,
+                (sec, origin),
                 pc,
                 syms,
                 optimize && s.optimize,
@@ -1492,7 +1567,7 @@ fn align_and_place_label(
 /// goes through vasm's optimiser, which reads and updates its `last` size.
 fn size_of(
     s: &Line,
-    sec: usize,
+    (sec, origin): (usize, i64),
     pc: i64,
     syms: &Syms,
     optimize: bool,
@@ -1543,10 +1618,58 @@ fn size_of(
             }
             Err(_) => 0,
         },
+        Stmt::FillTo(to, _) => fill_to_size(to, syms, sec, origin, pc - origin, s.line)
+            .map_err(|e| stamp(e, s))?
+            .unwrap_or(0),
         Stmt::Dc(size, items) => (items.len() * size.bytes()) as i64,
         Stmt::Raw(payload) => payload.len() as i64,
         _ => 0,
     })
+}
+
+/// How many bytes `rorg to` writes, `at` bytes into a section that starts at
+/// `origin`, or `None` if `to` has no value yet.
+///
+/// # Errors
+/// An address that moves when the section loads, or a negative distance, which
+/// vasm tries to fill the whole address space for.
+fn fill_to_size(
+    to: &Expr,
+    syms: &Syms,
+    sec: usize,
+    origin: i64,
+    at: i64,
+    line: usize,
+) -> Result<Option<i64>, AsmError> {
+    match syms.base(to, sec) {
+        Base::Undefined => return Ok(None),
+        Base::Abs => {}
+        _ => return Err(AsmError::new(line, "`rorg` expression must be constant")),
+    }
+    let to = eval(to, syms, origin + at, line)? as i32;
+    if to < 0 {
+        return Err(AsmError::new(
+            line,
+            format!("`rorg {to}` is before the start of the section"),
+        ));
+    }
+    Ok(Some((i64::from(to) - at).max(0)))
+}
+
+/// Write `n` bytes of `fill` at the address `at`, as vasm does: a value one to
+/// four bytes wide, repeated from the next multiple of its width, with zeros
+/// where a whole one does not fit.
+fn fill_space(out: &mut Vec<u8>, at: i64, n: usize, fill: u32) {
+    let bytes = fill.to_be_bytes();
+    let used = (fill.leading_zeros() as usize / 8).min(3);
+    let pattern = &bytes[used..];
+    let lead = (align_pad(at, pattern.len() as i64) as usize).min(n);
+    let end = out.len() + n;
+    out.resize(out.len() + lead, 0);
+    while out.len() + pattern.len() <= end {
+        out.extend_from_slice(pattern);
+    }
+    out.resize(end, 0);
 }
 
 /// Whether a statement contributes bytes to its section (so it forces an
@@ -1554,7 +1677,14 @@ fn size_of(
 fn stmt_emits(kind: &Stmt) -> bool {
     matches!(
         kind,
-        Stmt::Insn { .. } | Stmt::Dc(..) | Stmt::Ds(..) | Stmt::Dcb(..) | Stmt::Even | Stmt::Raw(_)
+        Stmt::Insn { .. }
+            | Stmt::Dc(..)
+            | Stmt::Ds(..)
+            | Stmt::Dcb(..)
+            | Stmt::Even
+            | Stmt::Odd
+            | Stmt::FillTo(..)
+            | Stmt::Raw(_)
     )
 }
 
@@ -1584,7 +1714,9 @@ fn check_redefinitions(stmts: &[Line]) -> Result<(), AsmError> {
     let mut seen: BTreeMap<&str, DefKind> = BTreeMap::new();
     for s in stmts {
         let (name, kind) = match &s.kind {
-            Stmt::Equ(name, _) => (name.as_str(), DefKind::Equ),
+            Stmt::Equ(name, _) | Stmt::Argument(name, _) | Stmt::FloatName(name, _) => {
+                (name.as_str(), DefKind::Equ)
+            }
             Stmt::Set(name, _) => (name.as_str(), DefKind::Set),
             _ => match &s.label {
                 Some(label) => (label.as_str(), DefKind::Label),
@@ -1610,8 +1742,34 @@ fn check_redefinitions(stmts: &[Line]) -> Result<(), AsmError> {
             }
             (None, _) => {}
         }
+        // `cargs` can't redefine a name, but `set` may redefine one of its.
+        if matches!(s.kind, Stmt::Argument(..)) {
+            seen.insert(name, DefKind::Set);
+        }
     }
     Ok(())
+}
+
+/// Read each `cargs` name as the `set` or `equ` it behaves as. It is an `equ`,
+/// readable above its definition, unless a `set` changes it.
+fn lower_arguments(stmts: &mut [Line]) {
+    let set: BTreeSet<String> = stmts
+        .iter()
+        .filter_map(|s| match &s.kind {
+            Stmt::Set(name, _) => Some(name.clone()),
+            _ => None,
+        })
+        .collect();
+    for s in stmts {
+        if let Stmt::Argument(name, value) = &s.kind {
+            let (name, value) = (name.clone(), value.clone());
+            s.kind = if set.contains(&name) {
+                Stmt::Set(name, value)
+            } else {
+                Stmt::Equ(name, value)
+            };
+        }
+    }
 }
 
 /// Give every `set` definition its own unique internal name and rewrite later
@@ -1685,6 +1843,9 @@ fn rename_sets(stmts: &mut [Line]) {
             Stmt::Org(e) => Stmt::Org(swap(e, &current)),
             Stmt::OffsetSection(Some(e)) => Stmt::OffsetSection(Some(swap(e, &current))),
             Stmt::Cnop(a, b) => Stmt::Cnop(swap(a, &current), swap(b, &current)),
+            Stmt::FillTo(to, fill) => {
+                Stmt::FillTo(swap(to, &current), fill.map(|e| swap(e, &current)))
+            }
             Stmt::Assert(e, msg) => Stmt::Assert(swap(e, &current), msg),
             Stmt::Insn {
                 mnemonic,
@@ -2511,6 +2672,26 @@ enum Stmt {
     /// redefinitions are allowed and evaluated at each point in source order.
     Set(String, Expr),
     Even,
+    /// `odd` — one zero byte, where the address is even.
+    Odd,
+    /// `rorg n[,fill]` — fill up to `n` bytes from the start of the section.
+    /// One that is already behind does nothing.
+    FillTo(Expr, Option<Expr>),
+    /// `cargs [#start,]name[.size],…` — names for a routine's arguments on the
+    /// stack, each a fixed distance past the first. Projection makes each name
+    /// a [`Stmt::Argument`].
+    Arguments(Expr, Vec<(String, i64)>),
+    /// One of the names a `cargs` gives: an `equ` that a later `set` may change.
+    Argument(String, Expr),
+    /// `dc.s 1.5` — decimal numbers. Projection turns them into bytes once it
+    /// has read every `fequ`. Each says whether there was more to its operand
+    /// than could be read.
+    Floats(FloatSize, Vec<(FloatExpr, bool)>),
+    /// `name fequ 1.5` — a name for a decimal number, for the line above.
+    FloatName(String, FloatExpr),
+    /// `pushsection` and `popsection` — come back to this section later.
+    PushSection,
+    PopSection,
     /// `section name,attr` — selects the named hunk, creating it on first use.
     /// The last field is whether the source gave a type.
     Section(String, HunkKind, MemFlag, bool),
@@ -2582,6 +2763,8 @@ impl Stmt {
     ) -> Result<Option<(i64, PadFill)>, AsmError> {
         Ok(match self {
             Stmt::Insn { .. } | Stmt::Even => Some((align_pad(at, 2), PadFill::Zero)),
+            // A label on the line comes before the byte.
+            Stmt::Odd => Some((align_pad(at + 1, 2), PadFill::Cnop { to_boundary: 0 })),
             Stmt::Align(e) => Some((
                 align_pad(at, align_boundary(e, consts, line)?),
                 PadFill::Zero,
@@ -2686,6 +2869,7 @@ impl crate::ast::NativeItem for Stmt {
             self,
             Stmt::Equ(..)
                 | Stmt::Set(..)
+                | Stmt::FloatName(..)
                 | Stmt::Register
                 | Stmt::RegisterList(..)
                 | Stmt::Offset(OffsetOp::Reserve(_), ..)
@@ -2789,6 +2973,13 @@ struct Walker {
     registers: BTreeMap<String, String>,
     /// The directories `incdir` has named.
     include_dirs: Vec<String>,
+    /// The scopes around the open `inline` blocks, outermost first, and how
+    /// many blocks there have been: each has a scope of its own.
+    inlines: Vec<String>,
+    inline_count: usize,
+    /// Whether this reads the source to assemble it. The formatter reads both
+    /// branches of a conditional, so it can't say that a block is unbalanced.
+    assembling: bool,
     nodes: Vec<crate::ast::Node>,
 }
 
@@ -2929,6 +3120,28 @@ impl Walker {
         Ok(())
     }
 
+    /// `inline` and `einline`. Local labels between the two belong to the block
+    /// and not to the label above it, whatever labels the block defines.
+    fn inline(&mut self, opens: bool, line: usize) -> Result<(), AsmError> {
+        if opens {
+            if self.inlines.len() == MAX_INLINES {
+                return Err(AsmError::new(
+                    line,
+                    format!("maximum inline nesting depth exceeded ({MAX_INLINES})"),
+                ));
+            }
+            // Spelled as vasm spells it. No label can be written this way.
+            let scope = format!("={:06}", self.inline_count);
+            self.inline_count += 1;
+            self.inlines.push(std::mem::replace(&mut self.scope, scope));
+        } else if let Some(scope) = self.inlines.pop() {
+            self.scope = scope;
+        } else if self.assembling {
+            return Err(AsmError::new(line, "`einline` without `inline`"));
+        }
+        Ok(())
+    }
+
     /// The register an `equr` name stands for. Case matters, as in vasm.
     fn register(&self, name: &str) -> Option<&str> {
         let register = if name.starts_with('.') {
@@ -2950,8 +3163,10 @@ impl Walker {
         file: FileId,
     ) -> std::borrow::Cow<'a, str> {
         let (word, args) = split_word_keep_end(operation);
-        let is_list = word.eq_ignore_ascii_case("reg") || word.eq_ignore_ascii_case("equrl");
-        if self.registers.is_empty() || (lookup(DIRECTIVES, word).is_some() && !is_list) {
+        let reads_registers = ["reg", "equrl", "near"]
+            .iter()
+            .any(|directive| word.eq_ignore_ascii_case(directive));
+        if self.registers.is_empty() || (lookup(DIRECTIVES, word).is_some() && !reads_registers) {
             return operation.into();
         }
         let name_char = |c: char| c.is_ascii_alphanumeric() || c == '_' || c == '$';
@@ -3081,7 +3296,8 @@ impl FlatWalk for Walker {
         let word = code.split_whitespace().next()?.to_ascii_lowercase();
         Some(match word.as_str() {
             "if" | "ifne" | "ifeq" | "ifgt" | "ifge" | "iflt" | "ifle" | "ifd" | "ifnd" | "ifb"
-            | "ifnb" | "ifc" | "ifnc" | "ifmi" | "ifpl" => BlockKw::CondOpen,
+            | "ifnb" | "ifc" | "ifnc" | "ifmi" | "ifpl" | "if1" | "ifp1" | "if2" | "ifmacrod"
+            | "ifmacrond" => BlockKw::CondOpen,
             // `elseif` is `else`: vasm takes whatever follows it and pays no
             // attention — `elseif 0` and `elseif 1` both take the branch. The
             // real else-if is `elif`, which tests its argument for truth the
@@ -3254,6 +3470,21 @@ impl FlatWalk for Walker {
             rest.trim_end()
         };
         qualify_stmt(&mut stmt, &self.scope);
+        // After the line's own label, which belongs to what is around it.
+        let word = split_first_word(operation).0;
+        if word.eq_ignore_ascii_case("inline") || word.eq_ignore_ascii_case("einline") {
+            self.inline(word.eq_ignore_ascii_case("inline"), line)?;
+        }
+        if let Stmt::Arguments(start, names) = &stmt {
+            let start = resolve_counters(start.clone(), &self.counters);
+            let start = evaluate(&start, &|s| self.consts.get(s).copied(), None, line).ok();
+            for (name, offset) in names {
+                match start {
+                    Some(start) => self.consts.insert(name.clone(), start + offset),
+                    None => self.consts.remove(name),
+                };
+            }
+        }
         // Keep the folds needed for an incbin window during the include walk.
         // Projection recomputes the bindings in the selected statement stream.
         let binding = match &stmt {
@@ -4165,9 +4396,24 @@ fn bake_symbol(kind: &mut Stmt, name: &str, value: i64) {
         | Stmt::OffsetSection(None)
         | Stmt::Register
         | Stmt::RegisterList(..)
+        | Stmt::Odd
+        | Stmt::PushSection
+        | Stmt::PopSection
         | Stmt::End => {}
+        Stmt::Floats(_, items) => items
+            .iter_mut()
+            .for_each(|(e, _)| e.bind(&|s| (s == name).then_some(value))),
+        Stmt::FloatName(_, e) => e.bind(&|s| (s == name).then_some(value)),
+        Stmt::FillTo(to, fill) => {
+            bake_expr(to, name, value);
+            if let Some(fill) = fill {
+                bake_expr(fill, name, value);
+            }
+        }
         Stmt::Equ(_, e)
         | Stmt::Set(_, e)
+        | Stmt::Argument(_, e)
+        | Stmt::Arguments(e, _)
         | Stmt::Org(e)
         | Stmt::OffsetSection(Some(e))
         | Stmt::Offset(_, _, e) => {
@@ -4230,13 +4476,37 @@ fn qualify_stmt(kind: &mut Stmt, scope: &str) {
         | Stmt::Opt(_)
         | Stmt::OffsetSection(None)
         | Stmt::Register
+        | Stmt::Odd
+        | Stmt::PushSection
+        | Stmt::PopSection
         | Stmt::End => {}
         Stmt::RegisterList(name, _) => {
             if name.starts_with('.') {
                 *name = format!("{scope}{name}");
             }
         }
-        Stmt::Equ(name, e) | Stmt::Set(name, e) => {
+        Stmt::Floats(_, items) => items.iter_mut().for_each(|(e, _)| e.qualify(scope)),
+        Stmt::FloatName(name, e) => {
+            if name.starts_with('.') {
+                *name = format!("{scope}{name}");
+            }
+            e.qualify(scope);
+        }
+        Stmt::FillTo(to, fill) => {
+            qualify_expr(to, scope);
+            if let Some(fill) = fill {
+                qualify_expr(fill, scope);
+            }
+        }
+        Stmt::Arguments(start, names) => {
+            qualify_expr(start, scope);
+            for (name, _) in names {
+                if name.starts_with('.') {
+                    *name = format!("{scope}{name}");
+                }
+            }
+        }
+        Stmt::Equ(name, e) | Stmt::Set(name, e) | Stmt::Argument(name, e) => {
             if name.starts_with('.') {
                 *name = format!("{scope}{name}");
             }
@@ -4324,8 +4594,31 @@ pub const DIRECTIVES: &[Directive] = &[
     Directive {
         id: "conditional",
         pattern: Pattern::Exact(&[
-            "if", "ifne", "ifeq", "ifgt", "ifge", "iflt", "ifle", "ifd", "ifnd", "ifb", "ifnb",
-            "ifc", "ifnc", "ifmi", "ifpl", "elif", "elseif", "else", "endif", "endc",
+            "if",
+            "ifne",
+            "ifeq",
+            "ifgt",
+            "ifge",
+            "iflt",
+            "ifle",
+            "ifd",
+            "ifnd",
+            "ifb",
+            "ifnb",
+            "ifc",
+            "ifnc",
+            "ifmi",
+            "ifpl",
+            "if1",
+            "if2",
+            "ifp1",
+            "ifmacrod",
+            "ifmacrond",
+            "elif",
+            "elseif",
+            "else",
+            "endif",
+            "endc",
         ]),
         category: Category::Operation,
     },
@@ -4369,8 +4662,46 @@ pub const DIRECTIVES: &[Directive] = &[
         category: Category::Operation,
     },
     Directive {
+        id: "odd",
+        pattern: Pattern::Exact(&["odd"]),
+        category: Category::Operation,
+    },
+    Directive {
         id: "section",
         pattern: Pattern::Exact(&["section"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "section-stack",
+        pattern: Pattern::Exact(&["pushsection", "popsection"]),
+        category: Category::Operation,
+    },
+    // Not another origin: it fills up to a distance from the section's start.
+    Directive {
+        id: "fill-to",
+        pattern: Pattern::Exact(&["rorg"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "stack-arguments",
+        pattern: Pattern::Exact(&["cargs"]),
+        category: Category::Operation,
+    },
+    // vasm's small-data mode. It rewrites no operand unless the command line
+    // asks for that, so in a program it only checks the register it is given.
+    Directive {
+        id: "small-data",
+        pattern: Pattern::Exact(&["near", "far"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "module",
+        pattern: Pattern::Exact(&["module"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "inline-block",
+        pattern: Pattern::Exact(&["inline", "einline"]),
         category: Category::Operation,
     },
     // The shorthands: each opens a section whose attribute *is* the word, so
@@ -4457,6 +4788,22 @@ pub const DIRECTIVES: &[Directive] = &[
             "code", "code_c", "code_f", "text", "cseg", "data", "data_c", "data_f", "dseg", "bss",
             "bss_c", "bss_f",
         ]),
+        category: Category::Operation,
+    },
+    // Ahead of `dc`, whose family would take any suffix.
+    Directive {
+        id: "float-data",
+        pattern: Pattern::Exact(&["dc.s", "dc.d", "dc.x"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "float-name",
+        pattern: Pattern::Exact(&["fequ", "fequ.s", "fequ.d", "fequ.x", "fequ.p"]),
+        category: Category::Operation,
+    },
+    Directive {
+        id: "float-storage",
+        pattern: Pattern::Exact(&["ds.s", "ds.d", "ds.x"]),
         category: Category::Operation,
     },
     Directive {
@@ -4624,54 +4971,23 @@ pub const DIRECTIVES: &[Directive] = &[
     Directive {
         id: "unsupported-vasm",
         pattern: Pattern::Exact(&[
-            "ac68080",
-            "auto",
-            "basereg",
-            "cargs",
-            "cpu32",
-            "debug",
-            "dr",
-            "dx",
-            "einline",
-            "endb",
-            "endm",
-            "far",
-            "fpu",
-            "if1",
-            "if2",
-            "ifmacrod",
-            "ifmacrond",
-            "ifp1",
-            "image",
-            "initnear",
-            "inline",
-            "jumperr",
-            "jumpptr",
-            "line_a",
-            "line_f",
-            "linea",
-            "linef",
-            "load",
-            "mask2",
-            "module",
-            "near",
-            "odd",
-            "popsection",
-            "pushsection",
-            "rorg",
-            "sdreg",
+            "ac68080", "auto", "basereg", "cpu32", "debug", "dr", "dx", "endb", "endm", "fpu",
+            "image", "initnear", "jumperr", "jumpptr", "line_a", "line_f", "linea", "linef",
+            "load", "mask2", "sdreg",
         ]),
         category: Category::KnownUnsupported,
     },
 ];
 
+fn resolve_counters(e: Expr, counters: &Counters) -> Expr {
+    crate::ast::map_sym_expr(e, &mut |name: String| {
+        counters.lookup(&name).map_or(Expr::Sym(name), Expr::Num)
+    })
+}
+
 /// Snapshot counter symbols at the point where the statement is read.
 fn resolve_counter_symbols(stmt: Stmt, counters: &Counters) -> Stmt {
-    let swap = |e: Expr| {
-        crate::ast::map_sym_expr(e, &mut |name: String| {
-            counters.lookup(&name).map_or(Expr::Sym(name), Expr::Num)
-        })
-    };
+    let swap = |e: Expr| resolve_counters(e, counters);
     match stmt {
         Stmt::Equ(name, e) => Stmt::Equ(name, swap(e)),
         Stmt::Set(name, e) => Stmt::Set(name, swap(e)),
@@ -4682,6 +4998,8 @@ fn resolve_counter_symbols(stmt: Stmt, counters: &Counters) -> Stmt {
         Stmt::Org(e) => Stmt::Org(swap(e)),
         Stmt::OffsetSection(Some(e)) => Stmt::OffsetSection(Some(swap(e))),
         Stmt::Cnop(a, b) => Stmt::Cnop(swap(a), swap(b)),
+        Stmt::FillTo(to, fill) => Stmt::FillTo(swap(to), fill.map(swap)),
+        Stmt::Arguments(start, names) => Stmt::Arguments(swap(start), names),
         Stmt::Assert(e, message) => Stmt::Assert(swap(e), message),
         other => other,
     }
@@ -4746,6 +5064,55 @@ fn parse_op(
                 Ok(Stmt::Set(name, parse_value(args, line)?))
             }
             "even" => Ok(Stmt::Even),
+            "odd" => Ok(Stmt::Odd),
+            "float-data" | "float-storage" => {
+                let size = FloatSize::named(suffix)
+                    .ok_or_else(|| AsmError::new(line, format!("bad data size `.{suffix}`")))?;
+                if directive.id == "float-storage" {
+                    let longs = Expr::Num(size.bytes() as i64 / 4);
+                    let count = Box::new(parse_value(args, line)?);
+                    return Ok(Stmt::Ds(
+                        DataSize::L,
+                        Expr::Bin(BinOp::Mul, count, Box::new(longs)),
+                    ));
+                }
+                split_operands(args)
+                    .into_iter()
+                    .map(|item| FloatExpr::parse(item, line))
+                    .collect::<Result<_, _>>()
+                    .map(|items| Stmt::Floats(size, items))
+            }
+            // The suffix changes nothing: the name keeps all the number has.
+            "float-name" => {
+                let name = label
+                    .clone()
+                    .ok_or_else(|| AsmError::new(line, "`fequ` needs a label"))?;
+                if split_operands(args).len() > 1 {
+                    return Err(AsmError::new(line, "`fequ` takes one number"));
+                }
+                Ok(Stmt::FloatName(name, FloatExpr::parse(args, line)?.0))
+            }
+            "module" | "inline-block" => Ok(Stmt::Nothing),
+            "section-stack" => Ok(if lower == "pushsection" {
+                Stmt::PushSection
+            } else {
+                Stmt::PopSection
+            }),
+            "fill-to" => {
+                let parts = split_operands(args);
+                Ok(Stmt::FillTo(
+                    parse_value(parts.first().copied().unwrap_or(""), line)?,
+                    parts.get(1).map(|e| parse_value(e, line)).transpose()?,
+                ))
+            }
+            "stack-arguments" => parse_cargs(args, line),
+            "small-data" => {
+                let register = parse_reg(split_operands(args).first().copied().unwrap_or(""));
+                if lower == "near" && matches!(register, Some(Opnd::DReg(_) | Opnd::AReg(7))) {
+                    return Err(AsmError::new(line, "not a valid small data register"));
+                }
+                Ok(Stmt::Nothing)
+            }
             "register" => Ok(Stmt::Register),
             "register-list" => {
                 let name = label
@@ -4947,6 +5314,54 @@ fn parse_op(
         operands,
         trailing_immediate_suffix,
     })
+}
+
+/// `cargs [#start,]name[.size],…`. The first name is 4 past the stack pointer,
+/// where a `bsr` leaves the first argument, unless `#start` says otherwise. A
+/// byte takes a word of stack, as it does when the 68000 pushes one.
+fn parse_cargs(args: &str, line: usize) -> Result<Stmt, AsmError> {
+    let mut operands = split_operands(args).into_iter().peekable();
+    let start = match operands.peek().and_then(|first| first.strip_prefix('#')) {
+        Some(start) => {
+            let start = parse_value(start, line)?;
+            operands.next();
+            start
+        }
+        None => Expr::Num(4),
+    };
+    let mut names = Vec::new();
+    let mut offset = 0;
+    for operand in operands {
+        let name =
+            leading_name(operand).ok_or_else(|| AsmError::new(line, "identifier expected"))?;
+        names.push((name.to_string(), offset));
+        let after = &operand[name.len()..];
+        let size = after.strip_prefix('.').map(|size| size.as_bytes().first());
+        let (bytes, used) = match size {
+            None => (2, 0),
+            Some(Some(b'b' | b'B' | b'w' | b'W')) => (2, 2),
+            Some(Some(b'l' | b'L')) => (4, 2),
+            Some(_) => return Err(AsmError::new(line, "invalid extension")),
+        };
+        offset += bytes;
+        // vasm stops reading at anything else, and says nothing.
+        if after.len() > used {
+            return Ok(Stmt::Arguments(start, names));
+        }
+    }
+    if names.is_empty() {
+        return Err(AsmError::new(line, "identifier expected"));
+    }
+    Ok(Stmt::Arguments(start, names))
+}
+
+/// The name `text` starts with, which may be a local label's.
+fn leading_name(text: &str) -> Option<&str> {
+    let end = text
+        .char_indices()
+        .find(|&(i, c)| !(c.is_ascii_alphanumeric() || c == '_' || (i == 0 && c == '.')))
+        .map_or(text.len(), |(i, _)| i);
+    Some(&text[..end]).filter(|name| is_ident(name) && *name != ".")
 }
 
 /// Parse `section name,attr`. Omitting the type leaves an existing section's
@@ -6487,7 +6902,7 @@ mod directive_surface {
     /// rather than the word being refused as an unknown mnemonic.
     #[test]
     fn an_unknown_size_keeps_its_own_diagnostic() {
-        for body in ["dc.x 1", "dcb.x 1,2", "ds.q 1"] {
+        for body in ["dc.y 1", "dcb.x 1,2", "ds.q 1"] {
             let err =
                 asm(&format!("        section code,code\n        {body}\n")).expect_err("bad size");
             assert!(
@@ -6875,5 +7290,129 @@ mod origins {
         }
         let error = super::assemble_exe(" org $20000\n nop\n").expect_err("flat-only origin");
         assert!(error.to_string().contains("flat binary"), "{error}");
+    }
+}
+
+#[cfg(test)]
+mod smaller_words {
+    //! What the reference comparisons in `tests/differential.rs` can't show:
+    //! the messages and warnings. Each was read from vasmm68k_mot 2.0f.
+    use super::{assemble, assemble_exe, assemble_warned};
+
+    /// The messages a program is warned with.
+    fn warnings(source: &str) -> Vec<String> {
+        assemble_warned(source)
+            .unwrap_or_else(|e| panic!("{source}: {e}"))
+            .1
+            .into_iter()
+            .map(|warning| warning.message)
+            .collect()
+    }
+
+    #[test]
+    fn mistakes_are_named() {
+        let deep = " inline\n".repeat(101);
+        let pushed = format!(" nop\n{}", " pushsection\n".repeat(65));
+        for (source, expected) in [
+            (" ifmacrod\n endc\n", "identifier expected"),
+            (" near d4\n", "not a valid small data register"),
+            (" near A7,0\n", "not a valid small data register"),
+            (" einline\n", "`einline` without `inline`"),
+            (deep.as_str(), "maximum inline nesting depth exceeded (100)"),
+            (" cargs\n", "identifier expected"),
+            (" cargs a,,b\n", "identifier expected"),
+            (" cargs a,\n", "identifier expected"),
+            (" cargs a.x\n", "invalid extension"),
+            (" cargs a\n cargs a\n", "a"),
+            (" pushsection\n", "no current section specified"),
+            (" nop\n popsection\n", "section stack is empty"),
+            (pushed.as_str(), "section stack overflow"),
+            (" rorg x\n", "expression must be constant"),
+            (" rorg -1\n", "before the start of the section"),
+            (" fequ 1.5\n", "`fequ` needs a label"),
+            ("a fequ 1.5,2\n", "`fequ` takes one number"),
+            ("a fequ a\n dc.s a\n", "`a` is defined by itself"),
+            (" dc.s 1/0\n", "division by zero"),
+            (" dc.s $1ffffffff\n", "does not fit in 32 bits"),
+            (
+                " dc.s 1.5<<2\n",
+                "cannot evaluate floating point expression",
+            ),
+            ("l: nop\n dc.s l\n", "`l` has no value"),
+        ] {
+            let error = assemble(source).expect_err(source);
+            assert!(error.message.contains(expected), "{source}: {error}");
+        }
+    }
+
+    #[test]
+    fn a_rorg_target_must_not_move_with_its_section() {
+        let source = " section c,code\nl: nop\n rorg 8,l\n";
+        let error = assemble_exe(source).expect_err("relocatable fill");
+        assert!(error.message.contains("must be constant"), "{error}");
+    }
+
+    #[test]
+    fn a_decimal_name_outside_decimal_data_is_refused_and_not_misread() {
+        let error = assemble("a fequ 1.5\n dc.l a\n").expect_err("vasm writes a single here");
+        assert!(error.message.contains("`a` is a decimal number"), "{error}");
+        assert_eq!(error.line, 2);
+    }
+
+    #[test]
+    fn what_vasm_doubts_is_warned_about() {
+        for (source, expected) in [
+            (
+                " if1\n endc\n",
+                "conditional assembly for pass 1 is not really supported, assuming true",
+            ),
+            (
+                " if2\n endc\n",
+                "conditional assembly for pass 2 is not really supported, assuming false",
+            ),
+            (
+                " nop\n pushsection\nl: popsection\n",
+                "label defined on the same line as a new section",
+            ),
+            (
+                " rorg 4,$123456789\n",
+                "target data type overflow (32 bits)",
+            ),
+            (" dc.s 1e\n", "trailing garbage in operand"),
+            (" dc.x 0.1\n", "53 bits"),
+            (" dc.x 1/3\n", "53 bits"),
+            (" dc.x 1e-310\n", "outside the range of a double"),
+        ] {
+            let warnings = warnings(source);
+            assert!(
+                matches!(&warnings[..], [one] if one.contains(expected)),
+                "{source}: {warnings:?}"
+            );
+        }
+        for source in [
+            " if 0\n if1\n endc\n endc\n",
+            " dc.x 1.5,0.15625,1e22,3*0.25\n",
+            " dc.s 0.1\n dc.d 0.1\n",
+        ] {
+            assert_eq!(warnings(source), [""; 0], "{source}");
+        }
+    }
+
+    #[test]
+    fn extended_numbers_a_double_rounds_match_vasm_on_apple_silicon() {
+        let (bytes, _) = assemble_warned(" dc.x 0.1,1e400\n").expect("dc.x");
+        assert_eq!(
+            bytes,
+            [
+                0x3f, 0xfb, 0, 0, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xcc, 0xd0, 0, //
+                0x43, 0xff, 0, 0, 0x80, 0, 0, 0, 0, 0, 0, 0,
+            ]
+        );
+    }
+
+    #[test]
+    fn the_formatter_reads_inline_in_branches_it_cannot_choose_between() {
+        let source = " if 0\n einline\n else\n inline\n endc\n einline\n einline\n";
+        crate::format_vasm(source).expect("format");
     }
 }

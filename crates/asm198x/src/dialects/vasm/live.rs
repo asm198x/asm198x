@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use super::project::{NARG, REPTN, fold_vasm_condition};
 use super::{
     Stmt, VASM_SEMANTICS, VasmMacros, Walker, Warning, bake_symbol, closes_comment, eval,
-    label_before, operand_field, parse_value, split_comment, split_first_word,
+    label_before, leading_name, operand_field, parse_value, split_comment, split_first_word,
 };
 use crate::ast::{Item, Program};
 use crate::dialects::flat_walk::WalkSemantics;
@@ -26,12 +26,13 @@ pub(super) struct Vasm {
     labels: BTreeSet<String>,
     /// Names `equr` has given a register, which it may do only once.
     registers: BTreeSet<String>,
+    /// Macros defined so far, which `ifmacrod` asks about.
+    macros: BTreeSet<String>,
 }
 
 /// Read one source, leaving its includes unresolved.
 pub(super) fn read_source(source: &str, warnings: &mut Vec<Warning>) -> Result<Program, AsmError> {
-    let mut vasm = Vasm::default();
-    vasm.set_arguments();
+    let mut vasm = Vasm::new();
     live::read_source(&mut vasm, source)?;
     warnings.append(&mut vasm.w.warnings);
     Ok(vasm.w.finish(source.lines().count() as u32))
@@ -44,8 +45,7 @@ pub(super) fn read_files(
     spaces: bool,
     warnings: &mut Vec<Warning>,
 ) -> Result<Program, AsmError> {
-    let mut vasm = Vasm::default();
-    vasm.set_arguments();
+    let mut vasm = Vasm::new();
     vasm.w.spaces = spaces;
     live::read_files(&mut vasm, map, loader)?;
     warnings.append(&mut vasm.w.warnings);
@@ -55,6 +55,13 @@ pub(super) fn read_files(
 }
 
 impl Vasm {
+    fn new() -> Self {
+        let mut vasm = Self::default();
+        vasm.w.assembling = true;
+        vasm.set_arguments();
+        vasm
+    }
+
     /// `REPTN`: the innermost repetition's counter, or -1 outside them all.
     fn counter(&self) -> i64 {
         self.reptn.last().copied().unwrap_or(-1)
@@ -103,12 +110,37 @@ impl LiveSource for Vasm {
     fn condition(&mut self, head: &str, at: &Span) -> Result<bool, AsmError> {
         let head = self.w.read_operand_field(head, at.line as usize, at.file);
         let (word, args) = split_first_word(head);
+        // vasm reads the source once, and answers for the first of two passes.
+        let word = word.to_ascii_lowercase();
+        let pass = match word.as_str() {
+            "if1" | "ifp1" => Some((1, true)),
+            "if2" => Some((2, false)),
+            _ => None,
+        };
+        if let Some((pass, taken)) = pass {
+            self.w.warnings.push(
+                Warning::new(
+                    at.line as usize,
+                    format!(
+                        "conditional assembly for pass {pass} is not really supported, \
+                         assuming {taken}"
+                    ),
+                )
+                .in_file(at.file),
+            );
+            return Ok(taken);
+        }
+        if word == "ifmacrod" || word == "ifmacrond" {
+            let name = leading_name(args)
+                .ok_or_else(|| AsmError::new(at.line as usize, "identifier expected"))?;
+            return Ok((word == "ifmacrod") == self.macros.contains(name));
+        }
         if let Some(name) = args.split_whitespace().next()
             && self.labels.contains(name)
         {
-            if word.eq_ignore_ascii_case("ifd") {
+            if word == "ifd" {
                 return Ok(true);
-            } else if word.eq_ignore_ascii_case("ifnd") {
+            } else if word == "ifnd" {
                 return Ok(false);
             }
         }
@@ -159,6 +191,10 @@ impl LiveSource for Vasm {
         closes_comment(line)
     }
 
+    fn macro_defined(&mut self, name: &str) {
+        self.macros.insert(name.to_string());
+    }
+
     fn include_dirs(&self) -> &[String] {
         &self.w.include_dirs
     }
@@ -187,6 +223,10 @@ impl LiveSource for Vasm {
             if let Some(Item::Native(native)) = &mut node.item
                 && let Some(stmt) = native.as_any().downcast_ref::<Stmt>()
             {
+                if let Stmt::Arguments(_, names) = stmt {
+                    self.labels
+                        .extend(names.iter().map(|(name, _)| name.clone()));
+                }
                 ended |= matches!(stmt, Stmt::End);
                 if !self.reptn.is_empty() || !self.narg.is_empty() {
                     let mut stmt = stmt.clone();

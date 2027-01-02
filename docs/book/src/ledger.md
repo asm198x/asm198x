@@ -5,9 +5,9 @@ observation of a real reference assembler, not an expectation written
 by hand. Regenerate with `cargo xtask ledger`.
 
 - **Release:** `v0.0.130`
-- **Corpus hash:** `07946f2ae6354766b97cbe93a9ed916adc337d0124ad7fcc0577b54f8cd95079`
+- **Corpus hash:** `cbfc38f1c7976aa39a2ff7eba46f396fbf7d4e59d3c3001cdaa80d6a31bc1800`
 - **Pinned curriculum:** `e626033b23f3170c8ea9024fa800d7d6306d18f2` (2026-12-03)
-- **CPUs:** 33, holding 25269 verdict(s)
+- **CPUs:** 33, holding 25327 verdict(s)
 
 ## 1802
 
@@ -124,7 +124,7 @@ Form coverage: **838/838** (100.0%)
 
 | arbiter | version | verdicts |
 |---|---|---|
-| `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | curriculum 106, form 838, fuzz 191, mutant 300, pattern 442, probe 276, sweep-chunk 160 |
+| `vasmm68k_mot` | vasm 2.0f (c) in 2002-2026 Volker Barthelmann | curriculum 106, form 838, fuzz 191, mutant 300, pattern 442, probe 334, sweep-chunk 160 |
 
 No tracked divergences.
 
