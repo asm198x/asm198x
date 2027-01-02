@@ -257,6 +257,12 @@
       "slug": "guide/reading-a-binary"
     },
     {
+      "context": "Z80 programs work the same way, and come back as PasmoNext source. Meteor Storm",
+      "heading": "Recover a Spectrum program",
+      "page": "Reading a binary back",
+      "slug": "guide/reading-a-binary"
+    },
+    {
       "context": "The ordinary disasm command selects the CPU through --dialect or --cpu.",
       "heading": "Picking the CPU",
       "page": "Reading a binary back",
@@ -714,7 +720,7 @@
     },
     {
       "context": "asm198x disasm --recover -d acme --org 0x2000 --code 0x2000:0x2014 input.bin -o recovered.a",
-      "heading": "Verified 6502 recovery",
+      "heading": "Verified recovery",
       "page": "The command line",
       "slug": "reference/cli"
     },

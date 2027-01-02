@@ -108,7 +108,7 @@ Its listing is:
 ```
 
 For code/data ranges, labels and source verified by reassembly, use the separate
-opt-in [6502 recovery workflow](#verified-6502-recovery).
+opt-in [recovery workflow](#verified-recovery).
 
 ### `fmt` — reformat
 
@@ -721,7 +721,7 @@ first, and stays empty until a dialect expands macros. `fix` carries a suggested
 edit where one is available: a `description`, plus a `replacement` when the fix
 is a concrete piece of text to apply at the span.
 
-### Verified 6502 recovery
+### Verified recovery
 
 `asm198x disasm --recover -d acme --org 0x2000 --code 0x2000:0x2014 input.bin -o recovered.a`
 produces ACME source only after a byte-identical rebuild. `--code START:END`
@@ -730,12 +730,16 @@ bytes remain data; data ranges override code. `--label ADDRESS:NAME` supplies
 a name, and direct control-flow targets inside the image receive generated
 labels. `-o` must name a new file; omit it for stdout.
 
+Use `-d acme` or `--cpu 6502` for the 6502. Use `-d pasmonext`, `--cpu z80` or
+`--cpu z80n` for the Z80, which gives PasmoNext source. With none of them, the
+CPU is the sidecar's if there is one, and the 6502 if not.
+
 `--sidecar program.debug198x` uses the names in the program's debug sidecar, and
 takes the load address from it when you leave out `--org`. Inside `--code`
 ranges, bytes that no statement wrote and statements that aren't one whole
 instruction stay data. [Use a program's own
 names](../guide/reading-a-binary.md#use-a-programs-own-names) covers names
-ACME can't read, clashes and constants.
+the output dialect can't read, clashes and constants.
 
 The [worked recovery example](../guide/reading-a-binary.md#recover-name-and-change-a-program)
 shows how to identify a table, recover a subroutine, and change one instruction.

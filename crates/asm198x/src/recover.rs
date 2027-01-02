@@ -1,4 +1,5 @@
-//! Verified, reader-guided recovery of flat 6502 binaries as ACME source.
+//! Verified, reader-guided recovery of flat binaries: the 6502 as ACME source
+//! and the Z80 as PasmoNext source.
 //!
 //! Isa198x decodes instructions. The reader supplies code/data boundaries;
 //! everything outside a code region remains data. A Debug198x sidecar adds the
@@ -16,7 +17,7 @@ use crate::{AsmError, AssemblyResult};
 mod sidecar;
 use sidecar::{Name, Sidecar};
 
-/// The reader's interpretation of one flat, non-wrapping 6502 image.
+/// The reader's interpretation of one flat, non-wrapping image.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct RecoveryOptions {
@@ -88,6 +89,35 @@ const MOS6502: Target = Target {
     assemble: crate::assemble_acme,
 };
 
+/// The Z80 as PasmoNext source. `$next` adds the Spectrum Next's Z80N opcodes.
+macro_rules! z80 {
+    ($cpu:literal, $next:literal, $sets:expr, $assemble:path) => {
+        Target {
+            cpu: $cpu,
+            // PasmoNext targets the Next unless told otherwise, so a sidecar
+            // for an ordinary Spectrum program can say either.
+            sidecar_cpus: &["z80", "z80n"],
+            dialect: "PasmoNext",
+            sets: $sets,
+            decode: |code, origin| isa_disasm::disassemble_z80(code, origin, $next),
+            origin: "    ORG",
+            byte: "DEFB",
+            equate: "EQU",
+            allows: pasmonext_allows,
+            format: crate::format_pasmonext,
+            assemble: $assemble,
+        }
+    };
+}
+
+const Z80: Target = z80!("Z80", false, &[&isa::z80::SET], crate::assemble_pasmo);
+const Z80N: Target = z80!(
+    "Z80N",
+    true,
+    &[&isa::z80::SET, &isa::z80::NEXT],
+    crate::assemble_pasmonext
+);
+
 struct Row {
     address: u32,
     bytes: Vec<u8>,
@@ -124,6 +154,24 @@ struct Names {
 /// byte/origin mismatch during verification. No source is returned on failure.
 pub fn recover_6502(bytes: &[u8], options: &RecoveryOptions) -> Result<String, AsmError> {
     recover(&MOS6502, bytes, options)
+}
+
+/// Recover PasmoNext source that reassembles to exactly `bytes` at
+/// `options.origin`, as [`recover_6502`] does for the 6502. With `z80n`, the
+/// Spectrum Next's extra opcodes are instructions too.
+///
+/// A restart (`RST`) labels its address when that is inside the image, and
+/// keeps its number. A 16-bit immediate, as in `LD HL,nn`, uses the name of the
+/// address it equals: nothing in the bytes says whether it was an address.
+///
+/// # Errors
+/// As [`recover_6502`], for output PasmoNext rejects.
+pub fn recover_z80(
+    bytes: &[u8],
+    options: &RecoveryOptions,
+    z80n: bool,
+) -> Result<String, AsmError> {
+    recover(if z80n { &Z80N } else { &Z80 }, bytes, options)
 }
 
 fn recover(target: &Target, bytes: &[u8], options: &RecoveryOptions) -> Result<String, AsmError> {
@@ -316,10 +364,14 @@ impl Row {
 
     /// The 16-bit address in the instruction, read from its operand bytes.
     fn address_operand(&self) -> Option<u16> {
+        self.word_operand(isa::OperandKind::Address)
+    }
+
+    fn word_operand(&self, kind: isa::OperandKind) -> Option<u16> {
         let (_, form) = self.instruction?;
         let operand = form.operands.first()?;
         let at = form.opcode.len();
-        (operand.kind == isa::OperandKind::Address && operand.bytes == 2)
+        (operand.kind == kind && operand.bytes == 2)
             .then(|| u16::from_le_bytes([self.bytes[at], self.bytes[at + 1]]))
     }
 
@@ -337,9 +389,12 @@ impl Row {
         if let Some(target) = self.relative_target() {
             return Some(target);
         }
-        (matches!(insn.mnemonic, "JSR" | "JMP") && form.mode == "absolute")
-            .then(|| self.address_operand())
-            .flatten()
+        match insn.mnemonic {
+            "JSR" | "JMP" if form.mode == "absolute" => self.address_operand(),
+            "JP" | "CALL" => self.address_operand(),
+            "RST" => u16::from_str_radix(form.mode, 16).ok(),
+            _ => None,
+        }
     }
 
     /// Whether a relative branch crosses the end of the address space.
@@ -566,7 +621,9 @@ impl Writer<'_> {
 
 fn render_instruction(row: &Row, labels: &BTreeMap<u16, Names>) -> String {
     let target = row.control_target();
-    if let Some(address) = target.or_else(|| row.address_operand())
+    if let Some(address) = target
+        .or_else(|| row.address_operand())
+        .or_else(|| row.word_operand(isa::OperandKind::Immediate))
         && let Some(names) = labels.get(&address)
         // A low absolute address must keep its written width, and a zero-page
         // forward label would select a different form. Leave those numeric.
@@ -618,5 +675,19 @@ fn acme_allows(name: &str) -> bool {
     ];
     crate::assemble_acme(&source).is_ok_and(|result| result.bytes == bytes)
         && crate::assemble_acme(&format!("* = $1234\n{name} = $12\n !byte {name}\n"))
+            .is_ok_and(|result| result.bytes == [0x12])
+}
+
+/// Ask PasmoNext's own front end, since register and condition names are
+/// identifiers too.
+fn pasmonext_allows(name: &str) -> bool {
+    let source = format!(
+        " ORG $1234\n{name}:\n JP {name}\n LD HL,{name}\n LD A,({name})\n LD BC,({name})\n JR {name}\n"
+    );
+    let bytes = [
+        0xC3, 0x34, 0x12, 0x21, 0x34, 0x12, 0x3A, 0x34, 0x12, 0xED, 0x4B, 0x34, 0x12, 0x18, 0xF1,
+    ];
+    crate::assemble_pasmonext(&source).is_ok_and(|result| result.bytes == bytes)
+        && crate::assemble_pasmonext(&format!(" ORG $1234\n{name} EQU $12\n DEFB {name}\n"))
             .is_ok_and(|result| result.bytes == [0x12])
 }

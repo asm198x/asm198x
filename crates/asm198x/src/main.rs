@@ -2581,11 +2581,11 @@ fn usage() -> String {
      \x20             SjASMPlus to the local clock)\n\
      disassemble: asm198x disasm [-d <dialect>] [--org <addr>] <input.bin>\n\
      \x20            (CPU selected by --dialect or --cpu)\n\
-     recover:     asm198x disasm --recover [-d acme] [--org <addr>]\n\
+     recover:     asm198x disasm --recover [-d acme|pasmonext] [--org <addr>]\n\
      \x20            [--code START:END]... [--data START:END]...\n\
      \x20            [--label ADDRESS:NAME]... [--sidecar <program.debug198x>]\n\
      \x20            <input.bin> [-o <new-source.a>]\n\
-     \x20            (raw 6502, end-exclusive CPU ranges; unmarked bytes are data;\n\
+     \x20            (raw 6502 or Z80, end-exclusive CPU ranges; unmarked bytes are data;\n\
      \x20             data overrides code; output is verified by reassembly)\n\
      format:      asm198x fmt [-d <dialect>] [--cpu <target>] <input.asm> [-o <out.asm>]\n\
      \x20            (canonical layout, comments + operand spelling preserved; see dialects below)\n\
