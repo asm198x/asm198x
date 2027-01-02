@@ -191,7 +191,8 @@ pub struct DebugData {
     #[serde(default, skip_serializing_if = "CycleCoverage::is_none")]
     pub cycle_coverage: CycleCoverage,
     /// The machine whose memory wait states `cycles` includes, by its
-    /// `machine198x` slug, or `None` when the figures are the CPU's own clock
+    /// `machine198x` slug, or for the 68000 its configuration, since the
+    /// Amiga 500 has two. `None` when the figures are the CPU's own clock
     /// cycles. Additive: absent from older payloads.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cycle_machine: Option<String>,

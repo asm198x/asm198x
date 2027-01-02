@@ -7,6 +7,8 @@
 //! counts from the start of the text. The layout is in Scott Sanders' *The
 //! Atari Compendium* (1992), "GEMDOS Processes".
 
+use std::collections::BTreeMap;
+
 use super::hunk::{HunkKind, SecOut};
 use crate::debug198x::SectionId;
 use crate::engine::Warning;
@@ -29,6 +31,22 @@ pub(super) fn padded(end: i64) -> i64 {
 /// takes [`SKIP`] first, as often as it needs.
 const LONGEST_GAP: u32 = 254;
 const SKIP: u8 = 1;
+
+/// The bytes of a program file before its text.
+const HEADER: u64 = 28;
+
+/// Where each segment's bytes start in the file. The BSS has none there.
+pub(super) fn file_offsets(segments: &[SecOut]) -> BTreeMap<SectionId, u64> {
+    let mut at = HEADER;
+    let mut placed = BTreeMap::new();
+    for (id, segment) in segments.iter().enumerate() {
+        if segment.kind != HunkKind::Bss {
+            placed.insert(id as SectionId, at);
+            at += padded(segment.bytes.len() as i64) as u64;
+        }
+    }
+    placed
+}
 
 /// Write the segments as a program file.
 ///

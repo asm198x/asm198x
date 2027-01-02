@@ -6,6 +6,10 @@
 //! pass or the 68000 encoder. Moved verbatim from the parent; the seam is the
 //! boundary, not a rewrite.
 
+use std::collections::BTreeMap;
+
+use crate::debug198x::SectionId;
+
 /// A 32-bit relocation: a byte offset within a section, and the target section
 /// whose load address gets added to the longword stored there.
 pub(super) type Reloc = (u32, usize);
@@ -24,7 +28,10 @@ pub(super) struct SecOut {
 /// `vasmm68k_mot -Fhunkexe -kick1hunks` for everything the loader consumes
 /// (header, code/data/bss hunks, reloc32 tables). The optional HUNK_SYMBOL
 /// table vasm also writes is debug-only and omitted — see the Stage 3 decision.
-pub(super) fn serialize_hunkexe(sections: &[SecOut]) -> Vec<u8> {
+///
+/// Also returns where each section's bytes start in the file. A BSS hunk has
+/// none there.
+pub(super) fn serialize_hunkexe(sections: &[SecOut]) -> (Vec<u8>, BTreeMap<SectionId, u64>) {
     fn push_u32(out: &mut Vec<u8>, v: u32) {
         out.extend_from_slice(&v.to_be_bytes());
     }
@@ -42,7 +49,8 @@ pub(super) fn serialize_hunkexe(sections: &[SecOut]) -> Vec<u8> {
         push_u32(&mut out, size_longs(s) | s.flag.bits());
     }
 
-    for s in sections {
+    let mut placed = BTreeMap::new();
+    for (id, s) in sections.iter().enumerate() {
         match s.kind {
             HunkKind::Bss => {
                 push_u32(&mut out, 0x3eb);
@@ -58,6 +66,7 @@ pub(super) fn serialize_hunkexe(sections: &[SecOut]) -> Vec<u8> {
                     },
                 );
                 push_u32(&mut out, size_longs(s));
+                placed.insert(id as SectionId, out.len() as u64);
                 let mut data = s.bytes.clone();
                 // Pad to a longword. A code hunk two bytes short takes a NOP
                 // (0x4e71) — a whole instruction word, which is the only thing
@@ -113,7 +122,7 @@ pub(super) fn serialize_hunkexe(sections: &[SecOut]) -> Vec<u8> {
 
         push_u32(&mut out, 0x3f2); // HUNK_END
     }
-    out
+    (out, placed)
 }
 
 /// A hunk's content kind, from a `section` directive's attribute.

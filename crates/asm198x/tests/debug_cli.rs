@@ -242,25 +242,6 @@ fn debug_flags_never_change_the_image() {
     assert_eq!(plain, flagged, "debug flags never change an emitted byte");
 }
 
-/// `--listing` stays rejected on the linked paths (ca65/vasm) — it needs a
-/// per-section byte map; the record-backed `--debug`/`--sym` are live on both
-/// (U4/U5).
-#[test]
-fn vasm_listing_still_rejected() {
-    let src_path = temp_source("vasm-lst", "\tmoveq #0,d0\n\trts\n");
-    let out = bin()
-        .args(["--dialect", "vasm", "--listing"])
-        .arg(&src_path)
-        .output()
-        .expect("run asm198x");
-    assert!(!out.status.success(), "vasm + --listing is an error");
-    let stderr = String::from_utf8_lossy(&out.stderr);
-    assert!(
-        stderr.contains("`--debug` and `--sym` are"),
-        "the error names what works: {stderr}"
-    );
-}
-
 /// `--debug` alongside `--sna` emits both the snapshot and the sidecar (the
 /// container test's Spectrum half; needs `end <addr>` for the entry point).
 #[test]

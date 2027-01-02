@@ -279,7 +279,7 @@ pub(crate) fn assemble_exe_multi(
     spaces: bool,
 ) -> Result<(Vec<u8>, Vec<Warning>, DebugCaptureMulti), AsmError> {
     let mut warnings = Vec::new();
-    let (sections, capture) = assemble_core(
+    let (sections, mut capture) = assemble_core(
         &live::read_files(map, loader, spaces, &mut warnings)?,
         true,
         Output::Hunks,
@@ -287,7 +287,9 @@ pub(crate) fn assemble_exe_multi(
         None,
     )?;
     check_budgets_multi(map, &capture, false)?;
-    Ok((serialize_hunkexe(&sections), warnings, capture))
+    let (bytes, file_offsets) = serialize_hunkexe(&sections);
+    capture.file_offsets = file_offsets;
+    Ok((bytes, warnings, capture))
 }
 
 /// As [`assemble_exe_multi`], with every instruction's figures including
@@ -309,10 +311,12 @@ pub(crate) fn assemble_exe_multi_on(
         machine,
         data: crate::cycles::data_assertions(&map_sources(map)),
     };
-    let (sections, capture) =
+    let (sections, mut capture) =
         assemble_core(&program, true, Output::Hunks, &mut warnings, Some(&pricing))?;
     check_budgets_multi(map, &capture, true)?;
-    Ok((serialize_hunkexe(&sections), warnings, capture))
+    let (bytes, file_offsets) = serialize_hunkexe(&sections);
+    capture.file_offsets = file_offsets;
+    Ok((bytes, warnings, capture))
 }
 
 /// Assemble a **multi-file** 68000 program to an Atari ST program file: as
@@ -326,7 +330,7 @@ pub(crate) fn assemble_tos_multi(
     spaces: bool,
 ) -> Result<(Vec<u8>, Vec<Warning>, DebugCaptureMulti), AsmError> {
     let mut warnings = Vec::new();
-    let (segments, capture) = assemble_core(
+    let (segments, mut capture) = assemble_core(
         &live::read_files(map, loader, spaces, &mut warnings)?,
         true,
         Output::Tos,
@@ -335,6 +339,7 @@ pub(crate) fn assemble_tos_multi(
     )?;
     check_budgets_multi(map, &capture, false)?;
     let bytes = tos::serialize(&segments, &capture, &mut warnings);
+    capture.file_offsets = tos::file_offsets(&segments);
     Ok((bytes, warnings, capture))
 }
 
@@ -454,6 +459,9 @@ fn rebase_flat_capture(sections: &[SecOut], capture: &mut DebugCaptureMulti) {
             .find(|s| s.id == emitted as debug198x::SectionId)
     {
         section.base = Some(sections[emitted].base as u64);
+        capture
+            .file_offsets
+            .insert(emitted as debug198x::SectionId, 0);
     }
 }
 
@@ -580,7 +588,7 @@ pub(crate) fn assemble_exe(source: &str) -> Result<Vec<u8>, AsmError> {
         None,
     )?;
     check_budgets(source, &capture)?;
-    Ok(serialize_hunkexe(&sections))
+    Ok(serialize_hunkexe(&sections).0)
 }
 
 /// As [`assemble_warned`], also returning the debug read-out (Debug198x U5).
@@ -623,7 +631,7 @@ pub(crate) fn assemble_exe_with_debug(source: &str) -> Result<(Vec<u8>, DebugCap
         None,
     )?;
     check_budgets(source, &capture)?;
-    Ok((serialize_hunkexe(&sections), capture.into_single()))
+    Ok((serialize_hunkexe(&sections).0, capture.into_single()))
 }
 
 /// What a multi-file flat assemble yields: the bytes, any advisories, the

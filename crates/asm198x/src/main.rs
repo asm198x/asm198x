@@ -1242,8 +1242,6 @@ fn run(args: &[String]) -> Result<String, String> {
     }
 
     // Debug198x artifacts: every path emits them (flat U3, ca65 U4, vasm U5).
-    // ca65 supplies the section byte map for listings; vasm still exposes only
-    // the record-backed artifacts (`--debug`, `--sym`).
     // `--dialect 65816` links flat; a linker configuration makes it the same
     // program as `--dialect ca65 --cpu 65816`.
     let assembler = match assembler {
@@ -1255,11 +1253,6 @@ fn run(args: &[String]) -> Result<String, String> {
     if linker_config.is_some() && !matches!(assembler, Assembler::Ca65 { .. }) {
         return Err(
             "`-C` selects a ca65 linker configuration; this dialect has no linker config".into(),
-        );
-    }
-    if (listing.is_some() || listing_json.is_some()) && matches!(assembler, Assembler::Vasm) {
-        return Err(
-            "`--listing` is not yet supported for the vasm path (`--debug` and `--sym` are)".into(),
         );
     }
 
@@ -1351,7 +1344,8 @@ fn run(args: &[String]) -> Result<String, String> {
     if let Assembler::Vasm = assembler {
         let fs = fs_loader(assembler, input, &include_dirs);
         let loader = RecordingLoader::new(&fs);
-        let debug_requested = debug.is_some() || sym.is_some();
+        let debug_requested =
+            debug.is_some() || sym.is_some() || listing.is_some() || listing_json.is_some();
         let (result, info) = asm198x::assemble_vasm_files_with(
             &source,
             input,
@@ -1409,6 +1403,7 @@ fn run(args: &[String]) -> Result<String, String> {
             source_writes.prefix,
         )?
         .join("");
+        let sources = listing_sources(input, &source, &result.files, &loader.take());
         let debug_notes = match &info {
             Some(info) => write_debug_artifacts(
                 input,
@@ -1416,7 +1411,7 @@ fn run(args: &[String]) -> Result<String, String> {
                 1,
                 &result,
                 info,
-                &[],
+                &sources,
                 &debug,
                 &sym,
                 sym_format,
@@ -1710,8 +1705,7 @@ fn run(args: &[String]) -> Result<String, String> {
 /// three render the one captured record (plan KTD2), passed in as the prebuilt
 /// `info` (the flat engine's via [`asm198x::debug_info`], ca65's read out of
 /// layout); default paths are the input with the artifact's extension.
-/// `sources` is the listing's spliced source set ([`listing_sources`]) — the
-/// vasm path, where `--listing` is rejected upstream, passes an empty slice.
+/// `sources` is the listing's spliced source set ([`listing_sources`]).
 /// Resolve a path the **source** named, against the input's directory.
 ///
 /// Source is data, not a command: a `!to "../../elsewhere"` names a file
@@ -2750,8 +2744,8 @@ fn emit_json(
     // shape needs no change.
     let mut failure_files: Vec<String> = Vec::new();
     // One filesystem loader for every route, wrapped in the include recorder
-    // so flat listings splice includes and native ca65 rows show included
-    // source. vasm rejects listings upstream and ignores the recording.
+    // so flat listings splice includes and ca65 and vasm rows show included
+    // source.
     let fs = fs_loader(*assembler, input, include_dirs);
     let loader = RecordingLoader::new(&fs);
     if let Some(path) = linker_config {

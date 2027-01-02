@@ -784,6 +784,10 @@ pub fn assemble_vasm_files_with(
 ) -> Result<(AssemblyResult, debug198x::DebugInfo), MultiFileError> {
     use dialects::vasm;
     let mut map = new_source_map(input_path, source);
+    let machine = match output {
+        VasmOutput::Hunk(machine) => machine.map(|machine| machine.configuration),
+        _ => None,
+    };
     let assembled = match output {
         VasmOutput::Flat => vasm::assemble_warned_multi(&mut map, loader, spaces),
         VasmOutput::Hunk(machine) => match machine {
@@ -797,7 +801,10 @@ pub fn assemble_vasm_files_with(
     match assembled {
         Ok((bytes, warnings, capture, named)) => {
             let files = map.file_table();
-            let section_debug = capture.section_debug();
+            let mut section_debug = capture.section_debug();
+            for section in &mut section_debug {
+                section.debug.cycle_machine = machine.map(str::to_owned);
+            }
             let info = listing::capture_debug_info_multi(capture, "68000", "vasm", files.clone());
             let mut result = AssemblyResult::image_warned(bytes, warnings);
             result.files = files;
