@@ -11,15 +11,38 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- *(vasm)* list 68000 programs with cycle costs
-- *(vasm)* read decimal numbers and fifteen more directives
-- *(cli)* take a linker configuration with --dialect 65816
+- **`--dialect 65816` takes a linker configuration.** `-C project.cfg` links the
+  program in banks, as `--dialect ca65 --cpu 65816` already did. Without `-C` it
+  still writes a flat binary ([#610](https://github.com/asm198x/asm198x/issues/610)).
+- **vasm source can use decimal numbers.** `dc.s`, `dc.d` and `dc.x` write them in the 68881's three formats, and `fequ` names one. `dc.x` works in 53 bits, as vasm does on Apple silicon, and warns when a number needs more ([#1402](https://github.com/asm198x/asm198x/pull/1402)).
+- **More vasm words for larger 68000 programs.** `cargs` names a routine's stack arguments, `pushsection` and `popsection` visit another section and come back, and `inline` … `einline` gives a block local labels of its own. `rorg` fills up to a distance into the section, `odd` pads to an odd address, and `ifmacrod` and `ifmacrond` ask whether a macro exists. `if1`, `if2`, `near`, `far` and `module` are read as vasm reads them ([#1402](https://github.com/asm198x/asm198x/pull/1402)).
+- **68000 listings.** `--listing` and `--listing-json` now work with vasm source, for a flat binary, an Amiga executable and an Atari ST program. Each section shows its bytes, its source and the clock periods each instruction takes, with totals for each label. An instruction whose time depends on its data shows the least and the most, as in `4/140` for `divu d1,d0` ([#1404](https://github.com/asm198x/asm198x/pull/1404)).
 
 ### Fixed
 
-- *(ca65)* let 65816 source declare far names
-- *(65816)* let a flat program run past 64K
-- *(ca65)* let 65816 code use its own labels in any bank
+- **65816 code can use its own labels in any bank.** In a segment linked above
+  `$FFFF`, `jsr label`, `jmp label`, `lda label` and the other two-byte operands
+  were refused as out of range. They now take the low word of the address, as
+  ca65 and ld65 make them ([#610](https://github.com/asm198x/asm198x/issues/610)).
+- **A `far` label no longer slips into two bytes.** `.word label` and
+  `lda label` were accepted for a label in a `far` segment that landed below
+  `$10000`. They are now refused wherever it lands, as ca65 refuses them. Write
+  `.loword(label)` for the low word, or `f:label` for all three bytes ([#610](https://github.com/asm198x/asm198x/issues/610)).
+- **`.bank` has its argument's address size.** `lda .bank(label)` gave the
+  two-byte instruction for a label in a `far` segment, where ca65 gives the
+  three-byte one ([#610](https://github.com/asm198x/asm198x/issues/610)).
+- **A flat 65816 program can be longer than 64K.** `--dialect 65816` stopped at
+  64K, though the CPU has 24-bit addresses ([#610](https://github.com/asm198x/asm198x/issues/610)).
+- **Running past the end of memory is reported once.** The same error was
+  printed 100 times.
+- **65816 source can declare `far` names.** `.export`, `.import` and `.global`
+  take `name: far`, as ca65 does, so a program can name code and data in another
+  bank ([#610](https://github.com/asm198x/asm198x/issues/610)).
+- **`jml (address)` assembles**, as another way to write `jml [address]`
+  ([#610](https://github.com/asm198x/asm198x/issues/610)).
+- **Segment sizes ca65 refuses are refused.** `.segment "X": far` needs the
+  65816, and `dp` and `long` are not sizes on any CPU
+  ([#610](https://github.com/asm198x/asm198x/issues/610)).
 
 ## [0.0.130](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.129...asm198x-v0.0.130) - 2026-12-29
 
