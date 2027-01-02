@@ -99,7 +99,9 @@ pub(crate) fn label_costs_debug(
 }
 
 /// Logical spans of one native source segment share its physical routine ranges.
-/// Qualified and unmapped sections retain independent accounting.
+/// Qualified and unmapped sections retain independent accounting, and so do
+/// hunks, which have no address: vasm's unnamed first section and one the
+/// source calls `code` share a name.
 pub(crate) fn native_label_costs(
     sections: &[crate::contract::SectionDebug],
     unit: u64,
@@ -117,7 +119,15 @@ pub(crate) fn native_label_costs(
             });
         if section.file_offset.is_some() && unqualified {
             let next = groups.len();
-            let index = *names.entry(section.section.name.as_str()).or_insert(next);
+            let addressed = section.section.base.is_some();
+            let entry = names
+                .entry(section.section.name.as_str())
+                .or_insert((next, addressed));
+            entry.1 |= addressed;
+            if !entry.1 {
+                entry.0 = next;
+            }
+            let index = entry.0;
             if index == groups.len() {
                 groups.push(Vec::new());
             }

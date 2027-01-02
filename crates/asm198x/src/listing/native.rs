@@ -27,6 +27,14 @@ fn coverage(section: &SectionDebug) -> &'static str {
     }
 }
 
+/// The machine whose wait states the figures include.
+fn machine(result: &AssemblyResult) -> Option<&str> {
+    result
+        .section_debug
+        .iter()
+        .find_map(|s| s.debug.cycle_machine.as_deref())
+}
+
 pub(super) fn json(input: &str, result: &AssemblyResult, unit: u64) -> String {
     let mut lines = Vec::new();
     let mut labels = Vec::new();
@@ -63,13 +71,20 @@ pub(super) fn json(input: &str, result: &AssemblyResult, unit: u64) -> String {
             })
         })
         .collect();
-    let doc =
+    let mut doc =
         json!({"sections": sections, "lines": lines, "labels": labels, "areas": result.areas});
+    // As the flat listing does: only when the figures include wait states.
+    if let Some(machine) = machine(result) {
+        doc["machine"] = json!(machine);
+    }
     format!("{doc}\n")
 }
 
 pub(super) fn text(files: &[ListingFile], result: &AssemblyResult, unit: u64) -> String {
     let mut out = String::new();
+    if let Some(machine) = machine(result) {
+        let _ = writeln!(out, "cycles include the wait states of an {machine}\n");
+    }
     let costs = crate::cycles::native_label_costs(&result.section_debug, unit);
     for s in &result.section_debug {
         let base = s

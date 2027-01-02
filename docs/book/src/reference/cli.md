@@ -498,7 +498,14 @@ section 8 of Motorola's user's manual. They are clock periods with no wait
 states. Where the manual gives only a maximum (`DIVU`, `DIVS`, and `BCHG`,
 `BCLR` or `BSET` on a data register), the minimum is the instruction's bus
 cycles at four clock periods each. The JSON result carries each
-instruction's figures in `section_debug`; vasm has no listing yet.
+instruction's figures in `section_debug`.
+
+vasm listings are grouped by section too. An instruction whose time depends on
+its data or on a branch shows `min/max`. An Amiga hunk or an Atari ST segment
+has no address until it is loaded, so its rows give section-relative offsets,
+and its heading gives the place of its bytes in the file. BSS rows have no
+bytes. With `--machine`, the listing opens with the configuration the figures
+assume, and the JSON listing carries it as `"machine"`.
 
 `--machine amiga500` adds an Amiga 500's wait states, with Commodore's A590
 for fast RAM, and needs `--exe`: a hunk executable says which memory each
