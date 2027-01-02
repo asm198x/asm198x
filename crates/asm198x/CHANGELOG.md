@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.131](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.130...asm198x-v0.0.131) - 2027-01-02
+
+### Added
+
+- *(vasm)* list 68000 programs with cycle costs
+- *(vasm)* read decimal numbers and fifteen more directives
+- *(cli)* take a linker configuration with --dialect 65816
+
+### Fixed
+
+- *(ca65)* let 65816 source declare far names
+- *(65816)* let a flat program run past 64K
+- *(ca65)* let 65816 code use its own labels in any bank
+
 ## [0.0.130](https://github.com/asm198x/asm198x/compare/asm198x-v0.0.129...asm198x-v0.0.130) - 2026-12-29
 
 ### Added
