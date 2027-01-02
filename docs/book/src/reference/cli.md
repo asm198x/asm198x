@@ -318,6 +318,29 @@ area already holds. An area is written to the output unless it says
 `file = ""`, and each has its own `fillval`, 0 if it gives none. Without `-C`
 nothing changes: the curriculum default applies exactly as before.
 
+On the 65816 an area can start in any bank, so a SNES or Apple IIGS program
+gives each bank its real address:
+
+```
+MEMORY {
+    BANK0: start = $008000, size = $8000, fill = yes, bank = 0;
+    BANK1: start = $018000, size = $8000, fill = yes, bank = 1;
+}
+SEGMENTS {
+    CODE:  load = BANK0, type = ro;
+    CODE1: load = BANK1, type = ro;
+}
+```
+
+```
+asm198x --dialect ca65 --cpu 65816 -C banks.cfg game.s -o game.bin
+```
+
+As in ca65, a segment's labels have two-byte addresses unless the source says
+`.segment "CODE1": far`. `jsr label` and `lda label` then use the low word, and
+reach the bank the code or the data bank register is in. `jsl label`, `jml
+label`, `lda f:label`, `^label` and `.faraddr label` use all 24 bits.
+
 ### Cycles in the listing
 
 Where the instruction spec carries validated cycle data (6502, Z80, SM83, TMS9900,
@@ -424,7 +447,7 @@ units free, and the largest contiguous free run, which a pinned segment
 (VECTORS at `$FFFA`) can make smaller than the free total suggests. On the
 ca65 path the areas are the linker configuration's (the curriculum default,
 or a `-C` config); a flat dialect reports its one implicit area, the 64K
-address space. The same accounting rides the JSON listing and the JSON
+address space, or all 16M for a 65816 program that runs past 64K. The same accounting rides the JSON listing and the JSON
 result as `areas`. The figures measure the program against the layout — what
 a *booted machine* actually leaves free is hardware fact, and arrives with
 the reference work that records it.
@@ -594,7 +617,8 @@ the source can still change CPU with `.setcpu` and the `.P*` commands. The
 program is linked as any ca65 program is: under `-C`'s configuration, or the
 NES curriculum's layout without one. A CPU only ca65 assembles, such as `m740`
 or `sweet16`, selects ca65 with no `--dialect`. `--dialect 65816` and
-`--dialect huc6280` are different: they write a flat binary with no linker.
+`--dialect huc6280` are different: they write a flat binary with no linker. Add
+`-C` to `--dialect 65816` and it links, as `--dialect ca65 --cpu 65816` does.
 The `.debug198x` header names the CPU the program starts on. `disasm` under
 ca65 writes source for the CPU named, beginning with `.setcpu`, that assembles
 back to the same bytes. An instruction ca65 does not know on that CPU, such as

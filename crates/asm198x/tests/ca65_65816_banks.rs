@@ -12,7 +12,7 @@ mod support;
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output};
 
 const FIXTURE: &str = "tests/fixtures/ca65-65816-banks.json";
 const GAME: &str = include_str!("fixtures/ca65-65816-two-banks/game.s");
@@ -150,6 +150,62 @@ fn the_debug_record_has_24_bit_addresses() {
     let line = line.expect("a line record");
     // `phb` to `sta f:result` are 1+1+1+3+1+3+3+3+4 bytes.
     assert_eq!(base(line.section) + line.offset, 0x01_8000 + 20);
+}
+
+fn cli(root: &Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_asm198x"))
+        .current_dir(root)
+        .args(args)
+        .output()
+        .expect("runs")
+}
+
+/// `--dialect 65816` takes a linker config, and the listing, the symbols and
+/// the memory map all give addresses in full.
+#[test]
+fn the_cli_links_banks_and_writes_full_addresses() {
+    let root = support::scratch::dir("ca65-65816-cli");
+    fs::write(root.join("game.s"), GAME).expect("source");
+    fs::write(root.join("bank.cfg"), CONFIG).expect("config");
+    for selection in [
+        &["--dialect", "65816"][..],
+        &["--dialect", "ca65", "--cpu", "65816"],
+    ] {
+        let mut args = selection.to_vec();
+        args.extend([
+            "-C",
+            "bank.cfg",
+            "game.s",
+            "-o",
+            "game.bin",
+            "--sym=game.sym",
+            "--listing=game.lst",
+            "--map=game.map",
+        ]);
+        let output = cli(&root, &args);
+        assert!(output.status.success(), "{output:?}");
+        let read = |name: &str| fs::read_to_string(root.join(name)).expect("written");
+        assert_eq!(
+            verdict_corpus::encode_hex(&fs::read(root.join("game.bin")).expect("image")),
+            native()["hex"].as_str().expect("hex")
+        );
+        let symbols = read("game.sym");
+        for (name, address) in native_labels() {
+            let line = format!("{name} = ${address:04X}");
+            assert!(symbols.lines().any(|l| l == line), "{line}\n{symbols}");
+        }
+        let listing = read("game.lst");
+        assert!(
+            listing.contains("section CODE1 (CPU $18000, file +$100)"),
+            "{listing}"
+        );
+        let call = listing.lines().find(|line| line.contains("jsr local"));
+        assert!(
+            call.is_some_and(|line| line.trim_start().starts_with("18014  20 1C 80")),
+            "{listing}"
+        );
+        assert!(read("game.map").contains("$18000-$180FF"), "{selection:?}");
+    }
 }
 
 /// A program with no linker config may say where it runs with `.org`, in any
