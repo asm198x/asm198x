@@ -269,10 +269,14 @@ impl Dialect for Ca65Walk {
     }
 
     /// ca65 counts addresses in 24 bits, so `.org` may give a linked
-    /// section any address below $1000000. A flat link is checked as the
-    /// recorded verdicts were.
+    /// section any address below $1000000. A flat link has the addresses
+    /// its CPU does: 24 bits on the 65816, and 16 on the others.
     fn address_bits(&self) -> u32 {
-        if self.layout.is_some() { 24 } else { 16 }
+        if self.layout.is_some() || self.cpu() == lang198x_ca65::Cpu::Wdc65816 {
+            24
+        } else {
+            16
+        }
     }
 
     /// ca65's `.res` with a value and `.align` are written in the source,

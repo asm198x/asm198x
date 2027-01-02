@@ -151,3 +151,42 @@ fn the_debug_record_has_24_bit_addresses() {
     // `phb` to `sta f:result` are 1+1+1+3+1+3+3+3+4 bytes.
     assert_eq!(base(line.section) + line.offset, 0x01_8000 + 20);
 }
+
+/// A program with no linker config may say where it runs with `.org`, in any
+/// bank, and may be longer than one bank.
+#[test]
+fn a_flat_program_may_pass_64k_on_the_65816() {
+    let at = asm198x::assemble_ca65_816(
+        ".org $018000\n.a16\nstart: lda #$1234\n jsr start & $FFFF\n jml start\n .faraddr start\n",
+    )
+    .expect("assembles");
+    // ca65: a9 34 12 20 00 80 5c 00 80 01 00 80 01
+    assert_eq!(
+        verdict_corpus::encode_hex(&at.bytes),
+        "A934122000805C008001008001"
+    );
+    assert_eq!(at.symbols["start"], 0x01_8000);
+
+    let long = asm198x::assemble_ca65_816(
+        "first: .res $9000, 1\n .res $9000, 2\n .faraddr last\n jsr last\nlast: rtl\n",
+    )
+    .expect("assembles");
+    // ca65 and ld65, with `CODE` at 0: $12000 bytes of data, then
+    // 06 20 01 20 06 20 6b.
+    assert_eq!(long.bytes.len(), 0x1_2007);
+    assert_eq!(
+        long.bytes[0x1_2000..],
+        [0x06, 0x20, 0x01, 0x20, 0x06, 0x20, 0x6B]
+    );
+    let area = &long.areas[0];
+    assert_eq!((area.size, area.used), (0x100_0000, 0x1_2007));
+}
+
+/// A CPU with 16-bit addresses still has 64K, and says so once.
+#[test]
+fn other_cpus_still_stop_at_64k() {
+    let source = ".res $9000, 1\n .res $9000, 2\n nop\n";
+    let error = asm198x::assemble_ca65_huc6280(source).expect_err("too long");
+    let said: Vec<String> = error.all().map(ToString::to_string).collect();
+    assert_eq!(said, ["line 2: program exceeds the 64K address space"]);
+}
