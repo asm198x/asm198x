@@ -1244,6 +1244,14 @@ fn run(args: &[String]) -> Result<String, String> {
     // Debug198x artifacts: every path emits them (flat U3, ca65 U4, vasm U5).
     // ca65 supplies the section byte map for listings; vasm still exposes only
     // the record-backed artifacts (`--debug`, `--sym`).
+    // `--dialect 65816` links flat; a linker configuration makes it the same
+    // program as `--dialect ca65 --cpu 65816`.
+    let assembler = match assembler {
+        Assembler::Ca65_816 if linker_config.is_some() => Assembler::Ca65 {
+            cpu: lang198x_ca65::Cpu::Wdc65816,
+        },
+        other => other,
+    };
     if linker_config.is_some() && !matches!(assembler, Assembler::Ca65 { .. }) {
         return Err(
             "`-C` selects a ca65 linker configuration; this dialect has no linker config".into(),
