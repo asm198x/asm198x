@@ -5453,6 +5453,150 @@
         "hex": "A90080008060"
       },
       "program": ".p816\n.a16\n.feature force_range\n lda #tt\n.word tt\n.segment \"CODE1\": far\ntt: rts"
+    },
+    {
+      "native": {
+        "hex": "220080016B"
+      },
+      "program": ".p816\n.a8\n.i16\n.export fn: far\n.segment \"CODE\"\njsl fn\n.segment \"CODE1\": far\nfn: rtl\n"
+    },
+    {
+      "native": {
+        "hex": "220080016B"
+      },
+      "program": ".p816\n.a8\n.i16\n.global fn: far\n.segment \"CODE\"\njsl fn\n.segment \"CODE1\": far\nfn: rtl\n"
+    },
+    {
+      "native": {
+        "hex": "220080016B"
+      },
+      "program": ".p816\n.a8\n.i16\n.export fn: FAR\n.segment \"CODE\"\njsl fn\n.segment \"CODE1\": far\nfn: rtl\n"
+    },
+    {
+      "native": {
+        "hex": "220080016B"
+      },
+      "program": ".p816\n.a8\n.i16\n.export fn: abs\n.segment \"CODE\"\njsl fn\n.segment \"CODE1\": far\nfn: rtl\n"
+    },
+    {
+      "native": {
+        "refused": "Invalid address size specification for current CPU"
+      },
+      "program": ".p816\n.a8\n.i16\n.export fn: long\n.segment \"CODE\"\njsl fn\n.segment \"CODE1\": far\nfn: rtl\n"
+    },
+    {
+      "native": {
+        "refused": "Expected an address size specifier but found ‘dp’"
+      },
+      "program": ".p816\n.a8\n.i16\n.export fn: dp\n.segment \"CODE\"\njsl fn\n.segment \"CODE1\": far\nfn: rtl\n"
+    },
+    {
+      "native": {
+        "hex": "220080016B"
+      },
+      "program": ".p816\n.a8\n.i16\n.import zz: far\n.segment \"CODE\"\njsl fn\n.segment \"CODE1\": far\nfn: rtl\n"
+    },
+    {
+      "native": {
+        "refused": "Invalid address size specification for current CPU"
+      },
+      "program": ".p816\n.a8\n.i16\n.import zz: long\n.segment \"CODE\"\njsl fn\n.segment \"CODE1\": far\nfn: rtl\n"
+    },
+    {
+      "native": {
+        "hex": "DC3412"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nfn: jml ($1234)"
+    },
+    {
+      "native": {
+        "hex": "DC3412"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nfn: jml [$1234]"
+    },
+    {
+      "native": {
+        "hex": "DC1200"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nfn: jml ($12)"
+    },
+    {
+      "native": {
+        "hex": "DC0080"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nfn: jml (fn)"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nfn: jml ($1234),y"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nfn: jml ($1234,x)"
+    },
+    {
+      "native": {
+        "hex": "6C3412"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nfn: jmp ($1234)"
+    },
+    {
+      "native": {
+        "hex": "DC3412"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nfn: jmp [$1234]"
+    },
+    {
+      "native": {
+        "refused": "Invalid address size specification for current CPU"
+      },
+      "program": ".setcpu \"6502\"\n.segment \"CODE\": far\nnop"
+    },
+    {
+      "native": {
+        "refused": "Segment attribute mismatch"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\": far\nnop"
+    },
+    {
+      "native": {
+        "refused": "Invalid address size specification for current CPU"
+      },
+      "program": ".setcpu \"6502\"\n.segment \"CODE\": long\nnop"
+    },
+    {
+      "native": {
+        "refused": "Invalid address size specification for current CPU"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\": long\nnop"
+    },
+    {
+      "native": {
+        "refused": "Expected an address size specifier but found ‘dp’"
+      },
+      "program": ".setcpu \"6502\"\n.segment \"CODE\": dp\nnop"
+    },
+    {
+      "native": {
+        "refused": "Expected an address size specifier but found ‘dp’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\": dp\nnop"
+    },
+    {
+      "native": {
+        "hex": "EA"
+      },
+      "program": ".setcpu \"6502\"\n.segment \"CODE\": near\nnop"
+    },
+    {
+      "native": {
+        "hex": "EA"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\": near\nnop"
     }
   ],
   "config": "MEMORY {\n  ZP:    start = $000000, size = $100, type = rw, file = \"\";\n  BANK0: start = $008000, size = $100, type = ro, file = %O, bank = 0;\n  BANK1: start = $018000, size = $100, type = ro, file = %O, bank = 1;\n  LOW:   start = $004000, size = $100, type = ro, file = %O, bank = 2;\n}\nSEGMENTS {\n  ZEROPAGE: load = ZP, type = zp;\n  CODE:     load = BANK0, type = ro;\n  CODE1:    load = BANK1, type = ro;\n  DATA1:    load = BANK1, type = ro;\n  NEAR1:    load = BANK1, type = ro;\n  LOW1:     load = LOW, type = ro;\n}\n",

@@ -52,7 +52,7 @@ isa = { package = "isa198x", version = "0.1.23" }
 lang198x-z80-asm = { version = "0.3.76", features = ["ir"] }
 # ACME 0.97's front end: parser and runner. `dialects/acme_walk.rs` drives it.
 lang198x-acme = "0.1.4"
-lang198x-ca65 = { version = "0.0.39", features = ["ir"] }
+lang198x-ca65 = { version = "0.0.40", features = ["ir"] }
 isa-disasm = { package = "isa198x-disasm", version = "0.1.23" }
 # Machine facts shared with Emu198x: per-region memory wait states, which
 # `--machine` adds to cycle figures.
