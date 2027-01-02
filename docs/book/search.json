@@ -251,6 +251,12 @@
       "slug": "guide/reading-a-binary"
     },
     {
+      "context": "If you have the program's .debug198x sidecar, recovery can use the names its",
+      "heading": "Use a program's own names",
+      "page": "Reading a binary back",
+      "slug": "guide/reading-a-binary"
+    },
+    {
       "context": "The ordinary disasm command selects the CPU through --dialect or --cpu.",
       "heading": "Picking the CPU",
       "page": "Reading a binary back",

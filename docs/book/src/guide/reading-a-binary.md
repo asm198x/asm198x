@@ -160,10 +160,97 @@ in a comment. Low absolute addresses keep their numeric spelling where a
 symbol could change the instruction width.
 
 This mode accepts raw base-6502 images and emits ACME source. Supply the
-address at which the first byte belongs; strip file headers first. Debug
-sidecar names, other output dialects, and banked images are not read by this
-mode. Direct targets inside the image get labels; indirect jump destinations
+address at which the first byte belongs; strip file headers first. Other output
+dialects and banked images are not supported. Direct targets inside the image get labels; indirect jump destinations
 are not guessed, and a target in a data region does not turn it into code.
+
+## Use a program's own names
+
+If you have the program's `.debug198x` sidecar, recovery can use the names its
+author chose. Asm198x writes one when you assemble with `--debug`. Here is a
+short program with a table and an instruction that the program changes:
+
+<!-- sample: acme, file: flash.a -->
+```asm
+* = $c000
+border = $d020
+start:  ldx #$03
+.loop:  lda colours,x
+shade = * + 1
+        eor #$00
+        sta border
+        inc shade
+        dex
+        bpl .loop
+        rts
+colours:
+        !byte $02, $05, $06, $00
+```
+
+Recover it with `--sidecar`:
+
+```sh
+asm198x -d acme --debug=flash.debug198x flash.a -o flash.bin
+asm198x disasm --recover --sidecar flash.debug198x \
+  --code 0xc000:0xc015 flash.bin -o recovered.a
+```
+
+```asm
+; Recovered 6502 source (ACME). Unmarked bytes are data.
+; Names come from the program's Debug198x sidecar.
+border = $D020
+
+        *= $C000
+start:
+        LDX #$03
+_loop:   ; `.loop` in the sidecar
+        LDA colours,X
+l_c005:
+shade = l_c005 + 1
+        EOR #$00
+        STA border
+        INC shade
+        DEX
+        BPL _loop
+        RTS
+colours:
+        !byte $02, $05, $06, $00
+```
+
+The sidecar also gives the load address, so you can leave out `--org` unless
+the program was linked in several sections.
+
+**You still say where the code is.** The sidecar records which bytes each
+statement wrote. It doesn't record whether the statement was an instruction.
+Inside your `--code` ranges, recovery starts afresh at each statement. Bytes
+that no statement wrote stay data, and so does any statement that isn't exactly
+one whole instruction. You can therefore mark the whole program as code and
+most tables will stay tables. A short data statement that happens to look like
+one instruction, such as `!byte $60`, still comes out as that instruction. Add
+`--data` for it. Without `--code`, every byte is data, with its names.
+
+Some names can't be used as they stand:
+
+- **A name ACME can't read** is respelled, with the original in a comment. Other
+  characters become `_`, and a word such as `nop` gets a `_` after it.
+- **Two addresses with one name** both keep a label. The first keeps the name
+  and the next gets `_2`. Your own `--label` names come first, and replace the
+  sidecar's names at the same address.
+- **Two names at one address** both keep a label. Calls and jumps use the first
+  one, which usually names the whole routine. Branches and data accesses use
+  the last, which usually names the loop or the variable.
+- **A name inside an instruction** is defined from the instruction's label, as
+  `shade` is here, so it still moves with the code when you edit.
+- **A constant** is a number, and the sidecar doesn't say which ones are
+  addresses. Recovery uses a constant's name for an operand only when the
+  instruction reads, writes or jumps to that address and no other constant has
+  the same value. All the others are defined at the top for you to use.
+- **A name in paged memory**, or with a value over 16 bits, has no one address
+  here. Recovery lists these at the top.
+
+Recovery refuses a sidecar for another CPU, or one whose addresses don't fit
+the binary. It can't tell that a sidecar is from an older build of the same
+length, so build the two together.
 
 ## Picking the CPU
 

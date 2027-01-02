@@ -730,5 +730,12 @@ bytes remain data; data ranges override code. `--label ADDRESS:NAME` supplies
 a name, and direct control-flow targets inside the image receive generated
 labels. `-o` must name a new file; omit it for stdout.
 
+`--sidecar program.debug198x` uses the names in the program's debug sidecar, and
+takes the load address from it when you leave out `--org`. Inside `--code`
+ranges, bytes that no statement wrote and statements that aren't one whole
+instruction stay data. [Use a program's own
+names](../guide/reading-a-binary.md#use-a-programs-own-names) covers names
+ACME can't read, clashes and constants.
+
 The [worked recovery example](../guide/reading-a-binary.md#recover-name-and-change-a-program)
 shows how to identify a table, recover a subroutine, and change one instruction.
