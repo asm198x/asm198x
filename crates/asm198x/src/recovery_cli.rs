@@ -8,19 +8,22 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
     let mut recover = false;
     let mut input = None;
     let mut output: Option<PathBuf> = None;
+    let mut origin = None;
+    let mut sidecar = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--recover" => recover = true,
             "--org" | "--code" | "--data" | "--label" | "--dialect" | "-d" | "--cpu"
-            | "--target" | "-o" | "--output" => {
+            | "--target" | "--sidecar" | "-o" | "--output" => {
                 let flag = args[i].as_str();
                 i += 1;
                 let value = args
                     .get(i)
                     .ok_or_else(|| format!("`{flag}` needs a value"))?;
                 match flag {
-                    "--org" => options.origin = super::parse_u16(value)?,
+                    "--org" => origin = Some(super::parse_u16(value)?),
+                    "--sidecar" => sidecar = Some(value),
                     "--code" => options.code.push(range(value)?),
                     "--data" => options.data.push(range(value)?),
                     "--label" => {
@@ -51,10 +54,22 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
         i += 1;
     }
     if !recover {
-        return Err("`--code`, `--data`, and `--label` require `disasm --recover`".into());
+        return Err(
+            "`--code`, `--data`, `--label` and `--sidecar` require `disasm --recover`".into(),
+        );
     }
     let input = input.ok_or("no binary input given")?;
     let bytes = std::fs::read(input).map_err(|e| format!("cannot read {input}: {e}"))?;
+    if let Some(path) = sidecar {
+        options.debug = Some(read_sidecar(path)?);
+    }
+    options.origin = match (origin, &options.debug) {
+        (Some(origin), _) => origin,
+        (None, None) => 0,
+        (None, Some(info)) => asm198x::RecoveryOptions::origin_in(info).ok_or(
+            "the sidecar doesn't give one address for the whole binary; say where its first byte goes with `--org`",
+        )?,
+    };
     let source = asm198x::recover_6502(&bytes, &options).map_err(|e| e.to_string())?;
     let destination = if let Some(path) = output {
         // Recovery is followed by hand editing. Exclusive creation protects
@@ -76,11 +91,24 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
         print!("{source}");
         "stdout".into()
     };
+    // Names alone look like a result, so say why no instruction came out.
+    let note = if options.debug.is_some() && options.code.is_empty() {
+        "\nevery byte is data: mark instructions with `--code START:END`, and the sidecar keeps what can't be one as data"
+    } else {
+        ""
+    };
     Ok(format!(
-        "recovered {} byte(s) at ${:04X} as ACME source (verified byte-identical) -> {destination}",
+        "recovered {} byte(s) at ${:04X} as ACME source (verified byte-identical) -> {destination}{note}",
         bytes.len(),
         options.origin
     ))
+}
+
+fn read_sidecar(path: &str) -> Result<asm198x::debug198x::DebugInfo, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("cannot read {path}: {e}"))?;
+    asm198x::debug198x::DebugInfo::read(&text).map_err(|e| {
+        format!("{path} is not a debug sidecar, which `--debug` writes when assembling: {e}")
+    })
 }
 
 fn range(value: &str) -> Result<Range<u32>, String> {

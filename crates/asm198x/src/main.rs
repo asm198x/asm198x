@@ -707,9 +707,12 @@ fn run(args: &[String]) -> Result<String, String> {
     }
 
     if args[0] == "disasm"
-        && args[1..]
-            .iter()
-            .any(|arg| matches!(arg.as_str(), "--recover" | "--code" | "--data" | "--label"))
+        && args[1..].iter().any(|arg| {
+            matches!(
+                arg.as_str(),
+                "--recover" | "--code" | "--data" | "--label" | "--sidecar"
+            )
+        })
     {
         return recovery_cli::run(&args[1..]);
     }
@@ -2580,7 +2583,8 @@ fn usage() -> String {
      \x20            (CPU selected by --dialect or --cpu)\n\
      recover:     asm198x disasm --recover [-d acme] [--org <addr>]\n\
      \x20            [--code START:END]... [--data START:END]...\n\
-     \x20            [--label ADDRESS:NAME]... <input.bin> [-o <new-source.a>]\n\
+     \x20            [--label ADDRESS:NAME]... [--sidecar <program.debug198x>]\n\
+     \x20            <input.bin> [-o <new-source.a>]\n\
      \x20            (raw 6502, end-exclusive CPU ranges; unmarked bytes are data;\n\
      \x20             data overrides code; output is verified by reassembly)\n\
      format:      asm198x fmt [-d <dialect>] [--cpu <target>] <input.asm> [-o <out.asm>]\n\
