@@ -37,7 +37,7 @@ fn the_banked_programs_record_their_results() {
 /// refusal.
 #[test]
 fn every_banked_program_matches_ca65() {
-    assert_eq!(support::linked::replay(&facts()), 909);
+    assert_eq!(support::linked::replay(&facts()), 933);
 }
 
 /// Builds the two-bank program with ca65 and ld65, and records its bytes
