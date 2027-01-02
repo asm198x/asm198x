@@ -10,10 +10,11 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::Item;
 
+use super::float::Value;
 use super::{
-    AsmError, BinOp, Counters, Expr, FloatExpr, Line, Opnd, Stmt, Syms, Warning, bake_symbol, eval,
-    float, parse_value, resolve_counter_symbols, split_first_word, split_operands, stamp,
-    unsupported_opt,
+    AsmError, BinOp, Counters, DataSize, Expr, FloatExpr, Line, Near, Opnd, Size, Stmt, Syms,
+    Warning, bake_symbol, eval, float, parse_value, resolve_counter_symbols, split_first_word,
+    split_operands, stamp, unsupported_opt,
 };
 
 /// Project the semantic [`Program`](crate::ast::Program) into the assembler's
@@ -49,6 +50,7 @@ pub(super) fn lines_from_program(
     name_register_lists(&mut out);
     write_floats(&mut out, &env, warnings)?;
     switch_optimizer(&mut out)?;
+    load_small_data(&mut out)?;
     Ok(out)
 }
 
@@ -98,14 +100,15 @@ fn write_floats(
         }
     }
     for line in lines {
+        write_singles(line, &names, &constant).map_err(|e| stamp(e, line))?;
         if !names.is_empty()
             && let Some(name) = line.kind.fields().find_map(|e| names_one_of(e, &names))
         {
             let error = AsmError::unsupported(
                 line.line,
                 format!(
-                    "`{name}` is a decimal number, which asm198x reads only in `dc.s`, \
-                     `dc.d`, `dc.x` and `fequ`"
+                    "`{name}` is a decimal number, which fits only a longword: `dc.l`, or an \
+                     instruction's `.l` immediate"
                 ),
             );
             return Err(stamp(error, line));
@@ -129,6 +132,103 @@ fn write_floats(
             }
         }
         line.kind = Stmt::Raw(bytes);
+    }
+    Ok(())
+}
+
+/// Work out the decimal numbers in a `dc.l` or an instruction, which are in
+/// single precision.
+fn write_singles(
+    line: &mut Line,
+    names: &BTreeMap<String, FloatExpr>,
+    constant: &impl Fn(&str) -> Option<i64>,
+) -> Result<(), AsmError> {
+    let at = line.line;
+    let bits = |mut number: FloatExpr| {
+        number.bind(constant);
+        number
+            .eval(&|name| names.get(name), at)
+            .map(|value| FloatExpr::Value(value).single_bits(at))?
+    };
+    let named = |e: &Expr| {
+        names_one_of(e, names)
+            .is_some()
+            .then(|| FloatExpr::from_expr(e))
+            .flatten()
+    };
+    match &mut line.kind {
+        Stmt::Dc(DataSize::L, items) => {
+            for e in items {
+                if let Some(number) = named(e) {
+                    *e = Expr::Num(bits(number)?.into());
+                }
+            }
+        }
+        Stmt::Insn { operands, size, .. } => {
+            for operand in operands {
+                let number = match operand {
+                    Opnd::Single(number) => Some(number.clone()),
+                    Opnd::Imm(e) => named(e),
+                    _ => None,
+                };
+                let Some(number) = number else { continue };
+                if *size != Some(Size::L) {
+                    return Err(AsmError::new(
+                        at,
+                        "a decimal number fits only a `.l` immediate",
+                    ));
+                }
+                let single = f32::from_bits(bits(number)?);
+                *operand = Opnd::Single(FloatExpr::Value(Value::Decimal(single.into(), true)));
+            }
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
+/// Turn `near` and its relations into nothing, and each `initnear` into the
+/// instruction it stands for.
+fn load_small_data(lines: &mut Vec<Line>) -> Result<(), AsmError> {
+    let mut register = None;
+    let mut last = None;
+    let mut i = 0;
+    while i < lines.len() {
+        let line = &mut lines[i];
+        i += 1;
+        let Stmt::Near(near) = line.kind else {
+            continue;
+        };
+        line.kind = Stmt::Nothing;
+        match near {
+            Near::On(reg) => {
+                register = Some(reg);
+                last = register;
+            }
+            Near::Again => register = last,
+            Near::Off => register = None,
+            Near::Init => {
+                let Some(register) = register else {
+                    let error = AsmError::new(line.line, "`initnear` needs a `near` above it");
+                    return Err(stamp(error, line));
+                };
+                let mut load = line.clone();
+                // vasm puts a label before the byte that aligns this.
+                load.label = None;
+                load.optimize = false;
+                load.kind = Stmt::Insn {
+                    mnemonic: "LEA".to_string(),
+                    size: None,
+                    operands: vec![
+                        Opnd::AbsL(Expr::Sym("_LinkerDB".to_string())),
+                        Opnd::AReg(register),
+                    ],
+                    trailing_immediate_suffix: false,
+                };
+                lines.insert(i, load);
+                i += 1;
+            }
+        }
     }
     Ok(())
 }

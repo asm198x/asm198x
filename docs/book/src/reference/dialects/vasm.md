@@ -8,19 +8,21 @@ Amiga 68000, vasm Motorola syntax.
 
 ## Directives
 
-51 directives, 175 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
+58 directives, 218 spellings. This is the list the parser looks a word up in, so a spelling here is one the assembler accepts and a spelling missing from it is one it refuses.
 
 | Directive | Spellings | Notes |
 |---|---|---|
 | `align` | `align` |  |
 | `assert` | `assert` |  |
-| `blk` | `blk`, `blk.b`, `blk.w`, `blk.l` |  |
+| `base-register` | `basereg`, `endb` |  |
+| `blk` | `blk`, `blk.b`, `blk.w`, `blk.l`, `blk.q`, `blk.s`, `blk.d`, `blk.x`, `blk.p` |  |
 | `cnop` | `cnop` |  |
 | `comment-block` | `rem`, `erem` |  |
 | `common` | `comm` |  |
 | `conditional` | `if`, `ifne`, `ifeq`, `ifgt`, `ifge`, `iflt`, `ifle`, `ifd`, `ifnd`, `ifb`, `ifnb`, `ifc`, `ifnc`, `ifmi`, `ifpl`, `if1`, `if2`, `ifp1`, `ifmacrod`, `ifmacrond`, `elif`, `elseif`, `else`, `endif`, `endc` |  |
 | `dc` | `dc`, `dc.b`, `dc.w`, `dc.l` |  |
-| `dcb` | `dcb`, `dcb.b`, `dcb.w`, `dcb.l` |  |
+| `dcb` | `dcb`, `dcb.b`, `dcb.w`, `dcb.l`, `dcb.q`, `dcb.s`, `dcb.d`, `dcb.x`, `dcb.p` |  |
+| `debug-output` | `debug`, `mask2` |  |
 | `ds` | `ds`, `ds.b`, `ds.w`, `ds.l` |  |
 | `echo` | `echo` |  |
 | `end` | `end` |  |
@@ -28,21 +30,24 @@ Amiga 68000, vasm Motorola syntax.
 | `even` | `even` |  |
 | `fail` | `fail` |  |
 | `fill-to` | `rorg` |  |
-| `float-data` | `dc.s`, `dc.d`, `dc.x` |  |
+| `float-data` | `dc.s`, `dc.d`, `dc.x`, `dc.q`, `dc.p` |  |
 | `float-name` | `fequ`, `fequ.s`, `fequ.d`, `fequ.x`, `fequ.p` |  |
-| `float-storage` | `ds.s`, `ds.d`, `ds.x` |  |
+| `float-storage` | `ds.s`, `ds.d`, `ds.x`, `ds.q`, `ds.p` |  |
 | `ignored-visibility` | `local`, `idnt` | Accepted and discarded — it changes no bytes |
-| `incbin` | `incbin` |  |
+| `incbin` | `incbin`, `image` |  |
 | `include` | `include` |  |
 | `include-directory` | `incdir` |  |
 | `inline-block` | `inline`, `einline` |  |
+| `line-trap` | `line_a`, `linea`, `line_f`, `linef` |  |
+| `linker-option` | `load`, `jumperr`, `jumpptr`, `auto` |  |
 | `listing` | `list`, `nolist`, `llen`, `plen`, `page`, `nopage`, `spc`, `ttl`, `symdebug`, `dsource`, `msource`, `vdebug`, `showoffset` | Accepted and discarded — it changes no bytes |
 | `macro` | `macro` |  |
+| `macro-end` | `endm` |  |
 | `macro-exit` | `mexit` |  |
 | `module` | `module` |  |
 | `odd` | `odd` |  |
 | `offset-control` | `rsset`, `rsreset`, `rseven`, `setso`, `clrso`, `setfo`, `clrfo` |  |
-| `offset-counter` | `rs`, `rs.b`, `rs.w`, `rs.l`, `so`, `so.b`, `so.w`, `so.l`, `fo`, `fo.b`, `fo.w`, `fo.l` |  |
+| `offset-counter` | `rs`, `rs.b`, `rs.w`, `rs.l`, `rs.q`, `rs.s`, `rs.d`, `rs.x`, `so`, `so.b`, `so.w`, `so.l`, `so.q`, `so.s`, `so.d`, `so.x`, `fo`, `fo.b`, `fo.w`, `fo.l`, `fo.q`, `fo.s`, `fo.d`, `fo.x` |  |
 | `offset-section` | `offset` |  |
 | `option` | `opt` |  |
 | `org` | `org` |  |
@@ -52,6 +57,7 @@ Amiga 68000, vasm Motorola syntax.
 | `processor` | `machine` |  |
 | `register` | `equr` |  |
 | `register-list` | `reg`, `equrl` |  |
+| `relative-data` | `dr`, `dr.b`, `dr.w`, `dr.l` |  |
 | `remark` | `comment`, `mc68000` |  |
 | `repeat` | `rept`, `endr` |  |
 | `section` | `section` |  |
@@ -59,9 +65,10 @@ Amiga 68000, vasm Motorola syntax.
 | `section_shorthand` | `code`, `code_c`, `code_f`, `text`, `cseg`, `data`, `data_c`, `data_f`, `dseg`, `bss`, `bss_c`, `bss_f` |  |
 | `set` | `set` |  |
 | `short-data` | `db`, `dw`, `dl` |  |
-| `small-data` | `near`, `far` |  |
+| `small-data` | `near`, `near.w`, `near.l`, `far`, `far.w`, `far.l`, `sdreg`, `sdreg.w`, `sdreg.l`, `initnear` |  |
 | `stack-arguments` | `cargs` |  |
-| `unsupported-vasm` | `ac68080`, `auto`, `basereg`, `cpu32`, `debug`, `dr`, `dx`, `endb`, `endm`, `fpu`, `image`, `initnear`, `jumperr`, `jumpptr`, `line_a`, `line_f`, `linea`, `linef`, `load`, `mask2`, `sdreg` | Recognised, and not implemented |
+| `trailing-space` | `dx`, `dx.b`, `dx.w`, `dx.l`, `dx.q`, `dx.s`, `dx.d`, `dx.x`, `dx.p` |  |
+| `unsupported-vasm` | `ac68080`, `cpu32`, `fpu` | Recognised, and not implemented |
 | `visibility` | `xdef`, `public`, `global`, `export`, `entry`, `weak`, `extrn`, `xref`, `import`, `nref` |  |
 
 Instruction mnemonics are not listed here — they come from the instruction-set spec and have their own reference.

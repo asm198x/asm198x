@@ -5,7 +5,7 @@
 //! silicon is a 64-bit double and on a PC an 80-bit one. Asm198x always uses a
 //! double, so it writes what vasm writes on Apple silicon.
 
-use crate::engine::AsmError;
+use crate::engine::{AsmError, BinOp, Expr};
 
 /// The format a value is written in.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -16,14 +16,18 @@ pub(super) enum FloatSize {
     Double,
     /// `.x`, the 68881's twelve.
     Extended,
+    /// `.p`, its twelve of packed decimal digits.
+    Packed,
+    /// `.q`, an integer in eight bytes, or a decimal number as `.d` has it.
+    Quad,
 }
 
 impl FloatSize {
     pub(super) fn bytes(self) -> usize {
         match self {
             FloatSize::Single => 4,
-            FloatSize::Double => 8,
-            FloatSize::Extended => 12,
+            FloatSize::Double | FloatSize::Quad => 8,
+            FloatSize::Extended | FloatSize::Packed => 12,
         }
     }
 
@@ -33,6 +37,8 @@ impl FloatSize {
             "s" => Some(FloatSize::Single),
             "d" => Some(FloatSize::Double),
             "x" => Some(FloatSize::Extended),
+            "p" => Some(FloatSize::Packed),
+            "q" => Some(FloatSize::Quad),
             _ => None,
         }
     }
@@ -45,6 +51,9 @@ pub(super) enum FloatExpr {
     Name(String),
     Neg(Box<FloatExpr>),
     Op(char, Box<FloatExpr>, Box<FloatExpr>),
+    /// An operand of `dc.q`, which has every integer operator. The second is
+    /// what it says if one of its names turns out to be a decimal number.
+    Whole(Expr, Option<Box<FloatExpr>>),
 }
 
 /// What an expression is worth.
@@ -74,10 +83,97 @@ impl FloatExpr {
     /// Text that does not start with a decimal number, a name or `+ - * /`
     /// between them.
     pub(super) fn parse(text: &str, line: usize) -> Result<(Self, bool), AsmError> {
+        Self::read(text, line, false)
+    }
+
+    /// An operand of `dc.q`.
+    ///
+    /// # Errors
+    /// Text that is neither an integer expression nor one [`parse`](Self::parse)
+    /// reads.
+    pub(super) fn parse_quad(text: &str, line: usize) -> Result<(Self, bool), AsmError> {
+        let decimal = Self::read(text, line, true);
+        match super::parse_value(text, line) {
+            Ok(whole) => {
+                let decimal = decimal.ok().map(|(e, _)| Box::new(e));
+                Ok((FloatExpr::Whole(whole, decimal), false))
+            }
+            Err(_) => decimal,
+        }
+    }
+
+    /// Whether `text` has a decimal number in it, and not only integers.
+    pub(super) fn is_written_in(text: &str) -> bool {
+        let digit = |c: Option<&u8>| c.is_some_and(u8::is_ascii_digit);
+        let bytes = text.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            let start = i;
+            while bytes
+                .get(i)
+                .is_some_and(|c| c.is_ascii_alphanumeric() || *c == b'_')
+            {
+                i += 1;
+            }
+            let word = &bytes[start..i];
+            let in_base = start > 0 && matches!(bytes[start - 1], b'$' | b'%' | b'@');
+            if !in_base && digit(word.first()) {
+                let whole = word.iter().take_while(|c| c.is_ascii_digit()).count();
+                let exponent = match word[whole..] {
+                    [b'e' | b'E'] => {
+                        matches!(bytes.get(i), Some(b'+' | b'-')) && digit(bytes.get(i + 1))
+                    }
+                    [b'e' | b'E', next, ..] => next.is_ascii_digit(),
+                    _ => false,
+                };
+                let point = word[whole..].is_empty()
+                    && bytes.get(i) == Some(&b'.')
+                    && digit(bytes.get(i + 1));
+                if exponent || point {
+                    return true;
+                }
+            }
+            i = i.max(start + 1);
+        }
+        false
+    }
+
+    /// An expression that has one of `fequ`'s names in it, if it is one that
+    /// decimal numbers can do.
+    pub(super) fn from_expr(e: &Expr) -> Option<Self> {
+        let op = |op, l: &Expr, r: &Expr| {
+            Some(FloatExpr::Op(
+                op,
+                Box::new(Self::from_expr(l)?),
+                Box::new(Self::from_expr(r)?),
+            ))
+        };
+        match e {
+            Expr::Num(v) => Some(FloatExpr::Value(Value::Bits((*v).into()))),
+            Expr::Sym(name) => Some(FloatExpr::Name(name.clone())),
+            Expr::Neg(e) => Some(FloatExpr::Neg(Box::new(Self::from_expr(e)?))),
+            Expr::Bin(BinOp::Add, l, r) => op('+', l, r),
+            Expr::Bin(BinOp::Sub, l, r) => op('-', l, r),
+            Expr::Bin(BinOp::Mul, l, r) => op('*', l, r),
+            Expr::Bin(BinOp::Div, l, r) => op('/', l, r),
+            _ => None,
+        }
+    }
+
+    /// The bits of a number with no names left in it, in single precision.
+    ///
+    /// # Errors
+    /// A name with no value, or arithmetic that has none.
+    pub(super) fn single_bits(&self, line: usize) -> Result<u32, AsmError> {
+        self.eval(&|_| None, line)
+            .map(|value| (value.decimal().0 as f32).to_bits())
+    }
+
+    fn read(text: &str, line: usize, integers: bool) -> Result<(Self, bool), AsmError> {
         let mut parser = Parser {
             rest: text.trim(),
             line,
-            integers: false,
+            integers,
         };
         let expr = parser.sum()?;
         if parser
@@ -102,6 +198,17 @@ impl FloatExpr {
                 }
             }
             FloatExpr::Neg(e) => e.bind(value),
+            FloatExpr::Whole(e, decimal) => {
+                // vasm holds a name's value in 32 bits where it fits in them.
+                let whole = std::mem::replace(e, Expr::Num(0));
+                *e = crate::ast::map_sym_expr(whole, &mut |name| match value(&name) {
+                    Some(v) => Expr::Num(u32::try_from(v).map_or(v, |v| (v as i32).into())),
+                    None => Expr::Sym(name),
+                });
+                if let Some(decimal) = decimal {
+                    decimal.bind(value);
+                }
+            }
             FloatExpr::Op(_, l, r) => {
                 l.bind(value);
                 r.bind(value);
@@ -119,6 +226,12 @@ impl FloatExpr {
                 }
             }
             FloatExpr::Neg(e) => e.qualify(scope),
+            FloatExpr::Whole(e, decimal) => {
+                super::qualify_expr(e, scope);
+                if let Some(decimal) = decimal {
+                    decimal.qualify(scope);
+                }
+            }
             FloatExpr::Op(_, l, r) => {
                 l.qualify(scope);
                 r.qualify(scope);
@@ -150,18 +263,24 @@ impl FloatExpr {
                     line,
                     format!("`{name}` is defined by itself"),
                 )),
-                None => Err(AsmError::new(
-                    line,
-                    format!(
-                        "`{name}` has no value asm198x can use here: it takes numbers and the \
-                         names `equ`, `set` and `fequ` give them"
-                    ),
-                )),
+                None => Err(no_value(name, line)),
             },
             FloatExpr::Neg(e) => Ok(match e.eval_at(named, line, depth)? {
                 Value::Bits(v) => Value::Bits(-v),
                 Value::Decimal(v, exact) => Value::Decimal(-v, exact),
             }),
+            FloatExpr::Whole(e, decimal) => {
+                let mut name = None;
+                let whole = wide(e, line, &mut name)?;
+                match (whole, name, decimal) {
+                    (Some(v), ..) => Ok(Value::Bits(v)),
+                    (None, Some(name), Some(decimal)) if named(&name).is_some() => {
+                        decimal.eval_at(named, line, depth)
+                    }
+                    (None, Some(name), _) => Err(no_value(&name, line)),
+                    (None, None, _) => Err(AsmError::new(line, "cannot evaluate this in 64 bits")),
+                }
+            }
             FloatExpr::Op(op, l, r) => apply(
                 *op,
                 l.eval_at(named, line, depth)?,
@@ -170,6 +289,64 @@ impl FloatExpr {
             ),
         }
     }
+}
+
+fn no_value(name: &str, line: usize) -> AsmError {
+    AsmError::new(
+        line,
+        format!(
+            "`{name}` has no value asm198x can use here: it takes numbers and the names `equ`, \
+             `set` and `fequ` give them"
+        ),
+    )
+}
+
+/// What an integer expression is worth in the wide arithmetic vasm does for
+/// `dc.q`. `None` is no value, for a name or a counter that has none; `name`
+/// is then the first such name.
+fn wide(e: &Expr, line: usize, name: &mut Option<String>) -> Result<Option<i128>, AsmError> {
+    let mut read = |e| wide(e, line, name);
+    Ok(match e {
+        Expr::Num(v) => Some((*v).into()),
+        Expr::Sym(missing) => {
+            name.get_or_insert_with(|| missing.clone());
+            None
+        }
+        Expr::Neg(e) => read(e)?.map(i128::wrapping_neg),
+        Expr::BitNot(e) => read(e)?.map(|v| !v),
+        Expr::LogNot(e) => read(e)?.map(|v| i128::from(v == 0)),
+        Expr::Bin(op, l, r) => {
+            let (Some(l), Some(r)) = (read(l)?, read(r)?) else {
+                return Ok(None);
+            };
+            let shift = u32::try_from(r).unwrap_or(u32::MAX);
+            match op {
+                BinOp::Add => l.checked_add(r),
+                BinOp::Sub => l.checked_sub(r),
+                BinOp::Mul => l.checked_mul(r),
+                BinOp::Div | BinOp::Mod if r == 0 => {
+                    return Err(AsmError::new(line, "division by zero"));
+                }
+                BinOp::Div => l.checked_div(r),
+                BinOp::Mod => l.checked_rem(r),
+                BinOp::And => Some(l & r),
+                BinOp::Or => Some(l | r),
+                BinOp::Xor => Some(l ^ r),
+                BinOp::Shl => l.checked_shl(shift),
+                BinOp::Shr => l.checked_shr(shift),
+                BinOp::LogAnd => Some(i128::from(l != 0 && r != 0)),
+                BinOp::LogOr => Some(i128::from(l != 0 || r != 0)),
+                BinOp::Eq => Some(i128::from(l == r)),
+                BinOp::Ne => Some(i128::from(l != r)),
+                BinOp::Lt => Some(i128::from(l < r)),
+                BinOp::Le => Some(i128::from(l <= r)),
+                BinOp::Gt => Some(i128::from(l > r)),
+                BinOp::Ge => Some(i128::from(l >= r)),
+                _ => None,
+            }
+        }
+        _ => None,
+    })
 }
 
 fn apply(op: char, l: Value, r: Value, line: usize) -> Result<Value, AsmError> {
@@ -211,6 +388,12 @@ pub(super) fn write(
     line: usize,
 ) -> Result<Option<&'static str>, AsmError> {
     let (v, exact) = match value {
+        Value::Bits(_) if size == FloatSize::Packed => {
+            return Err(AsmError::new(
+                line,
+                "vasm cannot write an integer as packed decimal: give it a decimal point",
+            ));
+        }
         Value::Bits(v) => {
             let bits = size.bytes() * 8;
             if !(-(1i128 << (bits - 1))..1i128 << bits).contains(&v) {
@@ -226,7 +409,8 @@ pub(super) fn write(
     };
     match size {
         FloatSize::Single => out.extend_from_slice(&(v as f32).to_be_bytes()),
-        FloatSize::Double => out.extend_from_slice(&v.to_be_bytes()),
+        FloatSize::Double | FloatSize::Quad => out.extend_from_slice(&v.to_be_bytes()),
+        FloatSize::Packed => out.extend_from_slice(&packed(v, line)?),
         FloatSize::Extended => {
             let bits = v.to_bits();
             let sign = (bits >> 48) as u16 & 0x8000;
@@ -256,6 +440,35 @@ pub(super) fn write(
         }
     }
     Ok(None)
+}
+
+/// A number as the 68881's packed decimal: the signs of the number and of its
+/// exponent, three digits of exponent, and seventeen of the number.
+fn packed(v: f64, line: usize) -> Result<[u8; 12], AsmError> {
+    let text = format!("{:.16e}", v.abs());
+    let parts = text
+        .split_once('e')
+        .and_then(|(digits, exponent)| Some((digits, exponent.parse::<i32>().ok()?)));
+    let Some((digits, exponent)) = parts else {
+        return Err(AsmError::new(line, "value has no packed decimal form"));
+    };
+    let mut nibbles = digits.bytes().filter(u8::is_ascii_digit).map(|c| c - b'0');
+    let pair = |tens: u32, ones: u32| (tens as u8) << 4 | ones as u8;
+    let power = exponent.unsigned_abs();
+    let mut out = [0; 12];
+    out[0] = (power / 100) as u8;
+    out[1] = pair(power / 10 % 10, power % 10);
+    if v < 0.0 {
+        out[0] |= 0x80;
+    }
+    if exponent < 0 {
+        out[0] |= 0x40;
+    }
+    out[3] = nibbles.next().unwrap_or(0);
+    for byte in &mut out[4..] {
+        *byte = nibbles.next().unwrap_or(0) << 4 | nibbles.next().unwrap_or(0);
+    }
+    Ok(out)
 }
 
 struct Parser<'a> {

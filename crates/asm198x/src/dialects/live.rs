@@ -129,6 +129,7 @@ struct Files<'a> {
 }
 
 /// A line to read, and where the author wrote it.
+#[derive(Clone)]
 struct SourceLine {
     text: String,
     origin: LineOrigin,
@@ -276,6 +277,19 @@ impl<D: LiveSource> Reader<'_, D> {
         while let Some(line) = lines.get(next) {
             let at = next;
             next += 1;
+            let unlabelled;
+            let mut line = line;
+            if let Some((label, block)) = self.dialect.walk().labelled_block(&line.text) {
+                // In a branch that is not taken, it is skipped with the rest.
+                if self.conditionals.last().is_none_or(|c| c.live) {
+                    self.label(label, line, file)?;
+                }
+                unlabelled = SourceLine {
+                    text: block.to_string(),
+                    origin: line.origin.clone(),
+                };
+                line = &unlabelled;
+            }
             let keyword = self.keyword(&line.text);
             if self
                 .conditional(keyword, line, file)
@@ -291,7 +305,24 @@ impl<D: LiveSource> Reader<'_, D> {
                         "repetition block is never closed".to_string(),
                     )
                 })?;
-                if self.repeat(line, &lines[next..close], file)? {
+                let body = &lines[next..close];
+                // A label on the closing line is read at the end of each pass.
+                let label =
+                    self.dialect
+                        .walk()
+                        .labelled_block(&lines[close].text)
+                        .map(|(label, _)| SourceLine {
+                            text: label.to_string(),
+                            origin: lines[close].origin.clone(),
+                        });
+                let ended = match label {
+                    Some(label) => {
+                        let body: Vec<_> = body.iter().cloned().chain([label]).collect();
+                        self.repeat(line, &body, file)?
+                    }
+                    None => self.repeat(line, body, file)?,
+                };
+                if ended {
                     return Ok(true);
                 }
                 next = close + 1;
@@ -462,6 +493,10 @@ impl<D: LiveSource> Reader<'_, D> {
     fn closer(&mut self, texts: &[&str], from: usize) -> Option<usize> {
         let mut depth = 1;
         for (i, text) in texts.iter().enumerate().skip(from) {
+            let text = match self.dialect.walk().labelled_block(text) {
+                Some((_, block)) => block,
+                None => text,
+            };
             match self.keyword(text) {
                 Some(BlockKw::RepeatOpen) => depth += 1,
                 Some(BlockKw::RepeatClose) => depth -= 1,
