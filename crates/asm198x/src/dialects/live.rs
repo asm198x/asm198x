@@ -104,6 +104,11 @@ pub(crate) trait LiveSource {
         true
     }
 
+    /// A macro has just been defined, or defined again.
+    fn macro_defined(&mut self, name: &str) {
+        let _ = name;
+    }
+
     /// The directories the source has named to look for files in, in order,
     /// after the usual place.
     fn include_dirs(&self) -> &[String] {
@@ -303,6 +308,7 @@ impl<D: LiveSource> Reader<'_, D> {
                     })
                     .map_err(|msg| line.stamp(AsmError::new(line.origin.line, msg), file))?;
                 next = definition.last_line + 1;
+                self.dialect.macro_defined(&definition.name);
                 self.macros.define(definition, line.span(file, 1));
             } else if let Some(label) = self.dialect.comment_open(&line.text) {
                 self.label(label, line, file)?;

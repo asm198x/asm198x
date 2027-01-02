@@ -19,7 +19,7 @@ use super::evaluate;
 use crate::engine::{AsmError, BinOp, Expr};
 
 /// How deep an `equ` may refer to other `equ`s before it is taken as circular.
-const EQU_DEPTH: u32 = 64;
+pub(super) const EQU_DEPTH: u32 = 64;
 
 /// Where a value stands relative to the sections — vasm's `find_base`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

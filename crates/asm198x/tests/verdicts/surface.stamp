@@ -1,6 +1,6 @@
 # Reference vocabulary coverage — what each tool accepts that we do not.
 #
-# 210 word(s) outside our surface, across the references installed
+# 111 word(s) outside our surface, across the references installed
 # here. A word, not a feature: a family of dotted spellings is often one
 # rule, and one line here can be a week's work or an afternoon's.
 #
@@ -33,104 +33,38 @@
 # same thing is the differential corpus's question, and the expensive
 # half.
 
-## acme (This is ACME, release 0.97 ("Zem"), 28 June 2020)
-# 1177 candidate(s) harvested; 74 recognised here, 2 more the tool itself
-# refuses on this target; 0 of the 74 outside our surface
+## acme (This is ACME, release 0.97 ("Zem"), 1 Aug 2025)
+# 1549 candidate(s) harvested; 89 recognised here, 3 more the tool itself
+# refuses on this target; 0 of the 89 outside our surface
 
-## sjasmplus (SjASMPlus Z80 Cross-Assembler v1.21.0 (https://github.com/z00m128/sjasmplus))
-# 4231 candidate(s) harvested; 264 recognised here, 24 more the tool itself
-# refuses on this target; 51 of the 264 outside our surface
-bplist
-cspectmap
-defarray
-defdevice
-disp
-emptytap
-emptytrd
-encoding
-endm
-endw
-ent
-export
-fpos
-ifnused
-ifused
-inchob
-inctrd
-labelslist
-mmu
-output
-relocate_table
-save3dos
-saveamsdos
-savecdt
-savecpcsna
-savedev
-savehob
-savenex
-savesna
-savetrd
-setbreakpoint
+## sjasmplus (SjASMPlus Z80 Cross-Assembler v1.24.0 (https://github.com/z00m128/sjasmplus))
+# 4364 candidate(s) harvested; 274 recognised here, 23 more the tool itself
+# refuses on this target; 4 of the 274 outside our surface
+savehex
 shellexec
-size
-tapout
-undefine
-while
-binary
-dephase
-endt
-exa
-exd
-inf
-insert
-outend
-phase
-relocate_end
-relocate_start
-setbp
-tapend
-textarea
-unphase
+defp
+dp
 # Label operators recognised: equ, defl, =; 0 outside our surface
 
 ## lwasm (lwasm from lwtools 4.25)
 # 2201 candidate(s) harvested; 257 recognised here, 94 more the tool itself
 # refuses on this target; 0 of the 257 outside our surface
 
-## vasm (vasm 2.0b (c) in 2002-2025 Volker Barthelmann)
-# 4215 candidate(s) harvested; 183 recognised here, 527 more the tool itself
-# refuses on this target; 52 of the 183 outside our surface
+## vasm (vasm 2.0f (c) in 2002-2026 Volker Barthelmann)
+# 4229 candidate(s) harvested; 198 recognised here, 512 more the tool itself
+# refuses on this target; 21 of the 198 outside our surface
 cpu32
 dr
-dw
 dx
 fpu
-offset
 ac68080
 auto
 basereg
-blk
-cargs
-comment
-cseg
-db
 debug
-dl
-dseg
-einline
 endb
 endm
-erem
-far
-if1
-if2
-ifmacrod
-ifmacrond
-ifp1
 image
-incdir
 initnear
-inline
 jumperr
 jumpptr
 line_a
@@ -138,24 +72,12 @@ line_f
 linea
 linef
 load
-machine
 mask2
-mexit
-module
-near
-odd
-opt
-org
-popsection
-pushsection
-rem
-rorg
 sdreg
-text
 
-## rgbasm (rgbasm v1.0.3)
-# 3045 candidate(s) harvested; 306 recognised here, 0 more the tool itself
-# refuses on this target; 86 of the 306 outside our surface
+## rgbasm (rgbasm v1.0.4)
+# 3096 candidate(s) harvested; 308 recognised here, 0 more the tool itself
+# refuses on this target; 86 of the 308 outside our surface
 acos
 af
 align
@@ -243,27 +165,6 @@ __utc_month__
 __utc_second__
 __utc_year__
 
-## ca65 (ca65 V2.18 - N/A)
-# 2906 candidate(s) harvested; 225 recognised here, 4 more the tool itself
-# refuses on this target; 21 of the 225 outside our surface
-.bank
-.case
-.charmap
-.condes
-.constructor
-.cpu
-.delmac
-.delmacro
-.destructor
-.endrep
-.exitmac
-.exitmacro
-.feature
-.interruptor
-.linecont
-.localchar
-.macpack
-.null
-.set
-.time
-.version
+## ca65 (ca65 V2.19 - Git 8d86ca7)
+# 3353 candidate(s) harvested; 260 recognised here, 4 more the tool itself
+# refuses on this target; 0 of the 260 outside our surface

@@ -342,8 +342,8 @@ fn a_real_directive_reads_differently_from_a_typo() {
         ("sjasmplus", "", "shellexec \"x\"", "zzqq"),
         // `xdef` sat here, then `output` — each implemented in turn, `output`
         // once the source-named-output rules covered a second dialect, then
-        // `incdir`.
-        ("vasm", "", "pushsection", "zzqq"),
+        // `incdir`, then `pushsection`.
+        ("vasm", "", "basereg", "zzqq"),
         ("rgbasm", "SECTION \"s\",ROM0\n", "UNION", "ZZQQ"),
     ];
     for (dialect, prologue, real, fake) in cases {

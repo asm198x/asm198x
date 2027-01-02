@@ -6,13 +6,14 @@
 //! opening the parse walk or the 68000 encoder. Moved verbatim from the
 //! parent; the seam is the boundary, not a rewrite.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use crate::ast::Item;
 
 use super::{
-    AsmError, Counters, Expr, Line, Opnd, Stmt, Syms, bake_symbol, eval, parse_value,
-    resolve_counter_symbols, split_first_word, split_operands, unsupported_opt,
+    AsmError, BinOp, Counters, Expr, FloatExpr, Line, Opnd, Stmt, Syms, Warning, bake_symbol, eval,
+    float, parse_value, resolve_counter_symbols, split_first_word, split_operands, stamp,
+    unsupported_opt,
 };
 
 /// Project the semantic [`Program`](crate::ast::Program) into the assembler's
@@ -29,7 +30,10 @@ use super::{
 /// which only the multi-file entry has (U6, KTD1). The single-source API
 /// keeps meaning "one file, no includes" — with a pointer, not the old
 /// unknown-directive rejection.
-pub(super) fn lines_from_program(program: &crate::ast::Program) -> Result<Vec<Line>, AsmError> {
+pub(super) fn lines_from_program(
+    program: &crate::ast::Program,
+    warnings: &mut Vec<Warning>,
+) -> Result<Vec<Line>, AsmError> {
     let mut out = Vec::new();
     let mut env = Syms::new(Vec::new());
     let mut counters = Counters::default();
@@ -43,6 +47,7 @@ pub(super) fn lines_from_program(program: &crate::ast::Program) -> Result<Vec<Li
         project_one_line(node, &mut out, &mut env, &mut counters)?;
     }
     name_register_lists(&mut out);
+    write_floats(&mut out, &env, warnings)?;
     switch_optimizer(&mut out)?;
     Ok(out)
 }
@@ -64,6 +69,80 @@ fn switch_optimizer(lines: &mut [Line]) -> Result<(), AsmError> {
         line.optimize = on;
     }
     Ok(())
+}
+
+/// Turn each `dc.s`, `dc.d` and `dc.x` into its bytes. A `fequ` name may be
+/// defined below its use, so this waits for the whole program.
+fn write_floats(
+    lines: &mut [Line],
+    env: &Syms,
+    warnings: &mut Vec<Warning>,
+) -> Result<(), AsmError> {
+    // An `equ` may be below its use too. A `set` has no one value to give.
+    let set: BTreeSet<String> = lines
+        .iter()
+        .filter_map(|line| match &line.kind {
+            Stmt::Set(name, _) => Some(name.clone()),
+            _ => None,
+        })
+        .collect();
+    let constant = |name: &str| (!set.contains(name)).then(|| env.source_constant(name))?;
+    let mut names = BTreeMap::new();
+    for line in lines.iter_mut() {
+        if let Stmt::FloatName(name, value) = &line.kind {
+            let mut value = value.clone();
+            value.bind(&constant);
+            names.entry(name.clone()).or_insert(value);
+            // It is not a symbol, which a label would make it.
+            line.label = None;
+        }
+    }
+    for line in lines {
+        if !names.is_empty()
+            && let Some(name) = line.kind.fields().find_map(|e| names_one_of(e, &names))
+        {
+            let error = AsmError::unsupported(
+                line.line,
+                format!(
+                    "`{name}` is a decimal number, which asm198x reads only in `dc.s`, \
+                     `dc.d`, `dc.x` and `fequ`"
+                ),
+            );
+            return Err(stamp(error, line));
+        }
+        if !matches!(line.kind, Stmt::Floats(..)) {
+            continue;
+        }
+        let Stmt::Floats(size, items) = std::mem::replace(&mut line.kind, Stmt::Nothing) else {
+            unreachable!("it was just matched")
+        };
+        let mut bytes = Vec::new();
+        for (mut item, garbage) in items {
+            item.bind(&constant);
+            let garbage = garbage.then_some("trailing garbage in operand");
+            let warning = item
+                .eval(&|name| names.get(name), line.line)
+                .and_then(|value| float::write(&mut bytes, value, size, line.line))
+                .map_err(|e| stamp(e, line))?;
+            for message in garbage.into_iter().chain(warning) {
+                warnings.push(Warning::new(line.line, message).in_file(line.file));
+            }
+        }
+        line.kind = Stmt::Raw(bytes);
+    }
+    Ok(())
+}
+
+/// The first symbol in `e` that `names` has.
+fn names_one_of(e: &Expr, names: &BTreeMap<String, FloatExpr>) -> Option<String> {
+    let mut found = None;
+    crate::ast::map_sym_expr(e.clone(), &mut |name| {
+        if names.contains_key(&name) {
+            found.get_or_insert_with(|| name.clone());
+        }
+        Expr::Sym(name)
+    });
+    found
 }
 
 /// Put each `reg` list where a `movem` names it. The name may be defined below
@@ -307,8 +386,42 @@ fn project_one_line(
                 };
                 Stmt::Cnop(fold(&offset)?, fold(&alignment)?)
             }
+            // An integer's value is the one in force here, as `set` can change it.
+            Stmt::Floats(size, mut items) => {
+                for (item, _) in &mut items {
+                    item.bind(&|name| counters.lookup(name).or_else(|| env.source_constant(name)));
+                }
+                Stmt::Floats(size, items)
+            }
+            Stmt::FloatName(name, mut value) => {
+                value.bind(&|name| counters.lookup(name).or_else(|| env.source_constant(name)));
+                Stmt::FloatName(name, value)
+            }
             other => other,
         };
+        if let Stmt::Arguments(start, names) = &kind {
+            let of = |name: Option<String>, kind| Line {
+                line,
+                file: node.span.file,
+                frames: node.span.expansion_frames.clone(),
+                label: name,
+                kind,
+                optimize: true,
+            };
+            if label.is_some() {
+                out.push(of(label, Stmt::Empty));
+            }
+            for (name, offset) in names {
+                let value = Expr::Bin(
+                    BinOp::Add,
+                    Box::new(start.clone()),
+                    Box::new(Expr::Num(*offset)),
+                );
+                env.bind_source_constant(name, &value, line);
+                out.push(of(Some(name.clone()), Stmt::Argument(name.clone(), value)));
+            }
+            return Ok(());
+        }
         // Only the definitions reached in source order can feed a read-time
         // directive, including those supplied by a taken branch or an include.
         if let Stmt::Equ(name, e) | Stmt::Set(name, e) = &kind {
