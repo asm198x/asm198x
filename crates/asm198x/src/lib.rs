@@ -110,7 +110,7 @@ pub use debug198x;
 /// Machine facts the `*_on` entry points take: [`machine198x::ti99_4a`] and
 /// the rest.
 pub use machine198x;
-pub use recover::{RecoveryOptions, recover_6502};
+pub use recover::{RecoveryOptions, recover_6502, recover_z80};
 
 pub use isa_disasm::{
     Line, disassemble_1802, disassemble_2650, disassemble_6502, disassemble_6809, disassemble_8048,

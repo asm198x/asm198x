@@ -1,8 +1,8 @@
 # Reading a binary back
 
 `asm198x disasm` decodes bytes using the CPU selected by `--dialect`.
-For raw 6502 images, `disasm --recover` adds code/data regions, labels, and a
-rebuild check before it writes ACME source.
+For raw 6502 and Z80 images, `disasm --recover` adds code/data regions, labels,
+and a rebuild check before it writes ACME or PasmoNext source.
 
 ## A worked example
 
@@ -159,9 +159,11 @@ bytes data, with a comment explaining the overlap. Branches wrapping the
 in a comment. Low absolute addresses keep their numeric spelling where a
 symbol could change the instruction width.
 
-This mode accepts raw base-6502 images and emits ACME source. Supply the
-address at which the first byte belongs; strip file headers first. Other output
-dialects and banked images are not supported. Direct targets inside the image get labels; indirect jump destinations
+This mode accepts raw images for the base 6502, which it writes as ACME source,
+and for the Z80, which it writes as [PasmoNext
+source](#recover-a-spectrum-program). Supply the address at which the first byte
+belongs; strip file headers first. Other output dialects and banked images are
+not supported. Direct targets inside the image get labels; indirect jump destinations
 are not guessed, and a target in a data region does not turn it into code.
 
 ## Use a program's own names
@@ -231,7 +233,7 @@ one instruction, such as `!byte $60`, still comes out as that instruction. Add
 
 Some names can't be used as they stand:
 
-- **A name ACME can't read** is respelled, with the original in a comment. Other
+- **A name the output dialect can't read** is respelled, with the original in a comment. Other
   characters become `_`, and a word such as `nop` gets a `_` after it.
 - **Two addresses with one name** both keep a label. The first keeps the name
   and the next gets `_2`. Your own `--label` names come first, and replace the
@@ -252,8 +254,62 @@ Recovery refuses a sidecar for another CPU, or one whose addresses don't fit
 the binary. It can't tell that a sidecar is from an older build of the same
 length, so build the two together.
 
+## Recover a Spectrum program
+
+Z80 programs work the same way, and come back as PasmoNext source. Meteor Storm
+is a complete 48K Spectrum game from the [Code198x
+samples](https://github.com/code198x/code-samples/tree/main/sinclair-zx-spectrum/assembly/meteor-storm),
+so you can recover it and check the result against the real source. In its
+`checkpoints/loading-screen` folder:
+
+```sh
+asm198x -d pasmonext --cpu z80 --debug=meteor.debug198x \
+  meteor-storm.asm -o meteor.bin
+asm198x disasm --recover --sidecar meteor.debug198x \
+  --code 0x8000:0x8982 meteor.bin -o recovered.asm
+asm198x -d pasmonext --cpu z80 recovered.asm -o rebuilt.bin
+cmp meteor.bin rebuilt.bin
+```
+
+The whole game is 11,757 bytes. Its code ends at `$8982`, and everything after
+that is text, variables and pictures. This is its interrupt routine as
+recovered:
+
+```asm
+interrupt:
+        PUSH AF
+        LD A,(frames)
+        INC A
+        LD (frames),A
+        POP AF
+        EI
+        RETI
+```
+
+If you don't know where the code ends, mark the whole file with
+`--code 0x8000:0xaded`. All the instructions are still right, and so are the
+pictures. But 34 of the 2,138 data statements also read as instructions, and
+most of them are variables that start at 0, which is `NOP`. Variables sit
+together, so they are easy to spot and mark with `--data`.
+
+Three things differ from the 6502:
+
+- **16-bit numbers take names too.** `LD HL,nn` loads an address as often as it
+  loads a number, and the bytes don't say which. Recovery uses a name whenever
+  the value equals a named address, except below `$0100`. Check before you move
+  code around, because a number can match by chance.
+- **`RST` keeps its number.** Its target gets a label if it is inside the image.
+- **The Spectrum Next's extra instructions** are decoded with `--cpu z80n`, or
+  with `-d pasmonext` and no `--cpu` or sidecar. With `--cpu z80` they stay data.
+
+Arithmetic on names is lost on either CPU. `LD DE,buffer+1` comes back as a
+number, and so does an address in a table. If you insert code, those numbers
+still point at the old place.
+
 ## Picking the CPU
 
 The ordinary `disasm` command selects the CPU through `--dialect` or `--cpu`.
-The verified `--recover` mode currently emits ACME source for the base 6502;
-it refuses other dialects instead of emitting source under the wrong name.
+The verified `--recover` mode writes ACME source for the base 6502 and
+PasmoNext source for the Z80. It takes the CPU from `--dialect` or `--cpu`, then
+from the sidecar, and otherwise assumes the 6502. It refuses other dialects
+instead of writing source under the wrong name.

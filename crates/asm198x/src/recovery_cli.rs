@@ -1,7 +1,9 @@
-//! CLI boundary for the opt-in, verified 6502 recovery workflow.
+//! CLI boundary for the opt-in, verified recovery workflow.
 use std::io::Write as _;
 use std::ops::Range;
 use std::path::PathBuf;
+
+use super::Assembler;
 
 pub(super) fn run(args: &[String]) -> Result<String, String> {
     let mut options = asm198x::RecoveryOptions::new(0);
@@ -10,6 +12,8 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
     let mut output: Option<PathBuf> = None;
     let mut origin = None;
     let mut sidecar = None;
+    let mut dialect = None;
+    let mut cpu = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
@@ -36,13 +40,8 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
                         }
                     }
                     "-o" | "--output" => output = Some(PathBuf::from(value)),
-                    _ => {
-                        if asm198x::dialect_table::canonical(&value.to_ascii_lowercase())
-                            != Some("acme")
-                        {
-                            return Err("`disasm --recover` currently emits ACME source for the base 6502; use `--dialect acme`".into());
-                        }
-                    }
+                    "--cpu" | "--target" => cpu = Some(value.as_str()),
+                    _ => dialect = Some(value.as_str()),
                 }
             }
             flag if flag.starts_with('-') => {
@@ -70,7 +69,16 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
             "the sidecar doesn't give one address for the whole binary; say where its first byte goes with `--org`",
         )?,
     };
-    let source = asm198x::recover_6502(&bytes, &options).map_err(|e| e.to_string())?;
+    // The sidecar knows its CPU, so only a reader who wants another says one.
+    let cpu = cpu.or(options.debug.as_ref().map(|info| info.header.cpu.as_str()));
+    let (source, syntax) = match Assembler::resolve(dialect, cpu)? {
+        Assembler::Acme => (asm198x::recover_6502(&bytes, &options), "ACME"),
+        Assembler::Pasmo { z80n } => (asm198x::recover_z80(&bytes, &options, z80n), "PasmoNext"),
+        _ => {
+            return Err("`disasm --recover` writes ACME source for the 6502 (`-d acme`) and PasmoNext source for the Z80 (`-d pasmonext`)".into());
+        }
+    };
+    let source = source.map_err(|e| e.to_string())?;
     let destination = if let Some(path) = output {
         // Recovery is followed by hand editing. Exclusive creation protects
         // those edits, the binary input, and any symlink or hard-link alias.
@@ -98,7 +106,7 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
         ""
     };
     Ok(format!(
-        "recovered {} byte(s) at ${:04X} as ACME source (verified byte-identical) -> {destination}{note}",
+        "recovered {} byte(s) at ${:04X} as {syntax} source (verified byte-identical) -> {destination}{note}",
         bytes.len(),
         options.origin
     ))
