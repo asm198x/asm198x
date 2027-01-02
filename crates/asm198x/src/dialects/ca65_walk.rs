@@ -305,6 +305,11 @@ struct BankUse {
     value: Expr,
     here: Option<u32>,
     at: Span,
+    /// The address of its line.
+    pc: Value,
+    /// Its argument's address size, which is its own. A label defined
+    /// further on has its size only at the end of the program.
+    size: Size,
 }
 
 /// The name the walk gives the `.bank` numbered `index`. It starts with a
@@ -531,10 +536,9 @@ struct Walk<'f> {
     errors: Vec<AsmError>,
     /// How many of the expander's problems are among `errors`.
     expander_seen: usize,
-    /// Each one-byte value whose size ca65 checks at the end, once every
-    /// name is known: a `.byte`'s values and an immediate operand, with the
-    /// address of its line and where it is.
-    fits: Vec<(Expr, Value, Span, Fit)>,
+    /// Each value of one or two bytes whose size ca65 checks at the end,
+    /// once every name is known.
+    fits: Vec<Fit>,
     /// The full names of the scopes structs and unions opened, which
     /// `.tag` takes.
     record_scopes: HashSet<String>,
@@ -846,38 +850,46 @@ impl Walk<'_> {
         }
         self.stop_if_errors()?;
         self.ended = true;
-        self.check_fits(&bound);
+        self.check_fits(&bound, &mut statements);
         self.stop_if_errors()?;
         let linked = self.place(layout, &mut statements)?;
         Ok((statements, linked))
     }
 
-    /// Keeps each value of `op` that takes one byte, for [`check_fits`].
+    /// Keeps each value of `op` that takes one byte or two, for
+    /// [`check_fits`]. `statement` is where `op` will be among the
+    /// program's statements.
     ///
     /// [`check_fits`]: Self::check_fits
-    fn note_fits(&mut self, op: &Operation, at: &Span) {
+    fn note_fits(&mut self, op: &Operation, statement: usize, at: &Span) {
         let pc = self.pc();
-        let (values, distance): (&[Expr], Option<&Expr>) = match op {
+        let fit = |operand: usize, value: &Expr, bytes: u8, rule: FitRule| Fit {
+            value: value.clone(),
+            pc,
+            at: at.clone(),
+            bytes,
+            rule,
+            statement,
+            operand,
+        };
+        match op {
             Operation::Sized {
-                width: 1, values, ..
-            } => (values, None),
-            Operation::Instruction {
-                mode: "immediate",
-                operands,
+                width: bytes @ (1 | 2),
+                big_endian,
+                values,
                 ..
-            } => (operands, None),
-            Operation::Instruction {
-                mode: "relative",
-                operands,
-                ..
-            } => (&[], operands.first()),
-            Operation::Instruction {
-                mode: "zeropage,relative",
-                operands,
-                ..
-            } => (operands.get(..1).unwrap_or(&[]), operands.get(1)),
-            // Any other one-byte address, such as a zero-page operand or
-            // `(zp),y`, which ca65 checks as it checks `.byte`.
+            } => {
+                // `.dbyt` swaps the low two bytes of what the link gives,
+                // and drops the rest.
+                let rule = if *big_endian {
+                    FitRule::LowWord
+                } else {
+                    FitRule::Value
+                };
+                let values = values.iter().enumerate();
+                self.fits
+                    .extend(values.map(|(operand, value)| fit(operand, value, *bytes, rule)));
+            }
             Operation::Instruction {
                 mnemonic,
                 mode,
@@ -887,50 +899,73 @@ impl Walk<'_> {
                 let Ok(form) = asm198x_ir::form(set, extension, mnemonic, mode, 0) else {
                     return;
                 };
-                let narrow =
-                    form.operands.iter().zip(operands).filter(|(slot, _)| {
-                        slot.kind == isa::OperandKind::Address && slot.bytes == 1
-                    });
-                self.fits
-                    .extend(narrow.map(|(_, value)| (value.clone(), pc, at.clone(), Fit::Value)));
-                return;
+                // ca65 keeps these four of the 65816's operands to the low
+                // word of the address, so a program can reach its own bank
+                // by label. `jmp (addr)` and `jml [addr]` read a pointer in
+                // bank 0, and it does not for those.
+                let near = self.cpu == Some(lang198x_ca65::Cpu::Wdc65816)
+                    && matches!(
+                        *mode,
+                        "absolute" | "absolute,x" | "absolute,y" | "(absolute,x)"
+                    );
+                for (operand, (slot, value)) in form.operands.iter().zip(operands).enumerate() {
+                    if !(1..=2).contains(&slot.bytes) {
+                        continue;
+                    }
+                    // ca65 reads a branch as the distance to its target, and
+                    // that has to be known before the link.
+                    let (value, rule) = if slot.kind == isa::OperandKind::RelativePc {
+                        let distance =
+                            Expr::Bin(BinOp::Sub, Box::new(value.clone()), Box::new(Expr::Pc));
+                        (distance, FitRule::Distance)
+                    } else if near {
+                        (value.clone(), FitRule::LowWord)
+                    } else {
+                        (value.clone(), FitRule::Value)
+                    };
+                    self.fits.push(fit(operand, &value, slot.bytes, rule));
+                }
             }
-            _ => return,
-        };
-        self.fits.extend(
-            values
-                .iter()
-                .map(|value| (value.clone(), pc, at.clone(), Fit::Value)),
-        );
-        // ca65 reads a branch as the distance to its target, and that has
-        // to be known before the link.
-        if let Some(target) = distance {
-            let distance = Expr::Bin(BinOp::Sub, Box::new(target.clone()), Box::new(Expr::Pc));
-            self.fits.push((distance, pc, at.clone(), Fit::Distance));
+            _ => {}
         }
     }
 
-    /// Refuses a one-byte value that is not known until the link and whose
-    /// address size is bigger than a byte, as ca65 V2.19 does once it has
+    /// Refuses a value that is not known until the link and whose address
+    /// size is bigger than the bytes it has, as ca65 V2.19 does once it has
     /// read the program: `.byte lab` for a label in a segment whose
-    /// addresses take two bytes. A value whose names are not all defined is
-    /// left for the error that says so.
-    fn check_fits(&mut self, bound: &HashMap<String, String>) {
+    /// addresses take two bytes, or `lda lab` for one in a `far` segment. A
+    /// value whose names are not all defined is left for the error that says
+    /// so.
+    ///
+    /// An address the link gives its bank, in an operand that is only two
+    /// bytes long, keeps its low word.
+    fn check_fits(&mut self, bound: &HashMap<String, String>, statements: &mut [Statement]) {
+        let full = |value: &Expr| {
+            map_sym_expr(value.clone(), &mut |name| {
+                Expr::Sym(bound.get(&name).cloned().unwrap_or(name))
+            })
+        };
         // An equate worked out when it is used reads its names as they are
         // bound at the end.
         for value in self.equates.values_mut() {
-            *value = map_sym_expr(value.clone(), &mut |name| {
-                Expr::Sym(bound.get(&name).cloned().unwrap_or(name))
-            });
+            *value = full(value);
+        }
+        // `.bank` takes its argument's address size, which is known for a
+        // label defined further on only now. An argument's own `.bank` comes
+        // before it.
+        let arguments: Vec<(Expr, Value)> = (self.banks.borrow().iter())
+            .map(|bank| (full(&bank.value), bank.pc))
+            .collect();
+        for (index, (value, pc)) in arguments.into_iter().enumerate() {
+            let size = lower::size(&value, &AtPc { walk: self, pc });
+            self.banks.borrow_mut()[index].size = size;
         }
         let mut found = Vec::new();
-        for (value, pc, at, fit) in &self.fits {
-            let value = map_sym_expr(value.clone(), &mut |name| {
-                Expr::Sym(bound.get(&name).cloned().unwrap_or(name))
-            });
+        for fit in &self.fits {
+            let value = full(&fit.value);
             let known = AtPc {
                 walk: self,
-                pc: *pc,
+                pc: fit.pc,
             };
             let mut undefined = false;
             map_sym_expr(value.clone(), &mut |name| {
@@ -945,15 +980,22 @@ impl Walk<'_> {
             {
                 continue;
             }
-            let bytes = match (lower::size(&value, &known), fit) {
-                (Size::Zero, Fit::Value) => continue,
-                (Size::Zero | Size::Absolute, _) => 2,
-                _ => 3,
+            let size = match fit.rule {
+                FitRule::Value => address_bytes(&value, &known),
+                FitRule::LowWord => wrapped_bytes(&value, &known),
+                FitRule::Distance => address_bytes(&value, &known).max(2),
             };
-            found.push(AsmError::at(
-                at.clone(),
-                format!("Range error (Address size {bytes} does not match fragment size 1)"),
-            ));
+            if size > fit.bytes {
+                found.push(AsmError::at(
+                    fit.at.clone(),
+                    format!(
+                        "Range error (Address size {size} does not match fragment size {})",
+                        fit.bytes
+                    ),
+                ));
+            } else if fit.rule == FitRule::LowWord {
+                keep_low_word(&mut statements[fit.statement], fit.operand);
+            }
         }
         self.errors.extend(found);
     }
@@ -1078,7 +1120,7 @@ impl Walk<'_> {
                 (item_label.map(|name| self.define_label(&name)), op)
             };
             if let Some(op) = &op {
-                self.note_fits(op, &at);
+                self.note_fits(op, statements.len(), &at);
             }
             // ca65 studies an equate's value as it reads it, and refuses a
             // name in it whose definition comes back round to itself.
@@ -2878,10 +2920,11 @@ impl Walk<'_> {
             if let Some(value) = self.predefined(full) {
                 return Value::Constant(value);
             }
-            // ca65 gives `.bank` the absolute size, and only the link its
-            // value.
-            if bank_index(full).is_some() {
-                return Value::Opaque(Size::Absolute);
+            // ca65 gives `.bank` its argument's address size, and only the
+            // link its value.
+            if let Some(index) = bank_index(full) {
+                let banks = self.banks.borrow();
+                return Value::Opaque(banks.get(index).map_or(Size::Absolute, |b| b.size));
             }
             // An import's address is the linker's, of the size declared.
             return match self.declared.get(full) {
@@ -2960,13 +3003,67 @@ fn unknown_word(line: &ActiveLine) -> Option<String> {
         .filter(|text| text.starts_with(|c: char| c.is_ascii_alphabetic() || c == '_'))
 }
 
-/// What [`Walk::check_fits`] checks a value for.
-#[derive(Clone, Copy)]
-enum Fit {
-    /// A byte: its address size has to be the zero page's.
+/// A value [`Walk::check_fits`] checks.
+struct Fit {
+    value: Expr,
+    /// The address of its line.
+    pc: Value,
+    at: Span,
+    /// How many bytes it has.
+    bytes: u8,
+    rule: FitRule,
+    /// Its statement, and which of the statement's values or operands it is.
+    statement: usize,
+    operand: usize,
+}
+
+/// How ca65 treats a [`Fit`]'s value.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum FitRule {
+    /// Its address size has to be no bigger than its bytes.
     Value,
+    /// The same, and the link keeps the low word of what it comes to.
+    LowWord,
     /// A branch's distance: it has to be known before the link.
     Distance,
+}
+
+/// How many bytes an address of the size ca65 gives `value` takes.
+fn address_bytes(value: &Expr, known: &dyn Known) -> u8 {
+    match lower::size(value, known) {
+        Size::Zero => 1,
+        Size::Absolute => 2,
+        _ => 3,
+    }
+}
+
+/// The same, for a value ca65 has wrapped to keep its low word. It sizes
+/// `lab - $10000` by `lab` alone, but not once wrapped: then a number added
+/// to a label counts too, and a negative one takes four bytes. So ca65
+/// refuses `lda lab + offset` on the 65816 if `offset` is -1, though it
+/// takes `lda lab - 1`.
+fn wrapped_bytes(value: &Expr, known: &dyn Known) -> u8 {
+    match (lower::value(value, known), value) {
+        (Value::Constant(0..=0xFF_FFFF), _) => address_bytes(value, known),
+        (Value::Constant(_), _) => 4,
+        (_, Expr::Bin(BinOp::Add | BinOp::Sub, a, b)) => {
+            wrapped_bytes(a, known).max(wrapped_bytes(b, known))
+        }
+        _ => address_bytes(value, known),
+    }
+}
+
+/// Keeps value or operand `index` of `statement` to its low word.
+fn keep_low_word(statement: &mut Statement, index: usize) {
+    let value = match &mut statement.op {
+        Some(Operation::Sized { values, .. }) => values.get_mut(index),
+        Some(Operation::Instruction { operands, .. }) => operands.get_mut(index),
+        _ => None,
+    };
+    if let Some(value) = value {
+        let whole = std::mem::replace(value, Expr::Num(0));
+        *value = Expr::Bin(BinOp::And, Box::new(whole), Box::new(Expr::Num(0xFFFF)));
+    }
 }
 
 struct AtPc<'w, 'f> {
@@ -3149,8 +3246,10 @@ impl Known for Walk<'_> {
     ///
     /// [`bank_of`]: Walk::bank_of
     fn bank(&self, value: &Expr) -> Option<Expr> {
+        let size = lower::size(value, self);
         let value = map_sym_expr(value.clone(), &mut |name| Expr::Sym(self.as_read(&name)));
-        let here = match self.pc() {
+        let pc = self.pc();
+        let here = match pc {
             Value::Placed { segment, .. } => Some(segment),
             _ => None,
         };
@@ -3159,7 +3258,13 @@ impl Known for Walk<'_> {
             .clone()
             .unwrap_or_else(|| Span::in_file(FileId(0), 0, 0));
         let mut banks = self.banks.borrow_mut();
-        banks.push(BankUse { value, here, at });
+        banks.push(BankUse {
+            value,
+            here,
+            at,
+            pc,
+            size,
+        });
         Some(Expr::Sym(bank_name(banks.len() - 1)))
     }
 

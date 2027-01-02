@@ -1,0 +1,5460 @@
+{
+  "cases": [
+    {
+      "native": {
+        "hex": "22008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl fn"
+    },
+    {
+      "native": {
+        "hex": "22008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl fn"
+    },
+    {
+      "native": {
+        "hex": "22004000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22004000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl fn"
+    },
+    {
+      "native": {
+        "hex": "5C008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "5C008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml fn"
+    },
+    {
+      "native": {
+        "hex": "5C008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "5C008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml fn"
+    },
+    {
+      "native": {
+        "hex": "5C004000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "5C004000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr fn"
+    },
+    {
+      "native": {
+        "hex": "200080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "200080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp fn"
+    },
+    {
+      "native": {
+        "hex": "4C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml [tb]\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml [tb]"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml [tb]\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml [tb]"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml [tb]\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml [tb]"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp tb"
+    },
+    {
+      "native": {
+        "hex": "4C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp tb"
+    },
+    {
+      "native": {
+        "hex": "22028001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl tb+1\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22028001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl tb+1"
+    },
+    {
+      "native": {
+        "hex": "22028001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl tb+1\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22028001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl tb+1"
+    },
+    {
+      "native": {
+        "hex": "22024000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl tb+1\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22024000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl tb+1"
+    },
+    {
+      "native": {
+        "hex": "AF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:tb"
+    },
+    {
+      "native": {
+        "hex": "AF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:tb"
+    },
+    {
+      "native": {
+        "hex": "AF014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:tb"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda z:tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda z:tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda z:tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda z:tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda z:tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda z:tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,x\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "BF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,x"
+    },
+    {
+      "native": {
+        "hex": "BD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,x\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "BD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,x"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,x\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "BF014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,x"
+    },
+    {
+      "native": {
+        "hex": "BF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:tb,x\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "BF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:tb,x"
+    },
+    {
+      "native": {
+        "hex": "BF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:tb,x\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "BF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:tb,x"
+    },
+    {
+      "native": {
+        "hex": "BF014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:tb,x\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "BF014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:tb,x"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:tb,x\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:tb,x"
+    },
+    {
+      "native": {
+        "hex": "BD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:tb,x\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "BD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:tb,x"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:tb,x\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:tb,x"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,y\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,y"
+    },
+    {
+      "native": {
+        "hex": "B90180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,y\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "B90180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,y\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda [tb]\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda [tb]"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda [tb]\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda [tb]"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda [tb]\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda [tb]"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nsta tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "8F018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nsta tb"
+    },
+    {
+      "native": {
+        "hex": "8D0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nsta tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "8D0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nsta tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nsta tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "8F014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nsta tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nstz tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nstz tb"
+    },
+    {
+      "native": {
+        "hex": "9C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nstz tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "9C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nstz tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nstz tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nstz tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx tb"
+    },
+    {
+      "native": {
+        "hex": "AE0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AE0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldy tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldy tb"
+    },
+    {
+      "native": {
+        "hex": "AC0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldy tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AC0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldy tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldy tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldy tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbit tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbit tb"
+    },
+    {
+      "native": {
+        "hex": "2C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbit tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "2C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbit tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbit tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbit tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncmp tb,x\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncmp tb,x"
+    },
+    {
+      "native": {
+        "hex": "DD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncmp tb,x\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncmp tb,x"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncmp tb,x\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DF014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncmp tb,x"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbra fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbra fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbra fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbra fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbra fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbra fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbrl fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbrl fn"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbrl fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbrl fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nbrl fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nbrl fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nper fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nper fn"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nper fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nper fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nper fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nper fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npea tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npea tb"
+    },
+    {
+      "native": {
+        "hex": "F40180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npea tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "F40180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npea tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npea tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npea tb"
+    },
+    {
+      "native": {
+        "hex": "F40180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npea .loword(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "F40180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npea .loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "F40180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npea .loword(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "F40180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npea .loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "F40140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npea .loword(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "F40140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npea .loword(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #tb"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #<tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #<tb"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #<tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #<tb"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #<tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #<tb"
+    },
+    {
+      "native": {
+        "hex": "A980EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #>tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A980EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #>tb"
+    },
+    {
+      "native": {
+        "hex": "A980EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #>tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A980EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #>tb"
+    },
+    {
+      "native": {
+        "hex": "A940EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #>tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A940EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #>tb"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #^tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #^tb"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #^tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #^tb"
+    },
+    {
+      "native": {
+        "hex": "A900EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #^tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A900EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #^tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 7"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 10"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #tb"
+    },
+    {
+      "native": {
+        "hex": "A90180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.loword(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A90180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A90180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.loword(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A90180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A90140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.loword(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A90140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A90100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.hiword(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A90100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.hiword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A90100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.hiword(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A90100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.hiword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A90000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.hiword(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A90000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.hiword(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #tb"
+    },
+    {
+      "native": {
+        "hex": "A20180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #.loword(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A20180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #.loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A20180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #.loword(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A20180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #.loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A20140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #.loword(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A20140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #.loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A20100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #^tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A20100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #^tb"
+    },
+    {
+      "native": {
+        "hex": "A20100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #^tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A20100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #^tb"
+    },
+    {
+      "native": {
+        "hex": "A20000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nldx #^tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A20000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nldx #^tb"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda ^tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda ^tb"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda ^tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda ^tb"
+    },
+    {
+      "native": {
+        "hex": "A500EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda ^tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A500EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda ^tb"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda <tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda <tb"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda <tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda <tb"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda <tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda <tb"
+    },
+    {
+      "native": {
+        "hex": "A580EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda >tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A580EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda >tb"
+    },
+    {
+      "native": {
+        "hex": "A580EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda >tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A580EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda >tb"
+    },
+    {
+      "native": {
+        "hex": "A540EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda >tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A540EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda >tb"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .loword(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .loword(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "AD0140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .loword(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .hiword(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .hiword(tb)"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .hiword(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .hiword(tb)"
+    },
+    {
+      "native": {
+        "hex": "AD0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .hiword(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .hiword(tb)"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .lobyte(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .lobyte(tb)"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .lobyte(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .lobyte(tb)"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .lobyte(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .lobyte(tb)"
+    },
+    {
+      "native": {
+        "hex": "0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr tb"
+    },
+    {
+      "native": {
+        "hex": "0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr tb"
+    },
+    {
+      "native": {
+        "hex": "0140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb"
+    },
+    {
+      "native": {
+        "hex": "018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb"
+    },
+    {
+      "native": {
+        "hex": "018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb"
+    },
+    {
+      "native": {
+        "hex": "014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb"
+    },
+    {
+      "native": {
+        "hex": "01800100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dword tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01800100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dword tb"
+    },
+    {
+      "native": {
+        "hex": "01800100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dword tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01800100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dword tb"
+    },
+    {
+      "native": {
+        "hex": "01400000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dword tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01400000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dword tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^tb"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^tb"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^tb"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte <tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte <tb"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte <tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte <tb"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte <tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte <tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "010000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr .bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "010000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "010000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr .bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "010000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "020000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr .bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "020000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "01000000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dword .bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01000000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dword .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "01000000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dword .bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01000000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dword .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "02000000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dword .bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "02000000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dword .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^rs"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^rs"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^rs"
+    },
+    {
+      "native": {
+        "hex": "0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .bank(rs)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .bank(rs)"
+    },
+    {
+      "native": {
+        "hex": "0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .bank(rs)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .bank(rs)"
+    },
+    {
+      "native": {
+        "hex": "0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .bank(rs)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .bank(rs)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .bank(rs)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .bank(rs)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .bank(rs)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .bank(rs)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .bank(rs)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .bank(rs)"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte <.bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte <.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte <.bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte <.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte <.bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte <.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^.bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^.bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^.bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "00EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .loword(.bank(tb))\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .loword(.bank(tb))"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .loword(.bank(tb))\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .loword(.bank(tb))"
+    },
+    {
+      "native": {
+        "hex": "0200EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word .loword(.bank(tb))\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0200EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word .loword(.bank(tb))"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #.bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #.bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #.bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #.bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #.bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #<.bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #<.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #<.bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #<.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "A902EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda #<.bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A902EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda #<.bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF010000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda .bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF020000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda .bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.bank(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "A90100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.bank(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A90100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.bank(tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.a16\nlda #.bank(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.a16\nlda #.bank(tb)"
+    },
+    {
+      "native": {
+        "hex": "540001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvn #^tb,#^rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "540001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvn #^tb,#^rs"
+    },
+    {
+      "native": {
+        "hex": "540001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvn #^tb,#^rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "540001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvn #^tb,#^rs"
+    },
+    {
+      "native": {
+        "hex": "540000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvn #^tb,#^rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "540000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvn #^tb,#^rs"
+    },
+    {
+      "native": {
+        "hex": "540001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvn tb,rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "540001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvn tb,rs"
+    },
+    {
+      "native": {
+        "hex": "540001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvn tb,rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "540001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvn tb,rs"
+    },
+    {
+      "native": {
+        "hex": "540000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvn tb,rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "540000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvn tb,rs"
+    },
+    {
+      "native": {
+        "hex": "440001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvp tb,rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "440001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvp tb,rs"
+    },
+    {
+      "native": {
+        "hex": "440001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvp tb,rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "440001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvp tb,rs"
+    },
+    {
+      "native": {
+        "hex": "440000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nmvp tb,rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "440000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nmvp tb,rs"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dbyt tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dbyt tb"
+    },
+    {
+      "native": {
+        "hex": "8001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dbyt tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "8001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dbyt tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dbyt tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dbyt tb"
+    },
+    {
+      "native": {
+        "hex": "8001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dbyt .loword(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "8001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dbyt .loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "8001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dbyt .loword(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "8001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dbyt .loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "4001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.dbyt .loword(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.dbyt .loword(tb)"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.lobytes tb,rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.lobytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.lobytes tb,rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.lobytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.lobytes tb,rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.lobytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "8080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.hibytes tb,rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "8080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.hibytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "8080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.hibytes tb,rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "8080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.hibytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "4080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.hibytes tb,rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.hibytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.bankbytes tb,rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.bankbytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.bankbytes tb,rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.bankbytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.bankbytes tb,rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.bankbytes tb,rs"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb-fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb-fn"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb-fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb-fn"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb-fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb-fn"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb-fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb-fn"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb-fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb-fn"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb-fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb-fn"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb-fn\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF010000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb-fn"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb-fn\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb-fn"
+    },
+    {
+      "native": {
+        "hex": "AD0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb-fn\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF010000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb-fn"
+    },
+    {
+      "native": {
+        "refused": "Range error (18446744073709551615 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte fn-tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (18446744073709551615 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte fn-tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (18446744073709551615 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte fn-tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (18446744073709551615 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte fn-tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (18446744073709551615 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte fn-tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (18446744073709551615 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte fn-tb"
+    },
+    {
+      "native": {
+        "hex": "0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb & $FFFF\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb & $FFFF"
+    },
+    {
+      "native": {
+        "hex": "0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb & $FFFF\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb & $FFFF"
+    },
+    {
+      "native": {
+        "hex": "0140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb & $FFFF\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0140EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb & $FFFF"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb >> 16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb >> 16"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb >> 16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0100EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb >> 16"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word tb >> 16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word tb >> 16"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb >> 16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb >> 16"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb >> 16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb >> 16"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte tb >> 16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte tb >> 16"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^(tb+$10000)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^(tb+$10000)"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^(tb+$10000)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^(tb+$10000)"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte ^(tb+$10000)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "01EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte ^(tb+$10000)"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb+$FF0000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb+$FF0000"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb+$FF0000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb+$FF0000"
+    },
+    {
+      "native": {
+        "hex": "0140FFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb+$FF0000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0140FFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb+$FF0000"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr fn-$10000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr fn-$10000"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr fn-$10000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr fn-$10000"
+    },
+    {
+      "native": {
+        "hex": "0040EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr fn-$10000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0040EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr fn-$10000"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda fn-$10000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda fn-$10000"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda fn-$10000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda fn-$10000"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda fn-$10000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda fn-$10000"
+    },
+    {
+      "native": {
+        "refused": "Range error (98304 not in [0..65535])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word $18000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (98304 not in [0..65535])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word $18000"
+    },
+    {
+      "native": {
+        "refused": "Range error (98304 not in [0..65535])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word $18000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (98304 not in [0..65535])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word $18000"
+    },
+    {
+      "native": {
+        "refused": "Range error (98304 not in [0..65535])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.word $18000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (98304 not in [0..65535])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.word $18000"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr $18000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr $18000"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr $18000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr $18000"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.addr $18000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.addr $18000"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:$18000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:$18000"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:$18000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:$18000"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda a:$18000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda a:$18000"
+    },
+    {
+      "native": {
+        "hex": "AF008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $18000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $18000"
+    },
+    {
+      "native": {
+        "hex": "AF008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $18000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $18000"
+    },
+    {
+      "native": {
+        "hex": "AF008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $18000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF008001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $18000"
+    },
+    {
+      "native": {
+        "hex": "AFFFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $FFFFFF\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AFFFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $FFFFFF"
+    },
+    {
+      "native": {
+        "hex": "AFFFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $FFFFFF\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AFFFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $FFFFFF"
+    },
+    {
+      "native": {
+        "hex": "AFFFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $FFFFFF\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AFFFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $FFFFFF"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $1000000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $1000000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda $1000000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..255])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda $1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:$1000000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:$1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:$1000000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:$1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:$1000000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:$1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl $1000000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl $1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl $1000000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl $1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl $1000000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl $1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr $1000000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr $1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr $1000000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr $1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr $1000000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (16777216 not in [0..16777215])"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr $1000000"
+    },
+    {
+      "native": {
+        "hex": "FFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr $FFFFFF\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "FFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr $FFFFFF"
+    },
+    {
+      "native": {
+        "hex": "FFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr $FFFFFF\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "FFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr $FFFFFF"
+    },
+    {
+      "native": {
+        "hex": "FFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr $FFFFFF\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "FFFFFFEA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr $FFFFFF"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb+$1000000\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb+$1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb+$1000000\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb+$1000000"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr tb+$1000000\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr tb+$1000000"
+    },
+    {
+      "native": {
+        "hex": "4C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp rs"
+    },
+    {
+      "native": {
+        "hex": "4C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp rs"
+    },
+    {
+      "native": {
+        "hex": "4C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp rs"
+    },
+    {
+      "native": {
+        "hex": "22008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl rs"
+    },
+    {
+      "native": {
+        "hex": "22008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl rs"
+    },
+    {
+      "native": {
+        "hex": "22008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsl rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsl rs"
+    },
+    {
+      "native": {
+        "hex": "5C008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "5C008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml rs"
+    },
+    {
+      "native": {
+        "hex": "5C008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "5C008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml rs"
+    },
+    {
+      "native": {
+        "hex": "5C008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "5C008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml rs"
+    },
+    {
+      "native": {
+        "hex": "200080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "200080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr rs"
+    },
+    {
+      "native": {
+        "hex": "200080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "200080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr rs"
+    },
+    {
+      "native": {
+        "hex": "200080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "200080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr rs"
+    },
+    {
+      "native": {
+        "hex": "AD0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda rs"
+    },
+    {
+      "native": {
+        "hex": "AD0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda rs"
+    },
+    {
+      "native": {
+        "hex": "AD0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda rs"
+    },
+    {
+      "native": {
+        "hex": "AF008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:rs"
+    },
+    {
+      "native": {
+        "hex": "AF008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:rs"
+    },
+    {
+      "native": {
+        "hex": "AF008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda f:rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda f:rs"
+    },
+    {
+      "native": {
+        "hex": "008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr rs"
+    },
+    {
+      "native": {
+        "hex": "008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr rs"
+    },
+    {
+      "native": {
+        "hex": "008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.faraddr rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "008000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.faraddr rs"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte rs\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte rs"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte rs\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte rs"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte rs\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte rs"
+    },
+    {
+      "native": {
+        "hex": "A701EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda [<tb]\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A701EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda [<tb]"
+    },
+    {
+      "native": {
+        "hex": "A701EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda [<tb]\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A701EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda [<tb]"
+    },
+    {
+      "native": {
+        "hex": "A701EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda [<tb]\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A701EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda [<tb]"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nsta a:tb,y\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nsta a:tb,y"
+    },
+    {
+      "native": {
+        "hex": "990180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nsta a:tb,y\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "990180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nsta a:tb,y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nsta a:tb,y\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nsta a:tb,y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nadc tb+1\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "6F028001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nadc tb+1"
+    },
+    {
+      "native": {
+        "hex": "6D0280EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nadc tb+1\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "6D0280EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nadc tb+1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nadc tb+1\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "6F024000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nadc tb+1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,s\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,s"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,s\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,s"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda tb,s\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda tb,s"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (tb),y\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (tb),y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (tb),y\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (tb),y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (tb),y\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (tb),y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (rs),y\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (rs),y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (rs),y\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (rs),y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nlda (rs),y\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nlda (rs),y"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr (tb,x)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr (tb,x)"
+    },
+    {
+      "native": {
+        "hex": "FC0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr (tb,x)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "FC0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr (tb,x)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njsr (tb,x)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njsr (tb,x)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (tb,x)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (tb,x)"
+    },
+    {
+      "native": {
+        "hex": "7C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (tb,x)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "7C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (tb,x)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (tb,x)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (tb,x)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 6"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 9"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (tb)"
+    },
+    {
+      "native": {
+        "hex": "6C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (rs)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "6C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (rs)"
+    },
+    {
+      "native": {
+        "hex": "6C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (rs)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "6C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (rs)"
+    },
+    {
+      "native": {
+        "hex": "6C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp (rs)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "6C0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp (rs)"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp [rs]\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp [rs]"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp [rs]\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp [rs]"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njmp [rs]\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njmp [rs]"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml [rs]\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml [rs]"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml [rs]\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml [rs]"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\njml [rs]\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "DC0080EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\njml [rs]"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npei (tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npei (tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npei (tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npei (tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\npei (tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\npei (tb)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nrep #tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nrep #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nrep #tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nrep #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nrep #tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nrep #tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncop tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncop tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncop tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncop tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncop tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncop tb"
+    },
+    {
+      "native": {
+        "hex": "0201EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncop #^tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0201EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncop #^tb"
+    },
+    {
+      "native": {
+        "hex": "0201EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncop #^tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0201EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncop #^tb"
+    },
+    {
+      "native": {
+        "hex": "0200EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ncop #^tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0200EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ncop #^tb"
+    },
+    {
+      "native": {
+        "hex": "4201EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nwdm #^tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4201EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nwdm #^tb"
+    },
+    {
+      "native": {
+        "hex": "4201EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nwdm #^tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4201EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nwdm #^tb"
+    },
+    {
+      "native": {
+        "hex": "4200EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nwdm #^tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "4200EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nwdm #^tb"
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert tb > $10000, error\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert tb > $10000, error"
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert tb > $10000, error\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert tb > $10000, error"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: Assertion failed"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert tb > $10000, error\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: Assertion failed"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert tb > $10000, error"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: m"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert tb < $10000, error, \"m\"\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: m"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert tb < $10000, error, \"m\""
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: m"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert tb < $10000, error, \"m\"\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: m"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert tb < $10000, error, \"m\""
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert tb < $10000, error, \"m\"\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert tb < $10000, error, \"m\""
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert ^tb = 1, error, \"bank\"\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert ^tb = 1, error, \"bank\""
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert ^tb = 1, error, \"bank\"\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert ^tb = 1, error, \"bank\""
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: bank"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert ^tb = 1, error, \"bank\"\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: bank"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert ^tb = 1, error, \"bank\""
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: bank"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert ^tb = 2, lderror, \"bank\"\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: bank"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert ^tb = 2, lderror, \"bank\""
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: bank"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert ^tb = 2, lderror, \"bank\"\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: bank"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert ^tb = 2, lderror, \"bank\""
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: bank"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.assert ^tb = 2, lderror, \"bank\"\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Assertion failed: bank"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.assert ^tb = 2, lderror, \"bank\""
+    },
+    {
+      "native": {
+        "refused": "Unexpected ‘.SIZEOF’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.sizeof(rs)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Unexpected ‘.SIZEOF’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.sizeof(rs)"
+    },
+    {
+      "native": {
+        "refused": "Unexpected ‘.SIZEOF’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.sizeof(rs)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Unexpected ‘.SIZEOF’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.sizeof(rs)"
+    },
+    {
+      "native": {
+        "refused": "Unexpected ‘.SIZEOF’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.sizeof(rs)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Unexpected ‘.SIZEOF’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.sizeof(rs)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = tb\nlda x1\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = tb\nlda x1"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = tb\nlda x1\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AD0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = tb\nlda x1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = tb\nlda x1\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "AF014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = tb\nlda x1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = tb\n.word x1\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = tb\n.word x1"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 7"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = tb\n.word x1\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 10"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = tb\n.word x1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = tb\n.word x1\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = tb\n.word x1"
+    },
+    {
+      "native": {
+        "hex": "22018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 := tb\njsl x1\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 := tb\njsl x1"
+    },
+    {
+      "native": {
+        "hex": "22018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 := tb\njsl x1\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22018001EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 := tb\njsl x1"
+    },
+    {
+      "native": {
+        "hex": "22014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 := tb\njsl x1\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "22014000EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 := tb\njsl x1"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda #x1\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda #x1"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda #x1\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A901EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda #x1"
+    },
+    {
+      "native": {
+        "hex": "A900EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda #x1\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A900EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda #x1"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda x1\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda x1"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda x1\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A501EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda x1"
+    },
+    {
+      "native": {
+        "hex": "A500EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda x1\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "A500EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nx1 = ^tb\nlda x1"
+    },
+    {
+      "native": {
+        "refused": "Unknown symbol or scope: ‘tb’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.if .addrsize(tb)=3\n.byte 3\n.endif\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "03EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.if .addrsize(tb)=3\n.byte 3\n.endif"
+    },
+    {
+      "native": {
+        "refused": "Unknown symbol or scope: ‘tb’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.if .addrsize(tb)=3\n.byte 3\n.endif\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.if .addrsize(tb)=3\n.byte 3\n.endif"
+    },
+    {
+      "native": {
+        "refused": "Unknown symbol or scope: ‘tb’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.if .addrsize(tb)=3\n.byte 3\n.endif\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "03EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.if .addrsize(tb)=3\n.byte 3\n.endif"
+    },
+    {
+      "native": {
+        "refused": "Unknown symbol or scope: ‘tb’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .addrsize(tb)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "03EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .addrsize(tb)"
+    },
+    {
+      "native": {
+        "refused": "Unknown symbol or scope: ‘tb’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .addrsize(tb)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .addrsize(tb)"
+    },
+    {
+      "native": {
+        "refused": "Unknown symbol or scope: ‘tb’"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .addrsize(tb)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "03EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .addrsize(tb)"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .addrsize(rs)\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .addrsize(rs)"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .addrsize(rs)\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .addrsize(rs)"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\n.byte .addrsize(rs)\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "02EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\n.byte .addrsize(rs)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ntrb tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ntrb tb"
+    },
+    {
+      "native": {
+        "hex": "1C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ntrb tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "1C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ntrb tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ntrb tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ntrb tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ntsb tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ntsb tb"
+    },
+    {
+      "native": {
+        "hex": "0C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ntsb tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "0C0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ntsb tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ntsb tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ntsb tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ninc tb\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ninc tb"
+    },
+    {
+      "native": {
+        "hex": "EE0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ninc tb\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "EE0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ninc tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\ninc tb\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\ninc tb"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nror tb,x\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nror tb,x"
+    },
+    {
+      "native": {
+        "hex": "7E0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nror tb,x\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "hex": "7E0180EA0102"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"NEAR1\"\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nror tb,x"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE\"\nrs:\nror tb,x\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"LOW1\": far\nfn: nop\ntb: .byte 1,2\n.segment \"CODE\"\nrs:\nror tb,x"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr+of\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAADFF7FEA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr-1\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr+of+2\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda ff+of\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr+of2\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda ff+of2\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n .dbyt rr+of\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAFF7FEA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n .word rr+of\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n jmp *+of\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAAD0080EA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda *-1\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr+-1\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 4 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda ff-of\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr+($FFFF+1)\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAAD0180EA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr+($20000-$1FFFF)\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAAD0080EA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr+$10000*0\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EABD0580EA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda ff+1,x\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EA200380EA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n jsr ff-1\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAF4FF7FEA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n pea rr-1\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAAD0480EA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda rr+(ff-rr)\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAAD0780EA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda ff+(ff-rr)-1\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda (rr+of) & $FFFF\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "hex": "EAADFF7FEA"
+      },
+      "program": ".p816\nof=-1\nrr: nop\n lda .loword(rr+of)\nff: nop\nof2=-1"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n lda ff-$10000\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n lda rr-$10000\nff: nop"
+    },
+    {
+      "native": {
+        "hex": "EAAD0080EA"
+      },
+      "program": ".p816\nrr: nop\n lda rr+$8000+$8000\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n lda rr+$8000*2\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n lda rr-($20000-$10000)\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n lda ff+($20000-$10000)\nff: nop"
+    },
+    {
+      "native": {
+        "hex": "EAAD0580EA"
+      },
+      "program": ".p816\nrr: nop\n lda ff-$FFFF\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n .dbyt ff-$10000\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n .dbyt rr+$10000\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 3"
+      },
+      "program": ".p816\nrr: nop\n .word rr+$10000\nff: nop"
+    },
+    {
+      "native": {
+        "hex": "EA0380EA"
+      },
+      "program": ".p816\nrr: nop\n .word ff+$10000-$10000\nff: nop"
+    },
+    {
+      "native": {
+        "hex": "EAAD0800EA"
+      },
+      "program": ".p816\nrr: nop\n lda ff*2\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Expected ‘end-of-line’ but found ‘+’"
+      },
+      "program": ".p816\nrr: nop\n lda (ff-rr)+$10000\nff: nop"
+    },
+    {
+      "native": {
+        "hex": "EAAD1400EA"
+      },
+      "program": ".p816\nrr: nop\n lda ff-rr+$10\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n lda ff+$1FFFF-$1FFFF\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n lda a:ff-$10000\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\nrr: nop\n ldx #ff-$10000\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nrr: nop\n jsr ff-$10000\nff: nop"
+    },
+    {
+      "native": {
+        "hex": "EAADFC7FEA"
+      },
+      "program": ".p816\nrr: nop\n lda -ff\nff: nop"
+    },
+    {
+      "native": {
+        "hex": "EAADFB7FEA"
+      },
+      "program": ".p816\nrr: nop\n lda ~ff & $FFFF\nff: nop"
+    },
+    {
+      "native": {
+        "hex": "EAAD0240EA"
+      },
+      "program": ".p816\nrr: nop\n lda ff>>1\nff: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.export w1: abs\n lda w1\n jsl w1\n.segment \"CODE1\": far\nw1: nop"
+    },
+    {
+      "native": {
+        "hex": "AD0000"
+      },
+      "program": ".p816\n.exportzp w1\n lda w1\n.segment \"ZEROPAGE\"\nw1: .res 1"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.pushseg\n.segment \"CODE1\": far\nw1: nop\n.popseg\n lda w1\n jsr w1"
+    },
+    {
+      "native": {
+        "hex": "EA22018001AF018001018001EAEA"
+      },
+      "program": ".p816\n.segment \"CODE1\": far\nw1: nop\n.code\nnop\n.segment \"CODE1\"\nw3: nop\n.code\n jsl w3\n lda w3\n .faraddr w3"
+    },
+    {
+      "native": {
+        "refused": "Segment attribute mismatch"
+      },
+      "program": ".p816\n.segment \"CODE1\": far\nw1: nop\n.segment \"CODE1\": abs\nnop"
+    },
+    {
+      "native": {
+        "hex": "00000000000000000000000000008000EA80FB82F8FF62F5FF5C0E80010E8001108001"
+      },
+      "program": ".p816\n.segment \"CODE1\": far\n.res 14\nq: bra zz\nzz: nop\n bra q\n brl q\n per q\n jml q\n .faraddr q,zz"
+    },
+    {
+      "native": {
+        "hex": "200380604C0080BD03807C0080"
+      },
+      "program": ".p816\n.segment \"CODE1\"\nq: jsr q2\nq2: rts\n jmp q\n lda q2,x\n jmp (q,x)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.segment \"CODE1\": far\nq: jsr q2\nq2: rts"
+    },
+    {
+      "native": {
+        "hex": "200080220080016B"
+      },
+      "program": ".p816\n.segment \"CODE\"\njsr p\njsl p\n.segment \"CODE1\"\n.proc p: far\n rtl\n.endproc"
+    },
+    {
+      "native": {
+        "hex": "220080010080016B"
+      },
+      "program": ".p816\n.segment \"CODE1\"\n.proc p: far\n rtl\n.endproc\n.segment \"CODE\"\njsl p\n.faraddr p"
+    },
+    {
+      "native": {
+        "hex": "AD00806B"
+      },
+      "program": ".p816\n.segment \"CODE1\"\n.proc p: far\n rtl\n.endproc\n.segment \"CODE\"\nlda p"
+    },
+    {
+      "native": {
+        "hex": "AD00800080EA"
+      },
+      "program": ".p816\nw2 = w & $FFFF\nlda w2\n.word w2\n.segment \"CODE1\": far\nw: nop"
+    },
+    {
+      "native": {
+        "hex": "22008001200080EA"
+      },
+      "program": ".p816\nw2 := w\njsl w2\njsr w2\n.segment \"CODE1\"\nw: nop"
+    },
+    {
+      "native": {
+        "hex": "020002AD0200A202EAEAEA"
+      },
+      "program": ".p816\n.word b2-b1\n.byte b2-b1\nlda b2-b1\nldx #b2-b1\n.segment \"CODE1\": far\nb1: nop\nnop\nb2: nop"
+    },
+    {
+      "native": {
+        "hex": "020002AF020000A20200EAEAEA"
+      },
+      "program": ".p816\n.a8\n.i16\n.segment \"CODE1\": far\nb1: nop\nnop\nb2: nop\n.segment \"CODE\"\n.word b2-b1\n.byte b2-b1\nlda b2-b1\nldx #b2-b1"
+    },
+    {
+      "native": {
+        "refused": "Illegal addressing mode"
+      },
+      "program": ".p816\n.org $7E2000\nk: lda k\njsr k"
+    },
+    {
+      "native": {
+        "hex": "AF00207E2200207E5C00207E00207E22138000EA"
+      },
+      "program": ".p816\n.org $7E2000\nk: lda f:k\njsl k\n.reloc\n jml k\n .faraddr k\n jsl m\nm: nop"
+    },
+    {
+      "native": {
+        "hex": "AD03F0EA"
+      },
+      "program": ".p816\nr1: lda z9-$9000\nz9: nop"
+    },
+    {
+      "native": {
+        "hex": "AD00F0"
+      },
+      "program": ".p816\nr1: lda r1-$9000"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 2 does not match fragment size 1)"
+      },
+      "program": ".p816\nr1: lda r1+$9000\n ldx #r1+$9000"
+    },
+    {
+      "native": {
+        "hex": "AD0010"
+      },
+      "program": ".p816\nr1: lda r1+$9000"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 1"
+      },
+      "program": "lda tt\n.segment \"NEAR1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "hex": "8000EA"
+      },
+      "program": ".dbyt tt\n.segment \"NEAR1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 1"
+      },
+      "program": ".addr tt\n.segment \"NEAR1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "hex": "008001010080EA"
+      },
+      "program": ".faraddr tt\n.byte ^tt\n.word .loword(tt)\n.segment \"NEAR1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error in module ‘t.s’, line 2"
+      },
+      "program": ".p02\nlda tt\n.p816\nlda tt\n.segment \"CODE1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "hex": "AD0080EAEA"
+      },
+      "program": ".p816\nlda tt\n.p02\nnop\n.segment \"CODE1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "refused": "Circular reference in definition of symbol ‘x9’"
+      },
+      "program": ".p816\nx9 = .bank(x9)\n.word x9"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 1)"
+      },
+      "program": ".p816\nx9 = .bank(tt)\nlda #x9\n.segment \"CODE1\": far\ntt: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\nx9 = .bank(tt)\n.word x9\n.segment \"CODE1\": far\ntt: nop"
+    },
+    {
+      "native": {
+        "hex": "0100EA"
+      },
+      "program": ".p816\nx9 = .bank(tt)\n.word x9\n.segment \"CODE1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "hex": "0101A901F40100EA"
+      },
+      "program": ".p816\n.byte <.bank(tt), .lobyte(.bank(tt))\n lda #<.bank(tt)\n pea .loword(.bank(tt))\n.segment \"CODE1\": far\ntt: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.word .bank(*)\n.segment \"CODE1\": far\n.word .bank(*)"
+    },
+    {
+      "native": {
+        "hex": "010001"
+      },
+      "program": ".p816\n.segment \"CODE1\"\n.word .bank(*)\n.byte <.bank(*)"
+    },
+    {
+      "native": {
+        "refused": "Range error (Address size 3 does not match fragment size 2)"
+      },
+      "program": ".p816\n.scope sc\n lda .bank(tt)\n.word .bank(::tt)\n.endscope\n.segment \"CODE1\": far\ntt: nop"
+    },
+    {
+      "native": {
+        "hex": "800080011234EA"
+      },
+      "program": ".p816\n.dbyt tt, tt+1, $1234\n.segment \"CODE1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "refused": "Range error (65664 not in [0..65535])"
+      },
+      "program": ".p816\n.dbyt $18000"
+    },
+    {
+      "native": {
+        "hex": "F40080D401EA"
+      },
+      "program": ".p816\npea tt\npei (1)\n.segment \"CODE1\"\ntt: nop"
+    },
+    {
+      "native": {
+        "hex": "2006804C068060200580800060"
+      },
+      "program": ".p816\n.proc pp\n jsr in\n jmp in\nin: rts\n.endproc\n.segment \"CODE1\"\n.proc qq\n jsr in\n bra in\nin: rts\n.endproc"
+    },
+    {
+      "native": {
+        "hex": "4C03802006804C0380"
+      },
+      "program": ".p816\n.segment \"CODE1\"\nqq: jmp :+\n: jsr @l\n@l: jmp :-"
+    },
+    {
+      "native": {
+        "hex": "200080B900808000201080B910808010EA"
+      },
+      "program": ".p816\n.macro call t\n jsr t\n lda t,y\n .dbyt t\n.endmacro\n.segment \"CODE1\"\nqq: call qq\n call later\nlater: nop"
+    },
+    {
+      "native": {
+        "hex": "AD0080AD0180AD0280"
+      },
+      "program": ".p816\n.segment \"CODE1\"\nqq:\n.repeat 3,I\n lda qq+I\n.endrep"
+    },
+    {
+      "native": {
+        "hex": "A90080008060"
+      },
+      "program": ".p816\n.a16\n.feature force_range\n lda #tt\n.word tt\n.segment \"CODE1\"\ntt: rts"
+    },
+    {
+      "native": {
+        "hex": "A90080008060"
+      },
+      "program": ".p816\n.a16\n.feature force_range\n lda #tt\n.word tt\n.segment \"CODE1\": far\ntt: rts"
+    }
+  ],
+  "config": "MEMORY {\n  ZP:    start = $000000, size = $100, type = rw, file = \"\";\n  BANK0: start = $008000, size = $100, type = ro, file = %O, bank = 0;\n  BANK1: start = $018000, size = $100, type = ro, file = %O, bank = 1;\n  LOW:   start = $004000, size = $100, type = ro, file = %O, bank = 2;\n}\nSEGMENTS {\n  ZEROPAGE: load = ZP, type = zp;\n  CODE:     load = BANK0, type = ro;\n  CODE1:    load = BANK1, type = ro;\n  DATA1:    load = BANK1, type = ro;\n  NEAR1:    load = BANK1, type = ro;\n  LOW1:     load = LOW, type = ro;\n}\n",
+  "source": "Programs measured on ca65 V2.19 and ld65 V2.19 (Git 8d86ca7) that each put a label beyond $FFFF, or in a `far` segment, and use it in one kind of operand or data. Each is assembled by ca65 and linked by ld65 under `config`, which has a bank at $008000, a bank at $018000, and an area at $004000 for a far segment whose addresses would fit two bytes. `native` is what they made: the image's bytes, or the first line of the error that refused it."
+}

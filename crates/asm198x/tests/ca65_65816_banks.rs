@@ -1,0 +1,153 @@
+//! 65816 programs beyond `$FFFF`, as the SNES and Apple IIGS need: code and
+//! data in more than one bank, measured on ca65 V2.19 and ld65 V2.19.
+//!
+//! `fixtures/ca65-65816-banks.json` holds programs that each use a label in
+//! another bank in one kind of operand, and `fixtures/ca65-65816-two-banks`
+//! a whole program, with its config and what ca65 and ld65 made of it. The
+//! ignored tests record the results, and the others replay them with no
+//! reference tools present.
+
+mod support;
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+const FIXTURE: &str = "tests/fixtures/ca65-65816-banks.json";
+const GAME: &str = include_str!("fixtures/ca65-65816-two-banks/game.s");
+const CONFIG: &str = include_str!("fixtures/ca65-65816-two-banks/bank.cfg");
+
+fn facts() -> serde_json::Value {
+    serde_json::from_str(include_str!("fixtures/ca65-65816-banks.json")).expect("fixture")
+}
+
+fn two_banks() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ca65-65816-two-banks")
+}
+
+/// Runs ca65 and ld65 on each program and records what they made.
+#[test]
+#[ignore = "needs ca65 and ld65; run with --ignored to record the results"]
+fn the_banked_programs_record_their_results() {
+    support::linked::record(facts(), FIXTURE, "ca65-65816-banks");
+}
+
+/// Every program gives what ca65 and ld65 gave: the same bytes, or a
+/// refusal.
+#[test]
+fn every_banked_program_matches_ca65() {
+    assert_eq!(support::linked::replay(&facts()), 909);
+}
+
+/// Builds the two-bank program with ca65 and ld65, and records its bytes
+/// and the address ld65 gave each label.
+#[test]
+#[ignore = "needs ca65 and ld65; run with --ignored to record the results"]
+fn the_two_bank_program_records_its_result() {
+    let tmp = support::scratch::dir("ca65-65816-two-banks");
+    let run = |command: &mut Command| {
+        let output = command.output().expect("runs");
+        assert!(output.status.success(), "{output:?}");
+    };
+    let (object, image, labels) = (tmp.join("g.o"), tmp.join("g.bin"), tmp.join("g.lbl"));
+    run(Command::new("ca65")
+        .arg("-g")
+        .arg(two_banks().join("game.s"))
+        .arg("-o")
+        .arg(&object));
+    run(Command::new("ld65")
+        .arg("-C")
+        .arg(two_banks().join("bank.cfg"))
+        .arg(&object)
+        .arg("-o")
+        .arg(&image)
+        .arg("-Ln")
+        .arg(&labels));
+    let labels: BTreeMap<String, String> = fs::read_to_string(labels)
+        .expect("labels")
+        .lines()
+        .map(|line| {
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            (fields[2][1..].to_owned(), fields[1].to_owned())
+        })
+        .collect();
+    let native = serde_json::json!({
+        "source": "What ca65 V2.19 and ld65 V2.19 (Git 8d86ca7) made of game.s under bank.cfg: \
+                   the image, and the address ld65's label file gives each label.",
+        "hex": verdict_corpus::encode_hex(&fs::read(image).expect("image")),
+        "labels": labels,
+    });
+    let text = serde_json::to_string_pretty(&native).expect("json") + "\n";
+    fs::write(two_banks().join("native.json"), text).expect("record");
+}
+
+fn native() -> serde_json::Value {
+    serde_json::from_str(include_str!("fixtures/ca65-65816-two-banks/native.json"))
+        .expect("fixture")
+}
+
+/// The address ld65 gave each label of the two-bank program.
+fn native_labels() -> BTreeMap<String, u64> {
+    native()["labels"]
+        .as_object()
+        .expect("labels")
+        .iter()
+        .map(|(name, address)| {
+            let address = address.as_str().expect("address");
+            (
+                name.clone(),
+                u64::from_str_radix(address, 16).expect("address"),
+            )
+        })
+        .collect()
+}
+
+/// A program with code in two banks, calls and jumps between them, and long
+/// reads of the other bank's data is byte for byte what ca65 and ld65 make.
+#[test]
+fn the_two_bank_program_matches_ca65() {
+    let loader = asm198x::source::MemoryLoader::new();
+    let (result, _) =
+        asm198x::assemble_ca65_files_on(GAME, "game.s", &loader, "65816", Some(CONFIG))
+            .expect("assembles");
+    assert_eq!(
+        verdict_corpus::encode_hex(&result.bytes),
+        native()["hex"].as_str().expect("hex")
+    );
+}
+
+/// The debug record gives each label the address ld65 does, bank included,
+/// and says which line made the bytes in bank 1.
+#[test]
+fn the_debug_record_has_24_bit_addresses() {
+    let loader = asm198x::source::MemoryLoader::new();
+    let (_, debug) =
+        asm198x::assemble_ca65_files_on(GAME, "game.s", &loader, "65816", Some(CONFIG))
+            .expect("assembles");
+    // What a reader of the sidecar has, rather than what was written to it.
+    let debug = debug198x::DebugInfo::read(&debug.to_ndjson()).expect("reads back");
+    let base = |id: debug198x::SectionId| {
+        let section = debug.sections.iter().find(|s| s.id == id);
+        section.and_then(|s| s.base).expect("a base")
+    };
+    let labels: BTreeMap<String, u64> = debug
+        .symbols
+        .iter()
+        .filter_map(|symbol| match symbol.kind {
+            debug198x::SymbolKind::Label {
+                section, offset, ..
+            } => Some((symbol.name.clone(), base(section) + offset)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(labels, native_labels());
+    let call = 1 + GAME
+        .lines()
+        .position(|line| line.contains("jsr local"))
+        .expect("the line");
+    let line = debug.lines.iter().find(|line| line.line == call as u32);
+    let line = line.expect("a line record");
+    // `phb` to `sta f:result` are 1+1+1+3+1+3+3+3+4 bytes.
+    assert_eq!(base(line.section) + line.offset, 0x01_8000 + 20);
+}
