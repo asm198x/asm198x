@@ -891,6 +891,7 @@ fn assemble_statements(
         );
     }
     let mut errors = Vec::new();
+    let mut last = None;
     loop {
         let mut progress = Progress::default();
         let result = assemble_once(
@@ -904,6 +905,12 @@ fn assemble_statements(
             Ok(_) => break,
             Err(error) => error,
         };
+        // A statement still refused once only its size is left, such as one
+        // that runs past the end of memory, is an error already given.
+        if progress.failing.is_some() && progress.failing == last {
+            break;
+        }
+        last = progress.failing;
         errors.push(error);
         let Some(index) = progress.failing else { break };
         let fatal = matches!(
@@ -2566,6 +2573,7 @@ fn assemble_once(
             requested_symbols,
             artifacts,
             areas: flat_space_usage(
+                address_limit,
                 origin_of_image as u32,
                 (image.len() as i64 / addr_unit) as u32,
             ),
@@ -2632,6 +2640,7 @@ fn assemble_once(
     }
 
     let areas = flat_space_usage(
+        address_limit,
         if wraps_address_space {
             origin as u32
         } else {
@@ -2662,18 +2671,24 @@ fn assemble_once(
 }
 
 /// The flat dialects' memory account (#499): one area — the 64K address
-/// space — occupied by the program's contiguous span. `start` and `used` are
-/// address units. The free space splits into below-origin and above-top, so
-/// the largest contiguous run is whichever side is bigger.
-fn flat_space_usage(start: u32, used: u32) -> Vec<AreaUsage> {
-    const SPACE: u32 = 0x1_0000;
-    let end = start.saturating_add(used).min(SPACE);
+/// space — occupied by the program's contiguous span. A program past 64K on
+/// the 65816, whose addresses have 24 bits, is counted against all 16M.
+/// `start` and `used` are address units. The free space splits into
+/// below-origin and above-top, so the largest contiguous run is whichever side
+/// is bigger.
+fn flat_space_usage(address_limit: i64, start: u32, used: u32) -> Vec<AreaUsage> {
+    let end = start.saturating_add(used);
+    let space = match u32::try_from(address_limit) {
+        Ok(limit @ 0..=0x100_0000) if end > 0x1_0000 => limit,
+        _ => 0x1_0000,
+    };
+    let end = end.min(space);
     let below = start;
-    let above = SPACE - end;
+    let above = space - end;
     vec![AreaUsage {
         name: "address space".to_string(),
         start: 0,
-        size: SPACE,
+        size: space,
         used: end - start,
         free: below + above,
         largest_free: below.max(above),
