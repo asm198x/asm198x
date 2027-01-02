@@ -236,6 +236,17 @@ pub(crate) trait FlatWalk {
         strip_block_comment(raw)
     }
 
+    /// The label in front of a word that opens, turns or closes a block, and
+    /// the line from that word on.
+    ///
+    /// A dialect whose reference binds such a label as it binds any other
+    /// answers here, and both readers then take it as a line of its own, in
+    /// whichever branch or pass it stands. The default says no line has one.
+    fn labelled_block<'a>(&self, raw: &'a str) -> Option<(&'a str, &'a str)> {
+        let _ = raw;
+        None
+    }
+
     /// Split an optional label from a block-opening line after
     /// [`block_keyword`](Self::block_keyword) has recognised it.
     ///
@@ -395,7 +406,11 @@ fn walk_block<W: FlatWalk>(
         else {
             continue;
         };
-        let raw = processed.as_str();
+        let mut raw = processed.as_str();
+        if let Some((label, block)) = w.labelled_block(raw) {
+            walk_one_line(w, label, line, file, origins, res)?;
+            raw = block;
+        }
 
         // Structure first, so a block keyword never reaches the line parser —
         // which would refuse it as an unknown directive.

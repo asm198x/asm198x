@@ -69,6 +69,12 @@ pub(super) struct Syms {
     bases: Vec<i64>,
     /// The section a relocated `*` is read in; see [`Self::star_section`].
     star: Option<usize>,
+    /// Where a TOS program's small data starts, once its segments are placed.
+    small_data: Option<i64>,
+    /// How many sections there are. An `org` block is numbered after them.
+    sections: usize,
+    /// The section each `org` block's bytes are in.
+    homes: Vec<usize>,
 }
 
 impl Syms {
@@ -79,8 +85,34 @@ impl Syms {
             equs: BTreeMap::new(),
             bases: vec![0; absolute.len()],
             star: None,
+            small_data: None,
+            sections: absolute.len(),
+            homes: Vec::new(),
             absolute,
         }
+    }
+
+    /// Say that places from `sections` on are `org` blocks, and in which
+    /// section each one's bytes are.
+    pub(super) fn blocks_in(&mut self, sections: usize, homes: Vec<usize>) {
+        self.sections = sections;
+        self.homes = homes;
+    }
+
+    /// Where the segment holding this section or block starts.
+    pub(super) fn segment_start(&self, place: usize) -> i64 {
+        let home = place
+            .checked_sub(self.sections)
+            .and_then(|block| self.homes.get(block));
+        self.bases
+            .get(*home.unwrap_or(&place))
+            .copied()
+            .unwrap_or(0)
+    }
+
+    /// How many sections there are, not counting `org` blocks.
+    pub(super) fn sections(&self) -> usize {
+        self.sections
     }
 
     /// Whether `sec` is an `org` section.
@@ -189,6 +221,17 @@ impl Syms {
         for equ in self.equs.values_mut() {
             equ.star += bases[equ.sec];
         }
+    }
+
+    /// Say where a TOS program's data segment starts.
+    pub(super) fn small_data_at(&mut self, start: i64) {
+        self.small_data = Some(start);
+    }
+
+    /// The displacement that reaches the address `v` from a register holding
+    /// vasm's small-data base, 32K into the data. `None` outside a TOS program.
+    pub(super) fn small_data(&self, v: i64) -> Option<i64> {
+        Some(v - self.small_data? - 0x8000)
     }
 
     /// Say which section last read `*`, once every statement's place is known.
@@ -332,9 +375,24 @@ impl Syms {
                 Base::Undefined => Base::Undefined,
                 _ => Base::Complex,
             },
-            Expr::Bin(op, l, r) => {
-                let (l, r) = (self.base_at(l, sec, depth), self.base_at(r, sec, depth));
+            Expr::Bin(op, left, right) => {
+                let l = self.base_at(left, sec, depth);
+                let r = self.base_at(right, sec, depth);
+                // vasm takes the distance between an address in an `org` block
+                // and one in the section around it for a number.
+                let across = |block: &Expr, s| self.home(block, sec, depth) == Some(s);
+                // In a later segment of a TOS program it is not the one the
+                // finished program would have, so say nothing.
+                let number = |s: usize| {
+                    if self.bases[s] == 0 {
+                        Base::Abs
+                    } else {
+                        Base::Complex
+                    }
+                };
                 match (op, l, r) {
+                    (BinOp::Sub, Base::Rel(s), Base::Abs) if across(right, s) => number(s),
+                    (BinOp::Sub, Base::Abs, Base::Rel(s)) if across(left, s) => number(s),
                     (_, Base::Undefined, _) | (_, _, Base::Undefined) => Base::Undefined,
                     (_, Base::Abs, Base::Abs) => Base::Abs,
                     (BinOp::Add, Base::Rel(s), Base::Abs)
@@ -345,6 +403,29 @@ impl Syms {
                     _ => Base::Complex,
                 }
             }
+        }
+    }
+
+    /// The section around the `org` block that `e` is an address in.
+    fn home(&self, e: &Expr, sec: usize, depth: u32) -> Option<usize> {
+        let around = |place: usize| self.homes.get(place.checked_sub(self.sections)?).copied();
+        match e {
+            Expr::Pc => around(sec),
+            Expr::Sym(name) => match (self.labels.get(name), self.equs.get(name)) {
+                (Some(label), _) => around(label.sec),
+                (None, Some(equ)) if depth < EQU_DEPTH => self.home(&equ.expr, equ.sec, depth + 1),
+                _ => None,
+            },
+            Expr::Bin(BinOp::Add, l, r) => {
+                match (self.home(l, sec, depth), self.home(r, sec, depth)) {
+                    (Some(s), None) | (None, Some(s)) => Some(s),
+                    _ => None,
+                }
+            }
+            Expr::Bin(BinOp::Sub, l, r) if self.home(r, sec, depth).is_none() => {
+                self.home(l, sec, depth)
+            }
+            _ => None,
         }
     }
 

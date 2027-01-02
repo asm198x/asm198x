@@ -1,6 +1,6 @@
 # Reference vocabulary coverage — what each tool accepts that we do not.
 #
-# 111 word(s) outside our surface, across the references installed
+# 93 word(s) outside our surface, across the references installed
 # here. A word, not a feature: a family of dotted spellings is often one
 # rule, and one line here can be a week's work or an afternoon's.
 #
@@ -52,28 +52,10 @@ dp
 
 ## vasm (vasm 2.0f (c) in 2002-2026 Volker Barthelmann)
 # 4229 candidate(s) harvested; 198 recognised here, 512 more the tool itself
-# refuses on this target; 21 of the 198 outside our surface
+# refuses on this target; 3 of the 198 outside our surface
 cpu32
-dr
-dx
 fpu
 ac68080
-auto
-basereg
-debug
-endb
-endm
-image
-initnear
-jumperr
-jumpptr
-line_a
-line_f
-linea
-linef
-load
-mask2
-sdreg
 
 ## rgbasm (rgbasm v1.0.4)
 # 3096 candidate(s) harvested; 308 recognised here, 0 more the tool itself

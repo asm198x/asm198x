@@ -1,0 +1,2 @@
+- **`2(pc)` in a vasm section that can load anywhere now uses 2 as the displacement,** as vasm does, and warns. It was read as an address, so the instruction pointed to the wrong place. A label in front of `(pc)` is unchanged ([#PR](https://github.com/asm198x/asm198x/pull/PR)).
+- **Formatting vasm source keeps a label on the same line as `org` or `popsection`.** Moving it to its own line put it in the section above, which changed its address ([#PR](https://github.com/asm198x/asm198x/pull/PR)).

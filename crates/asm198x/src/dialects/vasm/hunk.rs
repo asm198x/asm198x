@@ -22,6 +22,8 @@ pub(super) struct SecOut {
     pub(super) flag: MemFlag,
     pub(super) bytes: Vec<u8>,
     pub(super) relocs: Vec<Reloc>,
+    /// How many bytes come before the `dx` space it ends with, if it does.
+    pub(super) loaded: Option<usize>,
 }
 
 /// Serialize assembled sections into an AmigaDOS hunk executable, matching
@@ -65,9 +67,12 @@ pub(super) fn serialize_hunkexe(sections: &[SecOut]) -> (Vec<u8>, BTreeMap<Secti
                         0x3ea
                     },
                 );
-                push_u32(&mut out, size_longs(s));
+                // The loader clears what the header asks for and the hunk does
+                // not hold. vasm writes one with nothing else in it in full.
+                let held = s.loaded.filter(|held| *held > 0).unwrap_or(s.bytes.len());
+                let mut data = s.bytes[..held].to_vec();
+                push_u32(&mut out, data.len().div_ceil(4) as u32);
                 placed.insert(id as SectionId, out.len() as u64);
-                let mut data = s.bytes.clone();
                 // Pad to a longword. A code hunk two bytes short takes a NOP
                 // (0x4e71) — a whole instruction word, which is the only thing
                 // a NOP can be; one or three bytes short there is no room for

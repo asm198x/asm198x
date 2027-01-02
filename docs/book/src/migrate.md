@@ -47,7 +47,7 @@ it:
 | `ca65` | `.include` | `.incbin` |
 | `65816` | `.include` | `.incbin` |
 | `huc6280` | `.include` | `.incbin` |
-| `vasm` | `include` | `incbin` |
+| `vasm` | `include` | `incbin`, `image` |
 | `lwasm` | `include`, `use`, `incl`, `lib` | `includebin` |
 | `rgbasm` | `include` | `incbin` |
 | `pasmonext` | `include` | `incbin` |

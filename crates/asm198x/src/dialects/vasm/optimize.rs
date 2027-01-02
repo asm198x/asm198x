@@ -159,7 +159,7 @@ fn spelled<'a>(mnemonic: &'a str, operands: &[Opnd]) -> &'a str {
     };
     // eor's source is always a data register, so an immediate one is always
     // `eori`, into a register or memory alike.
-    if let [Opnd::Imm(_), dest] = operands
+    if let [Opnd::Imm(_) | Opnd::Single(_), dest] = operands
         && mnemonic == "EOR"
         && !matches!(dest, Opnd::AReg(_) | Opnd::Imm(_))
     {
