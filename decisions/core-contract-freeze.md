@@ -96,6 +96,10 @@ them (a secondary trigger, per R7):
   to empty. No Debug198x format change, contract version bump, or freeze:
   this is the native listing consumer exercising the still-draft section slice.
   CPU bases and file offsets remain independent per `layouts-are-data.md`.
+- **2027-01-02 — vasm listings read the same section records (#521).** An Amiga
+  executable and an Atari ST program now fill in the output-file offset of each
+  section. Their sections still have no CPU base, because the loader chooses it.
+  No new field, format change or contract version bump.
 
 - **2026-07-07 — multi-file source model (language-surface U1).** Two additive
   fields, both `#[serde(default)]` and skipped when empty/absent so existing
