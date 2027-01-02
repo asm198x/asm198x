@@ -4,6 +4,7 @@ use std::ops::Range;
 use std::path::PathBuf;
 
 use super::Assembler;
+use super::recovery_input::{Container, Program};
 
 pub(super) fn run(args: &[String]) -> Result<String, String> {
     let mut options = asm198x::RecoveryOptions::new(0);
@@ -14,12 +15,19 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
     let mut sidecar = None;
     let mut dialect = None;
     let mut cpu = None;
+    let mut container = None;
+    let mut file = None;
     let mut i = 0;
     while i < args.len() {
         match args[i].as_str() {
             "--recover" => recover = true,
+            flag if let Some(kind) = Container::from_flag(flag) => {
+                if container.replace(kind).is_some() {
+                    return Err("choose one of `--prg`, `--sna` and `--tap`".into());
+                }
+            }
             "--org" | "--code" | "--data" | "--label" | "--dialect" | "-d" | "--cpu"
-            | "--target" | "--sidecar" | "-o" | "--output" => {
+            | "--target" | "--sidecar" | "--file" | "-o" | "--output" => {
                 let flag = args[i].as_str();
                 i += 1;
                 let value = args
@@ -28,6 +36,13 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
                 match flag {
                     "--org" => origin = Some(super::parse_u16(value)?),
                     "--sidecar" => sidecar = Some(value),
+                    "--file" => {
+                        file = Some(
+                            value
+                                .parse()
+                                .map_err(|_| format!("`--file` needs a number, not `{value}`"))?,
+                        );
+                    }
                     "--code" => options.code.push(range(value)?),
                     "--data" => options.data.push(range(value)?),
                     "--label" => {
@@ -54,23 +69,38 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
     }
     if !recover {
         return Err(
-            "`--code`, `--data`, `--label` and `--sidecar` require `disasm --recover`".into(),
+            "`--code`, `--data`, `--label`, `--sidecar` and `--file` require `disasm --recover`"
+                .into(),
         );
     }
     let input = input.ok_or("no binary input given")?;
     let bytes = std::fs::read(input).map_err(|e| format!("cannot read {input}: {e}"))?;
+    let program = match container {
+        Some(container) => Some(
+            container
+                .read(&bytes, file)
+                .map_err(|e| format!("{input}: {e}"))?,
+        ),
+        None if file.is_some() => return Err("`--file` needs `--tap`".into()),
+        None => None,
+    };
     if let Some(path) = sidecar {
         options.debug = Some(read_sidecar(path)?);
     }
-    options.origin = match (origin, &options.debug) {
-        (Some(origin), _) => origin,
-        (None, None) => 0,
-        (None, Some(info)) => asm198x::RecoveryOptions::origin_in(info).ok_or(
+    options.origin = match (origin, &program, &options.debug) {
+        (Some(origin), ..) => origin,
+        (None, Some(program), _) => program.origin,
+        (None, None, None) => 0,
+        (None, None, Some(info)) => asm198x::RecoveryOptions::origin_in(info).ok_or(
             "the sidecar doesn't give one address for the whole binary; say where its first byte goes with `--org`",
         )?,
     };
-    // The sidecar knows its CPU, so only a reader who wants another says one.
-    let cpu = cpu.or(options.debug.as_ref().map(|info| info.header.cpu.as_str()));
+    // The container and the sidecar know their CPU, so only a reader who wants
+    // another says one.
+    let cpu = cpu
+        .or(program.as_ref().map(|program| program.cpu))
+        .or(options.debug.as_ref().map(|info| info.header.cpu.as_str()));
+    let (bytes, about) = program.map_or((bytes, None), |Program { bytes, note, .. }| (bytes, note));
     let (source, syntax) = match Assembler::resolve(dialect, cpu)? {
         Assembler::Acme => (asm198x::recover_6502(&bytes, &options), "ACME"),
         Assembler::Pasmo { z80n } => (asm198x::recover_z80(&bytes, &options, z80n), "PasmoNext"),
@@ -105,8 +135,9 @@ pub(super) fn run(args: &[String]) -> Result<String, String> {
     } else {
         ""
     };
+    let about = about.map_or_else(String::new, |about| format!("\n{about}"));
     Ok(format!(
-        "recovered {} byte(s) at ${:04X} as {syntax} source (verified byte-identical) -> {destination}{note}",
+        "recovered {} byte(s) at ${:04X} as {syntax} source (verified byte-identical) -> {destination}{about}{note}",
         bytes.len(),
         options.origin
     ))
