@@ -263,6 +263,12 @@
       "slug": "guide/reading-a-binary"
     },
     {
+      "context": "Programs usually come in a file that says where they load. Name the kind of",
+      "heading": "Open a .prg, tape or snapshot",
+      "page": "Reading a binary back",
+      "slug": "guide/reading-a-binary"
+    },
+    {
       "context": "The ordinary disasm command selects the CPU through --dialect or --cpu.",
       "heading": "Picking the CPU",
       "page": "Reading a binary back",

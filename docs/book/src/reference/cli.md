@@ -734,6 +734,12 @@ Use `-d acme` or `--cpu 6502` for the 6502. Use `-d pasmonext`, `--cpu z80` or
 `--cpu z80n` for the Z80, which gives PasmoNext source. With none of them, the
 CPU is the sidecar's if there is one, and the 6502 if not.
 
+`--prg` reads a C64 program, `--sna` a 48K Spectrum snapshot, and `--tap` a
+Spectrum tape. Each gives the load address and the CPU. `--file N` chooses from a
+tape with several machine code files. `--org` overrides the address. [Open a
+`.prg`, tape or snapshot](../guide/reading-a-binary.md#open-a-prg-tape-or-snapshot)
+has examples.
+
 `--sidecar program.debug198x` uses the names in the program's debug sidecar, and
 takes the load address from it when you leave out `--org`. Inside `--code`
 ranges, bytes that no statement wrote and statements that aren't one whole

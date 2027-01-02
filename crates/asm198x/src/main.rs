@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 mod recovery_cli;
+mod recovery_input;
 
 /// A resolved assembler: a syntax dialect plus, for Z80, a target instruction
 /// set. Dialect (`--dialect`, syntax) and target (`--cpu`/`--target`, the chip)
@@ -710,7 +711,7 @@ fn run(args: &[String]) -> Result<String, String> {
         && args[1..].iter().any(|arg| {
             matches!(
                 arg.as_str(),
-                "--recover" | "--code" | "--data" | "--label" | "--sidecar"
+                "--recover" | "--code" | "--data" | "--label" | "--sidecar" | "--file"
             )
         })
     {
@@ -2584,8 +2585,9 @@ fn usage() -> String {
      recover:     asm198x disasm --recover [-d acme|pasmonext] [--org <addr>]\n\
      \x20            [--code START:END]... [--data START:END]...\n\
      \x20            [--label ADDRESS:NAME]... [--sidecar <program.debug198x>]\n\
-     \x20            <input.bin> [-o <new-source.a>]\n\
-     \x20            (raw 6502 or Z80, end-exclusive CPU ranges; unmarked bytes are data;\n\
+     \x20            [--prg|--sna|--tap [--file N]] <input> [-o <new-source.a>]\n\
+     \x20            (raw 6502 or Z80, a C64 .prg, or a Spectrum .sna or .tap;\n\
+     \x20             end-exclusive CPU ranges; unmarked bytes are data;\n\
      \x20             data overrides code; output is verified by reassembly)\n\
      format:      asm198x fmt [-d <dialect>] [--cpu <target>] <input.asm> [-o <out.asm>]\n\
      \x20            (canonical layout, comments + operand spelling preserved; see dialects below)\n\

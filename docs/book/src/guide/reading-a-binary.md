@@ -162,7 +162,8 @@ symbol could change the instruction width.
 This mode accepts raw images for the base 6502, which it writes as ACME source,
 and for the Z80, which it writes as [PasmoNext
 source](#recover-a-spectrum-program). Supply the address at which the first byte
-belongs; strip file headers first. Other output dialects and banked images are
+belongs. It also opens [C64 and Spectrum
+files](#open-a-prg-tape-or-snapshot), which say it for you. Other output dialects and banked images are
 not supported. Direct targets inside the image get labels; indirect jump destinations
 are not guessed, and a target in a data region does not turn it into code.
 
@@ -306,10 +307,36 @@ Arithmetic on names is lost on either CPU. `LD DE,buffer+1` comes back as a
 number, and so does an address in a table. If you insert code, those numbers
 still point at the old place.
 
+## Open a `.prg`, tape or snapshot
+
+Programs usually come in a file that says where they load. Name the kind of
+file, and recovery takes the address and the CPU from it:
+
+```sh
+asm198x disasm --recover --prg --code 0xc000:0xc011 flash.prg -o recovered.a
+asm198x disasm --recover --tap --code 0x8000:0x8982 game.tap -o recovered.asm
+asm198x disasm --recover --sna --code 0x8000:0x8982 game.sna -o recovered.asm
+```
+
+- **`--prg`** reads a C64 program. The first two bytes are its load address.
+- **`--tap`** reads a Spectrum tape. If it holds several machine code files,
+  recovery lists them and you choose one with `--file N`. Code with no standard
+  header, as on many commercial tapes, has no address on the tape, so it isn't
+  offered. A file the ROM couldn't load is refused.
+- **`--sna`** reads a 48K Spectrum snapshot. The source covers all of RAM, from
+  `$4000` to `$FFFF`, and the report says where the snapshot resumes. 128K
+  snapshots are refused, since their memory is paged.
+
+You still mark the code, and `--sidecar` and `--label` work as before. Recovery
+checks the program's bytes. The rest of the file isn't part of the source: a
+tape's BASIC loader, or a snapshot's registers. To build a C64 program again, use
+`--prg`. To build a Spectrum tape or snapshot, add an `END` line with the
+start address, then use `--tapbas` or `--sna`.
+
 ## Picking the CPU
 
 The ordinary `disasm` command selects the CPU through `--dialect` or `--cpu`.
 The verified `--recover` mode writes ACME source for the base 6502 and
 PasmoNext source for the Z80. It takes the CPU from `--dialect` or `--cpu`, then
-from the sidecar, and otherwise assumes the 6502. It refuses other dialects
+from the kind of file, then from the sidecar, and otherwise assumes the 6502. It refuses other dialects
 instead of writing source under the wrong name.
